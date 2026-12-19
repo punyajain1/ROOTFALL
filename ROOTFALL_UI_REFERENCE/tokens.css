@@ -1,0 +1,74 @@
+/* ROOTFALL reference values. No selectors override game components. */
+:root {
+  /* HUD • exact CSS */
+  --rf-ink: #0A1010;
+  --rf-body: #EDDFC7;
+  --rf-title: #FFE8BD;
+  --rf-lead: #F0E1C6;
+  --rf-gilt: #DDB879;
+  --rf-star: #FFCE77;
+  --rf-prompt: #FFEBBD;
+  --rf-cream: #FCE6BC;
+  --rf-focus: #F3D099;
+  --rf-hover: #FFD990;
+  /* Leather and brass • exact CSS */
+  --rf-tray: #170F0B;
+  --rf-leather: #45342A;
+  --rf-leather-base: #1D1815;
+  --rf-slot-edge: #866747;
+  --rf-tray-edge: #AA8453;
+  --rf-rim: #786044;
+  --rf-map-rim: #D9B570;
+  --rf-map-inner: #967343;
+  --rf-copper: #9D6135;
+  --rf-diamond: #FFDF9F;
+  /* Pixel stamps • hud.ts */
+  --rf-gold: #EDB854;
+  --rf-glint: #FFF1BC;
+  --rf-bronze: #935526;
+  --rf-red: #C34937;
+  --rf-red-shadow: #5A2525;
+  --rf-outline: #211715;
+  --rf-crystal: #7AE3DB;
+  --rf-teal: #227378;
+  --rf-ember: #E38A46;
+  --rf-steel: #617578;
+  --rf-silver: #BDD1BB;
+  /* Undercrypt | rendered samples */
+  --rf-void: #070814;
+  --rf-shadow: #161C2B;
+  --rf-slate: #1D2638;
+  --rf-tile: #363845;
+  --rf-bone: #E8DAB3;
+  --rf-spirit: #98F1D8;
+  /* Merchant District | rendered samples */
+  --rf-water: #144355;
+  --rf-deep: #0A324B;
+  --rf-pier: #60341C;
+  --rf-paving: #91633B;
+  --rf-awning: #0B443F;
+  --rf-linen: #A9997A;
+  --rf-crimson: #791926;
+  /* King’s Road | rendered samples */
+  --rf-pine: #041010;
+  --rf-needles: #141F18;
+  --rf-moss: #2B3826;
+  --rf-cobbles: #423E37;
+  --rf-oxblood: #611520;
+  --rf-rune: #81EBDC;
+  /* Aethermoor Capital | rendered samples */
+  --rf-masonry: #2E2A30;
+  --rf-door: #6C2D13;
+  --rf-road: #5A4335;
+  --rf-glass: #8BB9EB;
+  --rf-honey: #F3D57E;
+  --rf-banner-light: #FBDB81;
+  --rf-hide: repeating-linear-gradient(132deg,#ffffff03 0 1px,#0002 2px 3px),linear-gradient(#45342a,#1d1815);
+  --rf-rim-shadow: 0 0 0 2px #100e0b,0 6px 17px #0009,inset 0 0 0 2px #191610,inset 0 0 0 3px #786044;
+  --rf-location-fade: linear-gradient(90deg,#06110fe6,#0b1110ad 60%,transparent);
+  --rf-action-fade: linear-gradient(90deg,transparent,#071009ed 17% 83%,transparent);
+  --rf-action-rule: linear-gradient(90deg,transparent,#b98a54,#fce2a8,#b98a54,transparent) 1;
+  --rf-vignette: radial-gradient(ellipse at 50% 46%,transparent 43%,#040c1040 75%,#0106078f);
+  --rf-dialogue: radial-gradient(ellipse at top left,#35433756,transparent 65%),repeating-linear-gradient(131deg,#06090604 1px,#161f190a 2px 3px),#101714fa;
+  --rf-font: Georgia, "Times New Roman", serif;
+}

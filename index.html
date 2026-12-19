@@ -1,0 +1,205 @@
+<!doctype html>
+<html lang="en">
+<head><link rel="icon" href="/lantern.svg">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>ROOTFALL · The Clock Tower Mystery</title>
+<style>
+*{box-sizing:border-box}
+:root{
+	color-scheme:dark;
+	/* HUD • exact reference tokens */
+	--rf-ink:#0A1010;--rf-body:#EDDFC7;--rf-title:#FFE8BD;--rf-lead:#F0E1C6;--rf-gilt:#DDB879;
+	--rf-star:#FFCE77;--rf-prompt:#FFEBBD;--rf-cream:#FCE6BC;--rf-focus:#F3D099;--rf-hover:#FFD990;
+	/* Leather and brass */
+	--rf-tray:#170F0B;--rf-leather:#45342A;--rf-leather-base:#1D1815;--rf-slot-edge:#866747;
+	--rf-tray-edge:#AA8453;--rf-rim:#786044;--rf-map-rim:#D9B570;--rf-map-inner:#967343;
+	--rf-copper:#9D6135;--rf-diamond:#FFDF9F;
+	/* Pixel stamps */
+	--rf-gold:#EDB854;--rf-glint:#FFF1BC;--rf-bronze:#935526;--rf-red:#C34937;--rf-red-shadow:#5A2525;
+	--rf-outline:#211715;--rf-crystal:#7AE3DB;--rf-teal:#227378;--rf-ember:#E38A46;--rf-steel:#617578;--rf-silver:#BDD1BB;
+	/* Scene swatches */
+	--rf-void:#070814;--rf-shadow:#161C2B;--rf-slate:#1D2638;--rf-tile:#363845;--rf-bone:#E8DAB3;--rf-spirit:#98F1D8;
+	--rf-water:#144355;--rf-deep:#0A324B;--rf-pier:#60341C;--rf-paving:#91633B;--rf-awning:#0B443F;--rf-linen:#A9997A;--rf-crimson:#791926;
+	--rf-pine:#041010;--rf-needles:#141F18;--rf-moss:#2B3826;--rf-cobbles:#423E37;--rf-oxblood:#611520;--rf-rune:#81EBDC;
+	--rf-masonry:#2E2A30;--rf-door:#6C2D13;--rf-road:#5A4335;--rf-glass:#8BB9EB;--rf-honey:#F3D57E;--rf-banner-light:#FBDB81;
+	--rf-hide:repeating-linear-gradient(132deg,#ffffff03 0 1px,#0002 2px 3px),linear-gradient(#45342a,#1d1815);
+	--rf-rim-shadow:0 0 0 2px #100e0b,0 6px 17px #0009,inset 0 0 0 2px #191610,inset 0 0 0 3px #786044;
+	--rf-location-fade:linear-gradient(90deg,#06110fe6,#0b1110ad 60%,transparent);
+	--rf-action-fade:linear-gradient(90deg,transparent,#071009ed 17% 83%,transparent);
+	--rf-action-rule:linear-gradient(90deg,transparent,#b98a54,#fce2a8,#b98a54,transparent) 1;
+	--rf-vignette:radial-gradient(ellipse at 50% 46%,transparent 43%,#040c1040 75%,#0106078f);
+	--rf-dialogue:radial-gradient(ellipse at top left,#35433756,transparent 65%),repeating-linear-gradient(131deg,#06090604 1px,#161f190a 2px 3px),#101714fa;
+	--rf-font:Georgia,"Times New Roman",serif;
+	/* Aliases */
+	--gilt:var(--rf-gilt);--ink:var(--rf-ink);--cream:var(--rf-cream);--hide:var(--rf-hide);--rim:var(--rf-rim-shadow)
+}
+body{margin:0;overflow:hidden;background:var(--rf-ink);color:var(--rf-body);font:16px var(--rf-font)}
+#world{width:100vw;height:100dvh;image-rendering:pixelated;display:block}
+body:after{content:"";position:fixed;inset:0;pointer-events:none;background:var(--rf-vignette);z-index:0}
+aside,nav,article,#prompt,#mark,#mapbox,#caption{position:fixed;z-index:1}
+small,.caps{font:600 11px var(--rf-font);color:var(--rf-gilt);text-transform:uppercase;letter-spacing:2.3px}
+button,input,select,textarea{font:15px var(--rf-font);letter-spacing:.25px;border-radius:0;border:1px solid var(--rf-slot-edge);padding:9px 14px;background:#101714;color:var(--rf-cream);max-width:100%}
+button{cursor:pointer;background:var(--rf-hide);box-shadow:0 2px 0 #0009,inset 0 0 0 2px #201b16;transition:border-color .16s,color .16s,filter .16s}
+button:hover:not(:disabled),button:focus-visible{border-color:var(--rf-hover);color:#ffefd3;filter:brightness(1.18)}
+button:disabled{opacity:.48;cursor:not-allowed}
+:focus-visible{outline:2px solid var(--rf-focus);outline-offset:2px}
+/* Location HUD — exact reference geometry */
+aside{left:0;top:15px;max-width:min(78vw,500px);padding:11px 50px 15px 25px;pointer-events:none;text-shadow:0 1px 3px #020603,0 2px 7px #000;background:var(--rf-location-fade)}
+h2{margin:5px 0 7px;color:var(--rf-title);font-size:clamp(20px,2.2vw,28px);font-weight:400;letter-spacing:.3px;line-height:1.12}
+h4{margin:14px 0 6px;color:var(--rf-gilt);font-size:11px;font-weight:600;letter-spacing:2px;text-transform:uppercase}
+#quest{font-style:italic;font-size:16px;color:var(--rf-lead)}
+#quest:before{content:"✧";color:var(--rf-star);margin-right:8px}
+#sidequest{margin-top:5px;font-size:12px;color:var(--rf-linen);font-style:italic;letter-spacing:.2px}
+#sidequest:before{content:"◆ ";color:var(--rf-gold);font-size:10px;font-style:normal}
+/* Transient whisper/sound cue strip — minimal, no box card */
+#caption{top:18px;left:50%;transform:translateX(-50%);padding:6px 28px;background:var(--rf-action-fade);border-width:1px 0;border-style:solid;border-image:var(--rf-action-rule);color:var(--rf-cream);font-size:14px;font-style:italic;text-align:center;max-width:min(60vw,520px);pointer-events:none;text-shadow:0 1px 3px #000}
+/* Circular brass minimap — 140px outer at 1280x800 */
+#mapbox{cursor:pointer;right:21px;top:22px;border-radius:50%;padding:6px;background:var(--rf-hide);box-shadow:var(--rf-rim-shadow);border:1px solid var(--rf-map-rim)}
+#map{display:block;border-radius:50%;width:clamp(84px,10vw,126px);height:clamp(84px,10vw,126px);border:1px solid var(--rf-map-inner);filter:sepia(.16) brightness(.96)}
+#mapbox:before,#mapbox:after{position:absolute;content:"";width:8px;height:8px;top:-5px;left:calc(50% - 4px);background:var(--rf-copper);border:1px solid var(--rf-diamond);transform:rotate(45deg);z-index:2;box-shadow:1px 1px 3px #000}
+#mapbox:after{top:auto;bottom:-5px}
+#mark{color:#f6e1b0;text-shadow:0 1px 2px #020907,0 1px 6px #000,-1px 1px #000;transform:translate(-50%,-100%);text-align:center;pointer-events:none;font-size:14px;letter-spacing:.2px}
+#mark:after{content:"✦";display:block;font-size:17px;color:var(--rf-star)}
+/* Single centered nearby action strip */
+#prompt{bottom:7%;left:50%;transform:translateX(-50%);white-space:nowrap;background:var(--rf-action-fade);border-width:1px 0;border-style:solid;border-image:var(--rf-action-rule);box-shadow:none;padding:11px 37px;color:var(--rf-prompt);font-size:17px;text-shadow:0 2px 3px #000;letter-spacing:.35px}
+/* Tool tray — 301x56px at 1280x800 */
+nav{bottom:17px;left:18px;display:flex;gap:3px;background:var(--rf-tray);padding:4px;box-shadow:var(--rf-rim-shadow);border:1px solid var(--rf-tray-edge)}
+nav button{position:relative;width:46px;height:46px;padding:2px;font-size:0;background:radial-gradient(ellipse,#51412d77,transparent 68%),var(--rf-hide);border-radius:0;border:1px solid var(--rf-slot-edge);box-shadow:inset 0 0 0 1px #1b140f}
+nav canvas{image-rendering:pixelated;width:34px;height:34px;filter:drop-shadow(1px 2px 0 #0c0906);pointer-events:none}
+nav button:before{content:attr(data-key);position:absolute;bottom:0;right:2px;color:#f5d99f;font:bold 11px var(--rf-font);text-shadow:0 1px 2px #000;z-index:1}
+nav button:is(:hover,:focus-visible):after{content:attr(aria-label);position:absolute;bottom:calc(100% + 12px);left:0;white-space:nowrap;padding:6px 10px;border:1px solid var(--rf-slot-edge);background:#121512;color:#ffdfaa;font-size:13px;letter-spacing:.3px;box-shadow:0 4px 12px #000a}
+/* Antique pine & gilt dialogue panel */
+article{z-index:3;bottom:6%;left:50%;transform:translateX(-50%);width:min(640px,94vw);padding:22px 24px;max-height:84dvh;overflow:auto;overscroll-behavior:contain;line-height:1.5;background:var(--rf-dialogue);border:1px solid #e2b87c;box-shadow:var(--rf-rim-shadow),0 5px 60px #03060499;scrollbar-color:#775538 #17140d;scrollbar-width:thin}
+article.wide{width:min(960px,96vw);max-height:90dvh;top:50%;bottom:auto;transform:translate(-50%,-50%)}
+article:has(> form:not([hidden])){bottom:4%;max-height:60dvh}
+#title{margin:3px 0 10px;line-height:1.15;padding-bottom:10px;border-bottom:1px solid #98704485}
+#close{float:right;padding:6px 10px;font-size:12px;letter-spacing:.4px}
+#body{font-size:16px;white-space:pre-line;overflow-wrap:anywhere;margin:10px 0 15px}
+#options,form:not([hidden]){display:flex;gap:7px;flex-wrap:wrap}
+#options button{flex:auto}
+form{margin-top:12px}
+input{flex:1;min-width:120px;width:70%;padding:9px 10px}
+.rf-legacy-note{margin:12px auto 14px;padding:7px 14px;max-width:360px;font-size:13px;color:var(--rf-cream);background:#121716cc;border:1px solid #aa845388;font-style:italic}
+/* Grimoire entries — square brass rules, no modern rounded cards */
+.rf-stats{padding:8px 12px;margin-bottom:10px;background:#151d18;border:1px solid #78604488;font-size:13px;color:var(--rf-cream);letter-spacing:.2px}
+.rf-card{padding:9px 12px;margin:6px 0;background:#131b17;border:1px solid #5c4b36;border-left:2px solid var(--rf-rim);font-size:14px}
+.rf-card p{margin:4px 0 0;color:var(--rf-body);font-size:14px;line-height:1.45}
+.rf-copy{border-left-color:var(--rf-ember)}
+.rf-rumor{border-left-color:var(--rf-glass)}
+.rf-primary{border-left-color:var(--rf-rune)}
+.rf-quest-open{border-left-color:var(--rf-gold)}
+.rf-row-between{display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap}
+.rf-row-between button{padding:4px 10px;font-size:12px}
+.rf-mini-actions{display:flex;gap:5px}
+.rf-tabs{display:flex;gap:4px;flex-wrap:wrap;margin:8px 0 12px;border-bottom:1px solid #7d603f88;padding-bottom:8px}
+.rf-tabs button{padding:6px 11px;font-size:13px}
+.rf-tab-active{border-color:var(--rf-focus);background:#3f2d1e;color:var(--rf-title)}
+/* Antique leather & brass Inventory Pack grid */
+.rf-pack-meta{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px;padding:8px 12px;margin-bottom:10px;background:#1a1511;border:1px solid var(--rf-rim);font-size:13px;color:var(--rf-title)}
+.rf-pack-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:6px;margin:8px 0 12px}
+.rf-item-slot{display:flex;align-items:center;gap:9px;padding:9px 10px;background:var(--rf-hide);border:1px solid var(--rf-slot-edge);box-shadow:inset 0 0 0 1px #19140f;text-align:left;min-height:54px}
+.rf-item-slot svg{flex:0 0 26px;width:26px;height:26px;image-rendering:pixelated}
+.rf-item-slot strong{display:block;font-size:13px;color:var(--rf-cream);font-weight:400;line-height:1.2}
+.rf-item-slot small{display:block;font-size:10px;letter-spacing:.9px;color:var(--rf-gilt);margin-top:2px}
+.rf-item-locked{opacity:.52;border-style:dashed}
+.rf-item-active{border-color:var(--rf-rune);box-shadow:inset 0 0 0 1px #19140f}
+/* Key binding remapper rows */
+.rf-bind-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:5px;margin:8px 0}
+.rf-bind-row{display:flex;justify-content:space-between;align-items:center;padding:6px 10px;background:#141a16;border:1px solid #594732;font-size:13px;color:var(--rf-body)}
+.rf-bind-row button{padding:3px 10px;min-width:64px;font-size:12px;text-transform:uppercase;color:var(--rf-gold)}
+/* Atlas Fog Map */
+.rf-map-wrap{display:flex;gap:14px;flex-wrap:nowrap;align-items:flex-start}
+.rf-map-canvas{flex:1 1 auto;width:620px;max-width:68%;aspect-ratio:720/520;max-height:62dvh;height:auto;border:1px solid var(--rf-map-rim);cursor:crosshair;background:#0b1312;object-fit:contain;box-shadow:inset 0 0 0 2px #1b1710}
+.rf-map-side{flex:0 0 236px;min-width:186px}
+.rf-list{display:flex;flex-direction:column;gap:4px;max-height:200px;overflow:auto}
+.rf-list button{padding:6px 10px;font-size:13px;text-align:left}
+.rf-chip{display:flex;justify-content:space-between;align-items:center;gap:6px;font-size:12px;padding:4px 8px;margin:4px 0;background:#151d18;border:1px solid #665238}
+.rf-chip button{padding:2px 6px;font-size:11px}
+.rf-inline-form{display:flex;gap:5px;margin-top:8px}
+.rf-inline-form input{padding:6px 8px;font-size:13px}
+.rf-inline-form button{padding:6px 10px;font-size:13px}
+/* Corkboard Investigation Board */
+.rf-board{position:relative;width:100%;aspect-ratio:600/420;background:radial-gradient(ellipse,#271f17,#14100d);border:1px solid var(--rf-tray-edge);box-shadow:inset 0 0 0 2px #16120c;overflow:hidden;margin:8px 0}
+.rf-board-svg{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+.rf-node{position:absolute;transform:translate(-50%,-50%);padding:6px 10px;font-size:12px;max-width:140px;line-height:1.25;border-radius:0}
+.rf-node-question{border-color:var(--rf-gold);background:#342518}
+.rf-node-evidence{border-color:var(--rf-rune)}
+.rf-node-place{border-color:var(--rf-glass)}
+.rf-selected{outline:2px solid var(--rf-focus);outline-offset:1px}
+/* Title cover & Traveler Selection & Intro Montage */
+#cover .crest{width:clamp(105px,13vw,170px);color:#eecb81;filter:drop-shadow(0 2px 5px #0007)}
+#cover .ember{pointer-events:none;position:absolute;border-radius:50%;background:#fff5cd;box-shadow:0 0 8px #ffa033;animation:glide 10s infinite linear}
+@keyframes glide{from{opacity:0;transform:translateY(0)}40%{opacity:.85}to{opacity:0;transform:translate(30px,-32vh)}}
+body:has(#traveler-select)>:is(aside,article,nav,#mark,#prompt,#mapbox,#caption),body:has(#intro-montage)>:is(aside,article,nav,#mark,#prompt,#mapbox,#caption){display:none!important}
+#traveler-select{position:fixed;z-index:11;inset:0;display:flex;align-items:center;background:linear-gradient(90deg,#040c0cf2,#091414db 44%,#030d0c24 80%);padding:20px 5vw}
+.rf-sel-panel{width:min(540px,92vw);max-height:92dvh;overflow:auto;padding:22px 26px;background:var(--rf-dialogue);border:1px solid var(--rf-gilt);box-shadow:var(--rf-rim-shadow),0 8px 40px #000b}
+.rf-sel-panel h2{margin:6px 0 8px}
+.rf-sel-note{font-size:14px;color:var(--rf-body);margin:0 0 12px;font-style:italic}
+.rf-sel-row{display:flex;align-items:center;gap:8px;margin:8px 0 10px}
+.rf-sel-row label{font-size:13px;color:var(--rf-gilt);min-width:48px}
+.rf-sel-grid,.rf-sel-knacks{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-bottom:8px}
+.rf-sel-knacks{grid-template-columns:1fr}
+.rf-sel-choice{display:flex;align-items:center;gap:10px;text-align:left;padding:9px 11px;font-size:13px;border-radius:0}
+.rf-sel-choice strong{display:block;color:var(--rf-title);font-size:14px;font-weight:400;margin-bottom:2px}
+.rf-sel-choice small{display:block;color:#d6ccb5;text-transform:none;letter-spacing:0;font-weight:400;font-size:12px}
+.rf-sel-swatch{flex:0 0 14px;height:30px;border:1px solid var(--rf-gilt);border-radius:0}
+.rf-sel-active{border-color:var(--rf-focus)!important;background:#3e2c1a!important}
+.rf-sel-actions{display:flex;justify-content:space-between;gap:10px;margin-top:14px}
+.rf-sel-actions .primary{border-color:var(--rf-hover);background:#5b381b}
+#intro-montage{position:fixed;z-index:12;inset:0;display:flex;flex-direction:column;justify-content:space-between;pointer-events:auto;background:linear-gradient(#020709b8 0%,transparent 18%,transparent 64%,#020709eb 100%)}
+.rf-intro-top{display:flex;justify-content:space-between;align-items:center;padding:18px 26px}
+.rf-intro-dots{display:flex;gap:8px}
+.rf-intro-dots span{width:26px;height:2px;background:#78654566}
+.rf-intro-dots span.active{background:var(--rf-gold)}
+.rf-intro-band{max-width:740px;margin:0 auto 30px;padding:18px 26px;text-align:center;background:#0a1211e6;border-width:1px 0;border-style:solid;border-image:var(--rf-action-rule)}
+.rf-intro-band h2{margin:6px 0 8px;font-size:clamp(22px,2.8vw,30px)}
+.rf-intro-band p{margin:0 auto 14px;font-style:italic;font-size:16px;color:var(--rf-lead);max-width:600px;line-height:1.5}
+.rf-intro-controls{display:flex;justify-content:center;gap:10px}
+.rf-purpose-card{margin:auto;width:min(580px,92vw);padding:26px 30px;background:var(--rf-dialogue);border:1px solid #e2b87c;box-shadow:var(--rf-rim-shadow),0 8px 60px #000c;text-align:center}
+.rf-purpose-card h2{font-size:clamp(24px,3vw,32px);margin:8px 0}
+.rf-purpose-card p{font-style:italic;color:var(--rf-lead);margin:0 0 14px}
+.rf-purpose-card ul{text-align:left;list-style:none;padding:0;margin:0 0 20px}
+.rf-purpose-card li{padding:8px 12px;margin:6px 0;background:#131c17;border:1px solid #594732;border-left:2px solid var(--rf-gilt);font-size:14px;color:var(--rf-body)}
+.rf-purpose-card .primary{padding:11px 28px;border-color:var(--rf-hover);background:#5b381b}
+[hidden]{display:none!important}
+body:has(#cover)>:is(aside,article,nav,#mark,#prompt,#mapbox,#caption){display:none!important}
+#cover{position:fixed;z-index:10;inset:0;display:flex;align-items:center;background:linear-gradient(90deg,#030a0aef,#081414bd 34%,#02141126 74%),linear-gradient(#02080a5c,transparent 52%,#040b0cc7);color:#ecd5a5}
+#cover:after{content:"";pointer-events:none;position:absolute;inset:15px;border:1px solid #c99d535c;box-shadow:0 0 0 4px #181c151a}
+#cover section{margin-left:6vw;width:min(48vw,625px);text-align:center;position:relative;animation:emerge .85s ease-out}
+#cover h1{font:normal clamp(44px,7.4vw,100px)/1 var(--rf-font);margin:10px 0;letter-spacing:.045em;color:#ffe6af;background:linear-gradient(#fffae0 10%,#e6c077 64%,#9b6333 99%);-webkit-background-clip:text;background-clip:text;-webkit-text-fill-color:transparent;filter:drop-shadow(0 4px 2px #030403)}
+#cover .caps{font-size:clamp(10px,1.15vw,16px);letter-spacing:.35em}
+#cover p{max-width:395px;margin:22px auto 26px;font:italic clamp(16px,1.4vw,21px)/1.6 var(--rf-font);color:var(--rf-lead);text-wrap:balance;text-shadow:0 2px 3px #000}
+#cover button{display:block;position:relative;border-width:1px 0;border-image:linear-gradient(90deg,transparent,#c4995c80,transparent) 1;background:linear-gradient(90deg,transparent,#4937217a,transparent);box-shadow:none;font:18px var(--rf-font);letter-spacing:1.2px;width:min(270px,77vw);padding:11px;margin:5px auto}
+#cover button:hover:not(:disabled),#cover button.primary{border-image:linear-gradient(90deg,transparent,#ffde9b,transparent) 1;background:linear-gradient(90deg,transparent,#815025a8,transparent)}
+#cover .primary:before,#cover .primary:after{position:absolute;content:"✦";left:24px;top:14px;color:var(--rf-star);font-size:12px}
+#cover .primary:after{left:auto;right:24px}
+@keyframes emerge{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+@media(max-width:860px){#cover section{width:90vw;margin:auto}#cover h1{font-size:13vw}#cover{background:#06100ec4}#prompt{bottom:92px}#caption{top:auto;bottom:148px;max-width:88vw;font-size:13px;padding:6px 18px}#mapbox{right:12px;top:16px;padding:4px}aside{padding-left:15px}nav{left:10px;bottom:10px}article{bottom:3%}#body{font-size:15px}.rf-map-wrap{flex-direction:column}.rf-map-canvas{max-width:100%;width:100%}.rf-map-side{flex:none;width:100%}}
+@media(max-width:560px){article{padding:16px 14px}nav button{height:41px;width:41px}nav canvas{width:29px;height:29px}aside{padding-right:17px;max-width:68vw}#quest{font-size:13px}small{font-size:10px}#prompt{font-size:15px;padding:9px 22px}.rf-sel-grid{grid-template-columns:1fr}}
+@media(max-height:640px){article.wide{max-height:92dvh;padding:16px 18px}.rf-map-canvas{max-height:54dvh}}
+@media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+</style>
+<script type="importmap">{"imports":{"three":"/three.module.js","three/examples/jsm/":"/three/"}}</script>
+</head>
+<body>
+<canvas id="world"></canvas>
+<aside><small>Rootfall</small><h2>Roadside Camp</h2><div id="quest">Find out who shared your fire.</div><div id="sidequest" hidden></div></aside>
+<div id="caption" role="status" aria-live="polite" hidden></div>
+<div id="mapbox" title="World map [M]"><canvas id="map" width="126" height="126"></canvas></div>
+<div id="mark"></div><button id="prompt" hidden></button>
+<nav aria-label="Traveler’s tools">
+<button id="journal">Journal</button>
+<button id="roads">Map</button>
+<button id="sight">True Sight</button>
+<button id="help">Controls</button>
+<button id="sound">Sound off</button>
+<button id="menu">Menu</button>
+</nav>
+<article hidden>
+<button id="close">Esc &nbsp; ×</button><small id="role"></small><h2 id="title"></h2>
+<div id="body"></div><div id="options"></div>
+<form hidden><input aria-label="Message" maxlength="240" placeholder="Ask a question…" required><button>Ask</button></form>
+</article>
+<script type="module" src="/rf_game.ts"></script>
+</body></html>

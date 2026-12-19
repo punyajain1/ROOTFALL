@@ -1,0 +1,38 @@
+# ROOTFALL • Single player
+[x] verified • [ ] external/optional. See docs/BRIEF.md for the full acceptance criteria.
+
+- [x] Baseline • Village, Notice board, Secret cellar (`Lantern seal`), chimney smoke, well shimmer, first quest, saves, MCP, traces, automated tests
+- [x] P0 mock/offline • Multi-provider gateway routing, quotas, per-session cache, streaming, isolation, abort/timeout, SQLite budgets, optional `embedRemote()` hook and fallback
+- [ ] P0 external • Live verification of Groq, Gemini, OpenRouter (`:free`), Ollama, compatible endpoints, neural embeddings and Langfuse/OTLP collector (requires operator keys in `.env`)
+- [x] P1 • 9 regions with procedural 16×16 pixel textures, `UnrealBloomPass` bloom (Medium/High), sky/fog sync, weather/moats, region particles, orbit cutaways, connected road rumor propagation and campaign branches
+- [x] P1 • 7 modular MCP tool domains (4 resources, 2 prompts, domain-selectable `inspect.ts`), optional OTLP/Langfuse exporter, A2A (6 routes), hybrid token + char 3-gram RAG + 2-hop GraphRAG, session-scoped `customScrolls`, expiring memory and autonomous routines
+- [x] P2 • RPG skills with branch descriptions, economy, hidden dial + 8 shards (`Star atlas`) + Secret cellar, 3 endings and rewards
+- [x] P2 • All 7 True Sight tools + color-coded Timeline view, interactive multimodal Scroll Inspector (4 canvas artifacts with hotspots), enriched journal and cloisonné atlas
+- [x] P3 • Save slots with summaries, persistent `localStorage` settings, Gamepad API + remappable key bindings, procedural region audio/footsteps/rain/thunder/crackle + SFX/music levels, VoiceAdapter (Web Speech + external/LiveKit slot) and responsive layout
+- [x] P3 • Story, Challenge Arena, Guardrail Lab (free-form prompt-injection sandbox), Scroll Inspector, Daily Challenge, Defender Mode, AI vs AI, Benchmark Arena, 6-card Creator Mode (JSON import/export + Sandbox `ingest`) and Sandbox Mode
+- [x] P4 • 42-file `tsc` + Biome lint, **29/29 Node tests**, `npm run playtest` (60 fps SwiftShader with bloom/textures), all screenshots inspected, security headers, `Dockerfile`, `docs/DEPLOYMENT.md`, `docs/TESTING.md`, `docs/PERFORMANCE.md` and handoff checkpoint
+
+## Fractured Kingdom (legacy build — retained under `/api`)
+- [x] Dark HUD and title, warm pools of light, more detailed architecture
+- [x] Stream outdoor terrain as the traveler moves, unload distant meshes and verify cell counts and collision
+- [x] Physical routes, discoverable interiors, narrative clues and return travel
+- [x] 32 Node checks and isolated Chrome journey, including tavern exit, re-entry and completion
+- [x] Superseded in v2 • Walkable height variation (`heightAt()`), expanded continuous world (8.12×), and open-ended investigations (`rf_world_map.ts`, `rf_engine.ts`)
+- [ ] Legacy host • Separate HTML entry if running legacy `play.ts` (`npm run playtest`) interactively against `/`
+
+## Repository audit
+- [x] Verify repository usage, add InkJS branching and delayed witness recall, check navigation with development-only Recast and run offline browser regressions.
+- [x] Refine foreground occlusion and river motion. Verify stable renderer object counts over four tavern crossings.
+- [ ] Measure long-session GPU bytes on hardware. Revisit Recast sampling for elevated v2 corridors and version story choices before expanding Ink further.
+
+## ROOTFALL Redesign & Open World (M0–M6)
+- [x] M0 • Baseline flood-fill measurement (6,730 sq units), Blender availability audit, design docs (`STORY_BIBLE.md`, `WORLD_MAP.md`, `GAMEPLAY_DESIGN.md`, `NPC_SYSTEM.md`)
+- [x] M1 • Continuous `276×204` world (54,619 sq units = 8.12× baseline), 22 sites, unobstructed camp→bridge→market→tower sightline, fine 1×1 pixel terrain, interiors/caves, adaptive graphics (`Auto`/`Low`/`Medium`/`High`/`Ultra`), fog-of-war map (`M`)
+- [x] M2 • Isolated `saves_v2` namespace preserving legacy `saves` byte-for-byte, `Two Cups` proof rule (both routes, copy dedup, delayed courier delivery once, uninvolved merchant unaware)
+- [x] M3 • All 9 institutions with MCP (`@modelcontextprotocol/sdk`) workshop scoping, A2A (`@a2a-js/sdk`) guild routing + loop guard, 18 NPCs with autonomous schedules & offline dialogue
+- [x] M4 • 20 named encounters, 15 optional quests (3/district), 40 hidden finds (8/district, walkable-validated), caves (`Waterfall Cave`, `Echo Caverns`), recurring travelers
+- [x] M5 • True Sight / Knowledge Lens / Whisperglass / Memory Lantern, Evidence Journal, Investigation Board, all 4 unset-at-start origins (cross-seed stable, convergence choice, fallback, immutable), all 5 endings including secret `Break the Cycle`
+- [x] M6 • 75-file `tsc` + Biome lint, 49/49 Node tests, `rf_playtest.ts` Chrome run (0 errors, 25/253 chunks, 60–61 fps SwiftShader), screenshot critique & polish pass (fixed Library desk legs, distant tower overlap, Guild sightline, unclipped centered map modal, Echo Caverns crystals)
+- [x] Visual & Onboarding Overhaul (Phases A–D) • Brass tree crest + embers, live 3D Traveler Selection (4 archetypes, 3 non-origin knacks, name), skippable 5-beat 3D intro montage + Your Purpose card, `0.5u` beveled cobbles, animated pixel river shader, foreground dither cutaway, staggered shingled half-timber buildings, chimney smoke, camp rubble arc, bespoke 3D encounter vignettes, visible `!`/`?` side-quest beacons, Notice Board contracts, HUD side-quest tracker, and tabbed Journal
+- [x] `ROOTFALL_UI_REFERENCE` Visual & HUD Alignment • Exact `tokens.css` palette & antique brass/leather chrome across `index.html`, `rf_map_ui.ts`, `rf_journal_ui.ts` (brass-slot **Pack** inventory tab), `rf_character_select.ts`, and `rf_intro.ts`; exact 1280×800 HUD anchors, `126px` minimap with copper diamonds & fog-of-war, live remappable key bindings (`Controls & Keys`) wired to `hud.ts` tray & prompt; **all open-world exteriors upgraded to `estates.ts` handcrafted facades** (slate turret spires, stone voussoir arched doors, lancet windows, crimson/teal banners, brass crests, tavern copper tankard, forge waterwheel, Clock Tower belfry/hands, ivy rune arches, crypt rubble/stairs/mint pillars, Observatory astrolabe, voxel waterfall bars, grounded lambert blossoms); **all v2 interiors & caves upgraded to full `regions.ts` theater-set dioramas** with dynamic orbiting cutaway walls, warm tabletop lighting, per-floor accents (`Waterfall Cave` curtain + pool, `Clock Tower` gear, `Observatory` astrolabe, `Abandoned House` cup stool), and the hero's golden relic halo arc (`60 fps rAF`, `25/400` chunks, `0` browser errors)
+- [ ] External / hardware • Live LLM providers, remote telemetry/embeddings, external LiveKit voice, 20-min multi-hardware Auto graphics benchmark, GPU byte profiling, fresh-human playtest study, and Blender asset pipeline (if installed later)
