@@ -64,6 +64,7 @@ export function renderJournalView(
 		const b = document.createElement("button");
 		b.type = "button";
 		b.textContent = label;
+		b.setAttribute("aria-pressed", String(activeTab === id));
 		if (activeTab === id) b.className = "rf-tab-active";
 		b.onclick = () => handlers.onTab(id);
 		tabs.append(b);
@@ -76,12 +77,12 @@ export function renderJournalView(
 		const oHead = document.createElement("strong");
 		oHead.textContent = s.origin
 			? `Confirmed Origin: ${ORIGIN_DEFS.find((o) => o.id === s.origin)?.title}`
-			: "Identity: Unknown (Unset — shaped by your actions & verified proof)";
+			: "Your past is still a mystery";
 		originBox.append(oHead);
 		if (!s.origin) {
 			const note = document.createElement("p");
 			note.textContent =
-				"Pinning a personal theory below is only your own note. It never assigns an origin or unlocks a door.";
+				"Pin a theory to revisit as you find clues. Only evidence can prove it.";
 			const sel = document.createElement("select");
 			sel.ariaLabel = "Personal theory";
 			for (const [val, label] of [
@@ -170,10 +171,13 @@ export function renderJournalView(
 				const card = document.createElement("div");
 				card.className = `rf-card ${e.reliability === "copy" ? "rf-copy" : e.reliability === "rumor" ? "rf-rumor" : "rf-primary"}`;
 				const head = document.createElement("strong");
-				head.textContent = `${e.title} · ${e.reliability.toUpperCase()} · root:${e.sourceRoot}`;
+				head.textContent = e.title;
+				const source = document.createElement("small");
+				source.className = "rf-provenance";
+				source.textContent = `${e.reliability} · ${e.sourceRoot.replace(/[_:]+/g, " ")}`;
 				const body = document.createElement("p");
 				body.textContent = `${e.summary}${e.dated ? ` (${e.dated})` : ""}`;
-				card.append(head, body);
+				card.append(head, source, body);
 				host.append(card);
 			}
 		}
@@ -279,16 +283,29 @@ export function renderInvestigationBoard(
 	host.replaceChildren();
 	const hint = document.createElement("p");
 	hint.textContent =
-		"Click two cards to link them on your corkboard. Your personal links and theories stay separate from verified server facts.";
+		"Choose two clues to connect them. These links are your theories.";
+	hint.setAttribute("role", "status");
+	const instruction = hint.textContent;
 	host.append(hint);
 
 	const board = document.createElement("div");
 	board.className = "rf-board";
 	const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-	svg.setAttribute("viewBox", "0 0 600 420");
+	// The saved 600 × 420 layout overflows after several finds. Reflow only
+	// the presentation, keeping the IDs and the player's links intact.
+	const rows = 1 + Math.ceil((s.boardNodes.length - 1) / 2);
+	board.style.height = `${rows * 112}px`;
+	svg.setAttribute("viewBox", `0 0 100 ${rows * 112}`);
+	svg.setAttribute("preserveAspectRatio", "none");
+	svg.setAttribute("aria-hidden", "true");
 	svg.setAttribute("class", "rf-board-svg");
 
-	const nodeMap = new Map(s.boardNodes.map((n) => [n.id, n]));
+	const nodes = s.boardNodes.map((n, index) => ({
+		...n,
+		x: index === 0 || (index === s.boardNodes.length - 1 && index % 2) ? 50 : index % 2 ? 25 : 75,
+		y: 56 + Math.ceil(index / 2) * 112,
+	}));
+	const nodeMap = new Map(nodes.map((n) => [n.id, n]));
 	for (const link of s.boardLinks) {
 		const a = nodeMap.get(link.from);
 		const b = nodeMap.get(link.to);
@@ -300,25 +317,32 @@ export function renderInvestigationBoard(
 		line.setAttribute("y2", String(b.y));
 		line.setAttribute("stroke", "#c34937");
 		line.setAttribute("stroke-width", "2");
-		line.setAttribute("stroke-dasharray", "6 4");
+		line.setAttribute("vector-effect", "non-scaling-stroke");
 		svg.append(line);
 	}
 	board.append(svg);
 
 	let selected = "";
-	for (const node of s.boardNodes) {
+	for (const node of nodes) {
 		const card = document.createElement("button");
 		card.className = `rf-node rf-node-${node.kind}`;
-		card.style.left = `${(node.x / 600) * 100}%`;
-		card.style.top = `${(node.y / 420) * 100}%`;
-		card.textContent = node.label;
+		card.style.left = `${node.x}%`;
+		card.style.top = `${node.y}px`;
+		const kind = document.createElement("small");
+		kind.textContent = node.kind;
+		card.append(kind, document.createTextNode(node.label));
+		card.setAttribute("aria-pressed", "false");
 		card.onclick = () => {
 			if (!selected) {
 				selected = node.id;
 				card.classList.add("rf-selected");
+				card.setAttribute("aria-pressed", "true");
+				hint.textContent = `Link “${node.label}” to another clue, or select it again to cancel.`;
 			} else if (selected === node.id) {
 				selected = "";
 				card.classList.remove("rf-selected");
+				card.setAttribute("aria-pressed", "false");
+				hint.textContent = instruction;
 			} else {
 				handlers.onAddLink(selected, node.id, "Player connection");
 				selected = "";

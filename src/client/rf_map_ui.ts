@@ -39,7 +39,10 @@ export function renderFullMap(
 	const ctx = canvas.getContext("2d");
 	if (ctx) {
 		// Deep pine-shadow fog base matching reference aesthetic
-		ctx.fillStyle = "#0b1312";
+		const fog = ctx.createRadialGradient(W/2,H/2,30,W/2,H/2,430);
+		fog.addColorStop(0, "#192a24");
+		fog.addColorStop(1, "#070f10");
+		ctx.fillStyle = fog;
 		ctx.fillRect(0, 0, W, H);
 
 		const px = (x: number) => projectWorld(x, 0).u * W;
@@ -73,6 +76,13 @@ export function renderFullMap(
 			ctx.beginPath();
 			ctx.moveTo(gx, 0);
 			ctx.lineTo(gx, H);
+			ctx.stroke();
+		}
+
+		for (let gy = 65; gy < H; gy += 65) {
+			ctx.beginPath();
+			ctx.moveTo(0, gy);
+			ctx.lineTo(W, gy);
 			ctx.stroke();
 		}
 
@@ -147,7 +157,29 @@ export function renderFullMap(
 		}
 
 		// Discovered locations ONLY (never spoil undiscovered spots!)
-		ctx.font = "11px Georgia";
+		ctx.font = "14px Georgia";
+		ctx.lineJoin = "round";
+		const labels: {x:number;y:number;width:number}[] = [];
+		function label(text:string,x:number,y:number,color:string) {
+			if (!ctx) return;
+			const width = ctx.measureText(text).width;
+			const left = Math.max(5,x + width + 14 > W ? x - width - 9 : x + 9);
+			let baseline = Math.max(16,Math.min(H-8,y+5));
+			for(const dy of [0,-17,17,-34,34]){
+				const candidate = baseline+dy;
+				if(candidate < 16 || candidate > H-8) continue;
+				if(labels.every(l=>Math.abs(candidate-l.y)>=16 || left>l.x+l.width+3 || left+width+3<l.x)){
+					baseline=candidate;
+					break;
+				}
+			}
+			labels.push({x:left,y:baseline,width});
+			ctx.lineWidth=4;
+			ctx.strokeStyle="#07100feb";
+			ctx.strokeText(text,left,baseline);
+			ctx.fillStyle=color;
+			ctx.fillText(text,left,baseline);
+		}
 		for (const loc of LOCATIONS) {
 			const discovered = s.sandbox || s.discoveredLocations.includes(loc.id);
 			if (!discovered && loc.id !== "clock_tower") continue;
@@ -160,8 +192,7 @@ export function renderFullMap(
 			ctx.strokeStyle = "#170f0b";
 			ctx.lineWidth = 1.5;
 			ctx.stroke();
-			ctx.fillStyle = discovered ? "#fce6bc" : "#a9997a";
-			ctx.fillText(discovered ? loc.name : "Clock Tower spire", lx + 8, ly + 4);
+			label(discovered ? loc.name : "Clock Tower spire", lx, ly, discovered ? "#fce6bc" : "#caba99");
 		}
 
 		// Player custom markers (copper diamond pins matching minimap ornament!)
@@ -179,8 +210,7 @@ export function renderFullMap(
 			ctx.closePath();
 			ctx.fill();
 			ctx.stroke();
-			ctx.fillStyle = "#ffe8bd";
-			ctx.fillText(mk.label, mx + 8, my + 4);
+			label(mk.label, mx, my, "#ffe8bd");
 		}
 
 		// Player position oxblood-and-cream dot
@@ -194,20 +224,38 @@ export function renderFullMap(
 		ctx.fill();
 		ctx.stroke();
 
-		// Compass rose & explored readout
-		ctx.fillStyle = "#ddb879";
-		ctx.font = "bold 12px Georgia";
-		ctx.fillText("N ↑", W - 36, 22);
-		ctx.font = "10px Georgia";
-		ctx.fillStyle = "#a9997a";
-		ctx.fillText(`Explored chunks: ${s.exploredChunks.length}`, 12, H - 10);
+		// Compass rose
+		ctx.save();
+		ctx.translate(W-48,60);
+		ctx.strokeStyle = "#b58c52";
+		ctx.lineWidth = 1;
+		ctx.beginPath();
+		ctx.arc(0,0,21,0,Math.PI*2);
+		ctx.stroke();
+		for(let i=0;i<8;i++){
+			ctx.fillStyle = i===0 ? "#fff1bc" : i%2 ? "#967343" : "#d9b570";
+			ctx.beginPath();
+			ctx.moveTo(-4,0);
+			ctx.lineTo(0,i%2 ? -13 : -26);
+			ctx.lineTo(4,0);
+			ctx.fill();
+			ctx.rotate(Math.PI/4);
+		}
+		ctx.textAlign="center";
+		ctx.font="bold 15px Georgia";
+		ctx.fillStyle="#fce6bc";
+		ctx.fillText("N",0,-32);
+		ctx.restore();
 	}
 
 	canvas.title = "Click anywhere on the map to pin a custom marker";
 	canvas.onclick = (e) => {
 		const rect = canvas.getBoundingClientRect();
-		const u = (e.clientX - rect.left) / rect.width;
-		const v = (e.clientY - rect.top) / rect.height;
+		// Convert through the actual object-fit:contain image on short screens.
+		const scale = Math.min(canvas.clientWidth / W, canvas.clientHeight / H);
+		const u = 0.5 + (e.clientX - rect.left - rect.width/2) / (W*scale);
+		const v = 0.5 + (e.clientY - rect.top - rect.height/2) / (H*scale);
+		if (u<0 || v<0 || u>1 || v>1) return;
 		const wx = WORLD_MIN_X + u * (WORLD_MAX_X - WORLD_MIN_X);
 		const wz = WORLD_MIN_Z + v * (WORLD_MAX_Z - WORLD_MIN_Z);
 		const label = `Pin ${s.mapMarkers.length + 1}`;
@@ -231,6 +279,9 @@ export function renderFullMap(
 		travelList.append(b);
 	}
 	bar.append(travelList);
+	const guide = document.createElement("p");
+	guide.textContent = "Choose a waypoint to travel. Tap the map to place a pin.";
+	bar.append(guide);
 
 	if (s.mapMarkers.length) {
 		const mkTitle = document.createElement("h4");

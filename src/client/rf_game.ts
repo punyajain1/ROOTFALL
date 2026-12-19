@@ -32,6 +32,7 @@ import {
 	type AnimatedPart,
 } from "./rf_buildings.ts";
 import { openTravelerSelect, type TravelerSelection } from "./rf_character_select.ts";
+import { homeMenu, titleReel } from "./rf_home.ts";
 import { startIntroMontage, type IntroController } from "./rf_intro.ts";
 import { WorldChunkStreamer, disposeGroup } from "./rf_chunks_v2.ts";
 import {
@@ -200,6 +201,15 @@ let pendingSteps: [number, number][] = [];
 let apiChain = Promise.resolve();
 let abortTalk: AbortController | undefined;
 let coverOpen = true;
+let reel: ReturnType<typeof titleReel> | undefined;
+const stranger = buildHeroRig("amber_bearer");
+stranger.visible = false;
+for (const mesh of stranger.children) {
+	if (mesh instanceof T.InstancedMesh && mesh.material instanceof T.MeshLambertMaterial)
+		mesh.material.color.setHex(0x18192b);
+	else if (mesh.name === "relicHalo") mesh.visible = false;
+}
+scene.add(stranger);
 let previewOpen = false;
 let activeIntro: IntroController | undefined;
 let currentJournalTab: JournalTab = "story";
@@ -245,7 +255,7 @@ function applyGraphicsConfig(): void {
 
 window.addEventListener("resize", applyGraphicsConfig);
 window.addEventListener("wheel", (e) => {
-	if (panel.hidden && !coverOpen) {
+	if (panel.hidden && !coverOpen && !activeIntro?.active) {
 		zoom = T.MathUtils.clamp(zoom + e.deltaY * 0.01, 9, 22);
 		applyGraphicsConfig();
 	}
@@ -293,6 +303,7 @@ async function apiV2(
 
 function showPanel(role: string, title: string, body: string): void {
 	panel.hidden = false;
+	panel.classList.remove("wide");
 	panel.scrollTop = 0;
 	keys.clear();
 	roleEl.textContent = role;
@@ -315,6 +326,7 @@ function closePanel(): void {
 	abortTalk = undefined;
 	activeNpcTalk = "";
 	panel.hidden = true;
+	panel.classList.remove("wide");
 	inputEl.blur();
 }
 reqEl<HTMLButtonElement>("#close").onclick = closePanel;
@@ -560,7 +572,7 @@ promptEl.onclick = triggerInteract;
 
 // Full-screen UI screens
 function openMap(): void {
-	showPanel("Atlas · M", "Map of Whispering Village & Beyond", "");
+	showPanel(`Atlas · ${bindings.map.toUpperCase()}`, "Whispering Village & Beyond", "");
 	panel.classList.add("wide");
 	const closeWrap = () => {
 		panel.classList.remove("wide");
@@ -592,7 +604,7 @@ function openJournal(tab: JournalTab = currentJournalTab): void {
 	currentJournalTab = tab;
 	panel.classList.remove("wide");
 	reqEl<HTMLButtonElement>("#close").onclick = closePanel;
-	showPanel("Evidence Journal · J", "Field Notes, Quests & Verified Facts", "");
+	showPanel(`Journal · ${bindings.journal.toUpperCase()}`, "Field Notes", "");
 	renderJournalView(bodyEl, s, currentJournalTab, {
 		onTab: (t) => openJournal(t),
 		onTrack: (id) =>
@@ -613,8 +625,8 @@ function openJournal(tab: JournalTab = currentJournalTab): void {
 }
 
 function openBoard(): void {
+	showPanel("Investigation Board · B", "Threads of Evidence", "");
 	panel.classList.add("wide");
-	showPanel("Investigation Board · B", "Connect People, Places & Evidence", "");
 	renderInvestigationBoard(bodyEl, s, {
 		onAddLink: (from, to, note) =>
 			void runOp({ op: "board_add_link", from, to, note }, () => openBoard()),
@@ -662,6 +674,7 @@ function toggleAbility(ab: ToolAbility): void {
 		return;
 	}
 	activeTool = activeTool === ab ? "" : ab;
+	reqEl("#sight").setAttribute("aria-pressed", String(activeTool === "true_sight"));
 	showCaption(
 		activeTool
 			? `${ABILITY_LABELS[ab].name} active — ${ABILITY_LABELS[ab].desc}`
@@ -672,19 +685,25 @@ function toggleAbility(ab: ToolAbility): void {
 
 function openMenu(): void {
 	panel.classList.remove("wide");
-	showPanel("ROOTFALL · Single Player", "Menu & Settings", hasLegacySaves ? "Note: Your original campaign saves are preserved separately and never mixed with this redesigned campaign." : "Adaptive graphics, saves, audio, and controls.");
+	showPanel("ROOTFALL · Single Player", "Menu & Settings", hasLegacySaves ? "Original saves are preserved separately." : "Adaptive graphics, saves, audio, and controls.");
 	addBtn("Resume", closePanel, true);
 	addBtn("Graphics & Display", openGraphicsMenu);
 	addBtn("Controls & Keys", openControlsMenu);
-	addBtn("Save Slots (v2)", openSlotsMenu);
+	addBtn("Save Slots", openSlotsMenu);
 	addBtn("World Map", openMap);
 	addBtn("Journal & Pack", () => openJournal());
-	addBtn("Replay Intro Montage", () => {
+	addBtn("Replay Prologue", () => {
 		closePanel();
 		launchIntro(s.travelerName || "Traveler", false);
 	});
-	addBtn("Restart Slot (Fresh Camp)", () => {
-		showPanel("Confirm Restart", "Start this slot fresh?", "Only this redesigned slot resets. Original legacy saves and provider budgets remain untouched.");
+	addBtn("Return to title", () => {
+		void runOp({op:"load"}, () => {
+			closePanel();
+			showTitleCover();
+		});
+	});
+	addBtn("Restart Journey", () => {
+		showPanel("Confirm Restart", "Start this slot fresh?", "This erases progress in the current slot. Your other journeys are safe.");
 		addBtn("Confirm Restart", () =>
 			void runOp({ op: "reset" }, () => {
 				closePanel();
@@ -718,11 +737,11 @@ function openGraphicsMenu(): void {
 
 function openSlotsMenu(): void {
 	showPanel(
-		"Redesigned Saves (saves_v2)",
+		"Your journeys",
 		"Save Slots",
 		hasLegacySaves
-			? "Earlier original campaign saves are preserved separately in `saves` and never appear here."
-			: "Slots 1–3 are story campaigns; Slot 4 is an unlocked sandbox.",
+			? "Original saves are preserved separately. Choose a journey or explore freely in the sandbox."
+			: "Choose a story slot or explore freely in the sandbox.",
 	);
 	for (let i = 0; i < 4; i++) {
 		const info = lastSlots?.[i];
@@ -798,16 +817,20 @@ const CREST_SVG = `<svg class="crest" aria-hidden="true" viewBox="0 0 176 104" f
 
 function launchIntro(name: string, persistSeen = true): void {
 	activeIntro?.stop();
+	const previousView = { zoom, angle };
+	keys.clear();
 	activeIntro = startIntroMontage(
 		name,
+		bindings,
+		!persistSeen,
 		(cue) => {
 			if (cue === "bell") audio.sfx("relic");
 			else if (cue === "hearth") audio.sfx("allow");
 		},
-		() => {
+		(inspect) => {
 			activeIntro = undefined;
-			zoom = 14.5;
-			angle = 0.42;
+			zoom = previousView.zoom;
+			angle = previousView.angle;
 			applyGraphicsConfig();
 			if (persistSeen && hasV2Saves) {
 				apiChain = apiChain
@@ -818,7 +841,10 @@ function launchIntro(name: string, persistSeen = true): void {
 					})
 					.catch(() => undefined);
 			}
-			showCaption(s.lastSoundCue);
+			if (inspect) {
+				const target = nearestInteractive(s);
+				if (target?.kind === "prop" && target.id === "camp_cups") triggerInteract();
+			} else if (persistSeen) showCaption(s.lastSoundCue);
 		},
 	);
 }
@@ -838,28 +864,40 @@ function showTitleCover(): void {
 		cover.append(mote);
 	}
 	const sec = document.createElement("section");
-	sec.innerHTML = CREST_SVG;
+	const corner = `<svg class="rf-inlay" viewBox="0 0 48 48" aria-hidden="true" fill="none" stroke="currentColor"><path d="M6 46V6H46M12 32V12H32M6 27L27 6"/><path d="M6 1L11 6L6 11L1 6Z" fill="#88532a"/></svg>`;
+	cover.insertAdjacentHTML("beforeend", corner.repeat(4));
+	sec.innerHTML = `<div class="dial"><svg viewBox="0 0 128 128" fill="none" stroke="currentColor" aria-hidden="true">
+		<circle cx="64" cy="64" r="58" opacity=".42"/>
+		<circle cx="64" cy="64" r="54" opacity=".68" stroke-width="4" stroke-dasharray="1 4.655"/>
+		<circle cx="64" cy="64" r="48" opacity=".3"/>
+		<path d="M64 1l4 5-4 5-4-5zM64 117l4 5-4 5-4-5zM1 64l5-4 5 4-5 4zM117 64l5-4 5 4-5 4z" fill="#a16a32"/>
+	</svg>${CREST_SVG}</div>`;
 	const h1 = document.createElement("h1");
 	h1.textContent = "ROOTFALL";
 	const sub = document.createElement("div");
 	sub.className = "caps";
 	sub.textContent = "The Clock Tower Mystery";
-	const p = document.createElement("p");
-	p.textContent = "Two cups are still warm beside the cold ashes. Who remembers the names the town erased?";
-	sec.append(h1, sub, p);
-
-	if (hasLegacySaves && !hasV2Saves) {
-		const note = document.createElement("div");
-		note.className = "rf-legacy-note";
-		note.textContent = "Earlier saves from the original campaign are preserved separately.";
-		sec.append(note);
-	}
-
-	const startBtn = document.createElement("button");
-	startBtn.textContent = "New Game";
-	startBtn.className = "primary";
-	startBtn.onclick = () => {
+	const premise = document.createElement("p");
+	premise.className = "rf-premise";
+	premise.textContent = "Everyone remembers a world you don’t.";
+	const story = document.createElement("p");
+	story.className = "rf-story";
+	story.textContent = "You’re the only human in a kingdom of AI agents. Someone is rewriting their memories. Explore the kingdom, question witnesses and find out who shared your fire before you forget them, too.";
+	const strip = document.createElement("div");
+	strip.className = "rf-features";
+	strip.textContent = "Open World   ✦   Living AI Kingdom   ✦   Four Origins   ✦   Five Endings";
+	sec.append(h1, sub, premise, story, strip);
+	function leaveTitle() {
 		cover.remove();
+		coverOpen = false;
+		reel = undefined;
+		stranger.visible = false;
+		audio.tick(elapsed,0,false,false,false);
+		applyGraphicsConfig();
+	}
+	function startJourney(slotId:number) {
+		leaveTitle();
+		coverOpen = true;
 		previewOpen = true;
 		const initialSel: TravelerSelection = {
 			travelerName: "Traveler",
@@ -870,6 +908,7 @@ function showTitleCover(): void {
 			onPreviewChange: (sel) => setHeroAppearance(sel.appearanceId),
 			onBack: () => {
 				previewOpen = false;
+				setHeroAppearance(s.appearanceId);
 				showTitleCover();
 			},
 			onConfirm: (sel) => {
@@ -878,7 +917,7 @@ function showTitleCover(): void {
 				void runOp(
 					{
 						op: "new_game",
-						slotId: 0,
+						slotId,
 						travelerName: sel.travelerName,
 						appearanceId: sel.appearanceId,
 						startingKnack: sel.startingKnack,
@@ -891,32 +930,34 @@ function showTitleCover(): void {
 				);
 			},
 		});
-	};
-	sec.append(startBtn);
-
-	const contBtn = document.createElement("button");
-	contBtn.id = "continue";
-	contBtn.textContent = "Continue";
-	contBtn.disabled = !hasV2Saves;
-	contBtn.title = hasV2Saves
-		? "Resume your redesigned save"
-		: "No redesigned save yet — start a New Game";
-	contBtn.onclick = () => {
-		if (!hasV2Saves) return;
-		cover.remove();
-		coverOpen = false;
-		closePanel();
-	};
-	sec.append(contBtn);
-
-	const slotsBtn = document.createElement("button");
-	slotsBtn.textContent = "Save Slots";
-	slotsBtn.onclick = () => {
-		cover.remove();
-		coverOpen = false;
-		openSlotsMenu();
-	};
-	sec.append(slotsBtn);
+	}
+	const playing = homeMenu(cover, sec, {
+		save:s, slots:lastSlots, hasSave:hasV2Saves,
+		play:startJourney,
+		load:id=>{
+			leaveTitle();
+			void runOp({op:"slot",id},closePanel);
+		},
+		resume:()=>{
+			leaveTitle();
+			closePanel();
+		},
+		mode:()=>graphics.mode,
+		setMode:mode=>{
+			graphics.setMode(mode,performance.now());
+			saveGraphicsPreference(mode);
+			applyGraphicsConfig();
+		},
+		sound:audio.isOn,
+		toggle:()=>reqEl("#sound").click(),
+	});
+	reel = titleReel(cover, playing, audio.titleBell);
+	if (hasLegacySaves && !hasV2Saves) {
+		const note = document.createElement("div");
+		note.className = "rf-legacy-note";
+		note.textContent = "Original saves are preserved separately.";
+		sec.append(note);
+	}
 
 	cover.append(sec);
 	document.body.append(cover);
@@ -978,13 +1019,14 @@ window.addEventListener("keydown", (e) => {
 		openControlsMenu();
 		return;
 	}
+	if (coverOpen) return;
 	if (k === "escape") {
 		panel.classList.remove("wide");
 		closePanel();
 		return;
 	}
 	if (e.target instanceof HTMLElement && e.target.matches("input,textarea,select")) return;
-	if (coverOpen || e.repeat) return;
+	if (e.repeat) return;
 	if (k === bindings.map) return openMap();
 	if (k === bindings.journal) return openJournal();
 	if (k === "b") return openBoard();
@@ -1125,8 +1167,15 @@ function animate(now: number): void {
 		audio.tick(elapsed, 0, len > 0, Boolean(key(bindings.sprint)), s.weather === "rain" && s.floorId === "surface");
 	}
 
-	const introCam = activeIntro?.sampleCamera(dt);
-	const isSurface = s.floorId === "surface";
+	const titleCam = reel?.(dt);
+	if (titleCam && !document.hidden) audio.forest(elapsed);
+	const introCam = titleCam ?? activeIntro?.sampleCamera(dt);
+	const isSurface = !!introCam || s.floorId === "surface";
+	// Replaying from indoors borrows exterior scenery without moving the player.
+	if (interiorGroup) interiorGroup.visible = !introCam;
+	hero.visible = titleCam ? titleCam.index === 0 : !introCam || (s.floorId === "surface" && activeIntro?.beatIndex !== 2 && activeIntro?.beatIndex !== 3);
+	npcGroup.visible = titleCam ? false : !introCam || s.floorId === "surface";
+	propBeaconGroup.visible = questBadgeGroup.visible = overlayGroup.visible = !introCam;
 	const camFocusX = introCam ? introCam.x : s.x;
 	const camFocusZ = introCam ? introCam.z : s.z;
 	// Hide coarse distant tower silhouette when the real detailed Clock Tower chunk is resident!
@@ -1142,10 +1191,12 @@ function animate(now: number): void {
 	}
 	const allAnim = isSurface ? streamState.animated : interiorAnimated;
 	for (const part of allAnim) {
-		if (part.kind === "wheel") part.obj.rotation.x = elapsed * 1.2;
+		if (part.kind === "camp_cup") part.obj.visible = !titleCam || s.investigations.two_cups.status !== "resolved";
+		else if (part.kind === "camp_lamp") part.obj.visible = !titleCam || !s.origin;
+		else if (part.kind === "wheel") part.obj.rotation.x = elapsed * 1.2;
 		else if (part.kind === "windmill") part.obj.rotation.z = elapsed * 0.55;
-		else if (part.kind === "hand_m") part.obj.rotation.z = -elapsed * 0.08;
-		else if (part.kind === "hand_h") part.obj.rotation.z = -elapsed * 0.015;
+		else if (part.kind === "hand_m") part.obj.rotation.z = titleCam && s.towerAuditComplete ? -1.2 : titleCam?.tolls ? 0 : -elapsed * 0.08;
+		else if (part.kind === "hand_h") part.obj.rotation.z = titleCam && s.towerAuditComplete ? 2.8 : titleCam?.tolls ? -titleCam.tolls * Math.PI / 6 : -elapsed * 0.015;
 		else if (part.kind === "ring") part.obj.rotation.y = elapsed * 0.35;
 		else if (part.kind === "flame") {
 			if (part.obj instanceof T.PointLight) {
@@ -1182,6 +1233,19 @@ function animate(now: number): void {
 
 	// Hero pose & smooth elevation tracking
 	hero.position.set(s.x, s.y + (pendingSteps.length ? Math.abs(Math.sin(elapsed * 12)) * 0.06 : 0), s.z);
+	if (titleCam) {
+		hero.position.set(-1.95, heightAt(-1.95, 57.8), 57.8);
+		stranger.visible = titleCam.index === 2 || (titleCam.index === 1 && !s.crossingOpen && titleCam.time > 2 && titleCam.time < 8);
+		if (stranger.visible) {
+			const bridge = titleCam.index === 2;
+			const z = bridge ? riverCenterZ(0) + 5 - titleCam.time : 7;
+			const x = bridge ? 0 : titleCam.time - 5;
+			stranger.position.set(x, heightAt(x,z)+0.035*Math.abs(Math.sin(titleCam.time*6)),z);
+			stranger.rotation.y = bridge ? Math.PI : Math.PI/2;
+			stranger.children[3].position.z = Math.sin(titleCam.time*6)*0.14;
+			stranger.children[4].position.z = -stranger.children[3].position.z;
+		}
+	}
 	if (hero.children[2] && hero.children[3]) {
 		const swing = pendingSteps.length ? Math.sin(elapsed * 12) * 0.15 : 0;
 		hero.children[2].position.z = swing;
@@ -1225,14 +1289,24 @@ function animate(now: number): void {
 
 	// Lighting, fog & time of day — warm tabletop-diorama balance for regions.ts interiors!
 	const cfg = graphics.config();
-	const night = isSurface ? (1 - Math.cos((s.clockHour / 24) * Math.PI * 2)) * 0.45 : 0.28;
+	const night = titleCam ? 0.88 : isSurface ? (1 - Math.cos((s.clockHour / 24) * Math.PI * 2)) * 0.45 : 0.28;
 	lanternLight.position.set(s.x + 0.8, s.y + 2.4, s.z + 1.1);
 	lanternLight.intensity = isSurface ? 9.5 + Math.sin(elapsed * 7) * 0.8 : 7.5;
+	if (titleCam) {
+		lanternLight.position.set(camFocusX+1,titleCam.height+2,camFocusZ+1);
+		lanternLight.intensity = titleCam.tolls === 13 ? 52 : 12 + Math.sin(elapsed*7);
+		if (stranger.visible) {
+			lanternLight.position.copy(stranger.position);
+			lanternLight.position.y += 1.15;
+			lanternLight.position.x += 0.55;
+			lanternLight.intensity = 6 + Math.sin(elapsed*11) + Math.sin(elapsed*17)*0.5;
+		}
+	}
 	if (isSurface) {
 		let best = LOCATIONS[0];
 		let bestD = Infinity;
 		for (const loc of LOCATIONS) {
-			const d = Math.hypot(loc.x - s.x, loc.z - s.z);
+			const d = Math.hypot(loc.x - camFocusX, loc.z - camFocusZ);
 			if (d < bestD) {
 				bestD = d;
 				best = loc;
@@ -1244,8 +1318,8 @@ function animate(now: number): void {
 	} else {
 		doorGlow.visible = false;
 	}
-	sun.position.set(s.x - 16, s.y + 26, s.z + 12);
-	sun.target.position.set(s.x, s.y, s.z);
+	sun.position.set(camFocusX - 16, s.y + 26, camFocusZ + 12);
+	sun.target.position.set(camFocusX, s.y, camFocusZ);
 	sun.target.updateMatrixWorld();
 	const isWarmHall = !isSurface && !interiorIsOutside && interiorRegionId !== 7;
 	sun.color.setHex(isWarmHall ? 0xffeacc : 0xc6d8ec);
@@ -1268,24 +1342,28 @@ function animate(now: number): void {
 			.lerp(new T.Color(0x060e16), isSurface ? night : 0);
 		if (scene.background instanceof T.Color) scene.background.copy(scene.fog.color);
 	}
-	motes.position.set(s.x, s.y + Math.sin(elapsed * 0.7) * 0.35, s.z);
+	motes.position.set(camFocusX, (titleCam?.height ?? s.y) + Math.sin(elapsed * 0.7) * 0.35, camFocusZ);
 	moteMat.opacity = isSurface ? cfg.particleRatio * 0.65 : interiorRegionId === 7 ? 0.34 : 0.24;
 
 	// Camera smoothly handles title cover, Traveler live 3D preview, cinematic intro montage, and gameplay!
 	if (introCam) {
-		zoom = introCam.zoom;
-		const w = Math.max((zoom * innerWidth) / innerHeight, 12);
+		if (!titleCam) zoom = introCam.zoom;
+		const landscape = innerHeight <= 570 && innerWidth > innerHeight;
+		const w = Math.max((introCam.zoom * innerWidth) / innerHeight, 9);
+		const h = (w * innerHeight) / innerWidth;
+		const shift = titleCam ? (innerWidth > 860 ? -w*0.235 : 0) : landscape ? w * 0.27 : 0;
+		const lift = titleCam ? 0 : landscape ? 0 : h * (innerWidth < 600 ? 0.23 : 0.18);
 		Object.assign(camera, {
-			left: -w / 2,
-			right: w / 2,
-			top: (w * innerHeight) / innerWidth / 2,
-			bottom: (-w * innerHeight) / innerWidth / 2,
+			left: shift - w / 2,
+			right: shift + w / 2,
+			top: h / 2 - lift,
+			bottom: -h / 2 - lift,
 		});
 		camera.updateProjectionMatrix();
 		const ia = Math.sin(introCam.angle);
 		const ib = Math.cos(introCam.angle);
-		camera.position.set(introCam.x + ia * 24, 21, introCam.z + ib * 24);
-		camera.lookAt(introCam.x, 1.4, introCam.z);
+		camera.position.set(introCam.x + ia * 24, 19.6 + introCam.height, introCam.z + ib * 24);
+		camera.lookAt(introCam.x, introCam.height, introCam.z);
 	} else if (previewOpen) {
 		hero.rotation.y = elapsed * 0.9;
 		const pa = Math.sin(0.42);
@@ -1314,7 +1392,7 @@ function animate(now: number): void {
 		(q) => q.id === s.trackedSideQuest && s.quests[q.id]?.status !== "completed",
 	);
 	const sideText = trackedQ
-		? `Side: ${trackedQ.title} · ${NPC_BY_ID[trackedQ.giver].name}`
+		? `${trackedQ.title} · ${NPC_BY_ID[trackedQ.giver].name}`
 		: "";
 	if (sideQuestEl.textContent !== sideText) {
 		sideQuestEl.textContent = sideText;
@@ -1329,8 +1407,14 @@ function animate(now: number): void {
 	const target = !coverOpen && !activeIntro?.active && panel.hidden ? nearestInteractive(s) : undefined;
 	promptEl.hidden = !target;
 	if (target) {
-		const txt = `${bindings.interact.toUpperCase()} · ${target.label}`;
-		if (promptEl.textContent !== txt) promptEl.textContent = txt;
+		const key = bindings.interact.toUpperCase();
+		if (promptEl.dataset.key !== key || promptEl.dataset.label !== target.label) {
+			promptEl.dataset.key = key;
+			promptEl.dataset.label = target.label;
+			const badge = document.createElement("kbd");
+			badge.textContent = key;
+			promptEl.replaceChildren(badge, document.createTextNode(target.label));
+		}
 	}
 	markEl.hidden = target?.kind !== "npc";
 	if (target?.kind === "npc") {

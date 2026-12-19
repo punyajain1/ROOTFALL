@@ -63,6 +63,7 @@ for (const path of [
 	"src/client/rf_journal_ui.ts",
 	"src/client/rf_character_select.ts",
 	"src/client/rf_intro.ts",
+	"src/client/rf_home.ts",
 	"src/client/rf_game.ts",
 	"three.module.js",
 	"three.core.js",

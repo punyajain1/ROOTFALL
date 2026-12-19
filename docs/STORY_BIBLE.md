@@ -1,11 +1,11 @@
 # ROOTFALL — Story Bible (v2 Campaign)
 
 ## Central Premise
-You wake with amnesia at a cold roadside camp outside Whispering Village. Two cups beside the ashes are still warm. A lone toll echoes from the Clock Tower, and a passing messenger counts one fewer traveler than you can see.
+You wake at a roadside camp outside Whispering Village with only your name to hold on to. Two cups of tea are still warm. The courier’s register lists one traveler, but two sets of tracks lead west toward a lit house. When the Clock Tower strikes thirteen, the courier forgets who you were talking about.
 
 One initial lead appears: **"Find out who shared your fire."**
 
-No explanation of autonomous agents, the Architect, or your origin is given up front. Every revelation emerges from contradictions between what people remember, what the town records, and what its machines do.
+The title screen tells players they are the only human in a kingdom of AI agents. The prologue leaves how the agents work, the Architect’s role and the traveler’s origin for players to discover. Every revelation emerges from contradictions between what people remember, what the town records, and what its machines do.
 
 ## The Ambiguous Mark
 Beneath the maker's stamp on the warm cup in the **Abandoned House** sits a tiny second mark — three notched arcs around a pin. The same mark appears on the **Clock Tower** door, the oldest archive plans, an unfinished field log, a dissident courier's invitation, and a tower observation schedule.

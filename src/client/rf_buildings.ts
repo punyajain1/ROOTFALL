@@ -68,6 +68,8 @@ export type AnimatedPart = {
 		| "ring"
 		| "barrier"
 		| "smoke"
+		| "camp_cup"
+		| "camp_lamp"
 		| "well";
 	baseX?: number;
 	baseY?: number;
@@ -172,7 +174,14 @@ export function buildLocationExterior(
 
 	switch (loc.style) {
 		case "camp": {
-			estate(9, group);
+			estate(9, group, true);
+			const [cup] = makeBatch([
+				[1.1, 0.18, -0.72, 0.28, 0.34, 0.28, 0x9a6037],
+				[1.1, 0.35, -0.72, 0.3, 0.05, 0.3, 0xefbe88],
+				[1.1, 0.385, -0.72, 0.18, 0.03, 0.18, 0x3e211e],
+				[1.29, 0.22, -0.72, 0.1, 0.16, 0.08, 0xe3ae67],
+			], [], group);
+			animated.push({obj:cup,kind:"camp_cup"});
 			const campGlow = new T.PointLight(0xff9c3c, 18, 12);
 			campGlow.position.set(0, 1.35, -1.54);
 			group.add(campGlow);
@@ -181,7 +190,8 @@ export function buildLocationExterior(
 			// Camp lantern signpost to guide eyes north across Lantern Bridge
 			b(3.45, 1.3, 0.2, 0.22, 2.6, 0.22, TIMBER);
 			b(3.95, 2.15, 0.2, 1.3, 0.34, 0.12, OAK);
-			g(3.45, 2.45, 0.52, 0.24, 0.34, 0.24, FIRE);
+			const [lamp] = makeBatch([], [[3.45, 2.45, 0.52, 0.24, 0.34, 0.24, FIRE]], group);
+			animated.push({obj:lamp,kind:"camp_lamp"});
 			break;
 		}
 		case "abandoned_house": {

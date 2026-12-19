@@ -91,3 +91,22 @@ Repository utilization milestone • The clean Node 24.13.0 baseline passed 32 t
   - `scripts/` (4): `rf_playtest.ts`, `verify.ts`, `play.ts`, `inspect.ts`
 - Rewrote relative imports in 28 affected files; updated `src/server/server.ts` browser allowlist to serve `/src/client/*`, `/src/shared/*`, `/src/legacy/*` (keeping `src/server/*` strictly blocked); updated `index.html`, `package.json`, `Dockerfile`, `tests/rf_server.test.ts` (asserting 403 on both `/src/server/rf_*.ts` and `/rf_*.ts`), `tests/test.ts`, `scripts/verify.ts`, `scripts/rf_playtest.ts`, `README.md`, `PROJECT_SUMMARY.md`, and `AGENTS.md`.
 - Verified: `npm run check` passed `tsc`, Biome lint across **75 files** (0 errors/warnings), and **49/49 Node tests** (1092 ms). `node scripts/rf_playtest.ts` passed (`61 fps rAF` SwiftShader, `25` resident / `400` released chunks, `0` browser errors, legacy `saves` row byte-for-byte intact).
+## V2 clock and journal UI
+Refined the title, traveler choices and investigation panels in index.html and the v2 client. Hid overlapping HUD elements while reading, corrected map pin placement on letterboxed canvases, and replaced fixed board coordinates with growing rows for display. Preserved saved link IDs. Fixed a hover contrast issue found in the first narrow capture. No new assets, dependencies or server changes.
+
+Node 24.13.0 clean install with scripts disabled. TypeScript and Biome passed, 49/49 tests passed. npm start returned HTTP 200 with an in-memory save. The final offline scripts/rf_playtest.ts run reported zero browser errors, 25 resident and 400 released chunks, and a byte-identical seeded legacy row. Reviewed title, traveler, camp, map, journal, board and interior screenshots including narrow Chrome viewports. Temporary servers stopped. No hardware or live provider claims.
+
+## First investigation prologue
+Replaced the opening tour in src/client/rf_intro.ts and index.html. Connected the final choice to the existing interaction flow in src/client/rf_game.ts. Updated the story premise and scripts/rf_playtest.ts. The first run exposed a stale expectation for a second Whisperglass unlock. The journey now verifies evidence remains readable without granting the ability twice.
+
+Node 24.13.0, npm ci --ignore-scripts and npm run check passed with 49 tests. The isolated port 4197 Chrome journey passed with zero browser errors and preserved the seeded legacy row byte for byte. Reviewed camp, house, village, clock and first investigation captures including portrait and short landscape layouts. No new dependencies, voice recording or server rule changes. First-time player comprehension still needs human testing.
+
+The offline in-memory npm start check on 4173 also passed automatic progression, Explore freely, manual inspection, reduced-motion replay and Escape. Temporary test servers stopped.
+
+## Title screen premise
+Updated src/client/rf_game.ts and index.html with the player role, conflicting clues and stakes before New Game. Added title text checks to scripts/rf_playtest.ts and aligned the story bible. Verified the offline cover on port 4173 in Chrome at 1280×800, 1024×600, 390×844 and 844×390. All 49 tests passed after a clean install with scripts disabled. The isolated 4197 journey passed with zero browser errors and a byte-identical legacy save. No gameplay changes.
+
+## Living title and Continue
+Added the browser-only rf_home.ts module to the explicit client allowlist. The existing renderer stages camp, village, bridge and tower shots. A title-only figure crosses the bridge. Resolving Two Cups removes a cup on the title, confirming an origin darkens the lamp, opening the crossing removes the market passerby and completing the audit stops the clock hands. The title uses existing Web Audio with opt-in wind, crackles, calls and thirteen synthesized strikes. Updated save selection, recap and pause-menu return. No new dependencies or database changes.
+
+Node 24.13.0, locked install with scripts disabled, TypeScript, Biome and 49 tests passed. The offline port 4197 Chrome journey passed with zero browser errors, 25 resident chunks, 460 releases and an unchanged seeded legacy row. The in-memory npm start checks covered four viewport sizes, the full reel through XIII, sound controls, reduced motion, three new travelers, canceled replacement and the original recap. Checked the final camp framing separately. Late-game title variants use simulated load responses for visual comparison. No live provider, physical hardware benchmark or audio listening test.

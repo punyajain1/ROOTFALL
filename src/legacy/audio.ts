@@ -139,6 +139,26 @@ export function createAudio() {
 	let activeRegion = -1;
 	return {
 		isOn: () => Boolean(ctx),
+		titleBell(final: boolean) {
+			if (!master) return;
+			const root = final ? 146.83 : 196;
+			for (const [partial, gain] of [[1,0.21],[2.01,0.09],[2.72,0.042],[4.12,0.025]]) {
+				tone(root * partial, (final ? 5 : 3) / Math.sqrt(partial), gain, "sine", master);
+			}
+		},
+		forest(t: number) {
+			if (!ctx || !master || !rainGain) return;
+			rainGain.gain.setTargetAtTime(0.095 + Math.sin(t * 0.58) * 0.04, ctx.currentTime, 0.3);
+			if (t >= noteAt) {
+				tone(523,0.31,0.032,"sine",master);
+				tone(782,0.42,0.018,"sine",master);
+				noteAt = t + 4 + Math.random() * 5;
+			}
+			if (t >= crackleAt) {
+				crackle();
+				crackleAt = t + 0.4 + Math.random();
+			}
+		},
 		toggle(volume: number, music: number, region: number) {
 			if (ctx) {
 				stopPads();

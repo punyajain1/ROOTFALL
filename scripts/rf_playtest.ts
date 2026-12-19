@@ -24,7 +24,7 @@ seedDb.prepare("INSERT INTO saves(id, data) VALUES (?, ?)").run("legacy-check", 
 seedDb.close();
 
 const child = spawn(process.execPath, ["src/server/server.ts"], {
-	env: { ...process.env, SAVE: tmpDb, PORT: "4197", PROVIDER: "offline" },
+	env: { SAVE: tmpDb, PORT: "4197", PROVIDER: "offline" },
 	stdio: ["ignore", "pipe", "inherit"],
 });
 
@@ -65,6 +65,8 @@ try {
 
 		await page.goto("http://127.0.0.1:4197");
 		await page.waitForSelector("#cover");
+		await page.locator("#cover").getByText(/only human in a kingdom of AI agents/).waitFor();
+		await page.locator("#cover").getByText(/question witnesses/).waitFor();
 		await page.waitForTimeout(800);
 
 		// Verify Continue is disabled when ONLY legacy saves exist!
@@ -73,30 +75,80 @@ try {
 		await page.getByText(/preserved separately/i).waitFor();
 		await page.screenshot({ path: `${outDir}/01_title_legacy_isolated.png` });
 
+		const home = page.locator("#cover");
+		const book = home.locator("dialog");
+		await home.getByText("What is ROOTFALL?").click();
+		await book.getByText("The second cup").waitFor();
+		await page.screenshot({path: `${outDir}/01_guide.png`});
+		for (let i=0;i<4;i++) await book.getByText("Next →").click();
+		await book.getByText("The thirteenth toll").waitFor();
+		await book.getByText("Finish").click();
+		await home.getByText("Settings").click();
+		await book.getByText("Sound off").click();
+		await book.getByText("Sound on").click();
+		await book.getByText("Title scenes playing").click();
+		await book.getByText("Title scenes paused").click();
+		await page.keyboard.press("Escape");
+		await home.getByText("Credits").click();
+		await book.getByText("Back to title").click();
+		await home.getByText("Saved Journeys").click();
+		await book.getByText("Journey 1 · Empty").waitFor();
+		await page.keyboard.press("Escape");
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.screenshot({ path: `${outDir}/01_mobile_title.png` });
+		await page.setViewportSize({ width: 1280, height: 800 });
+
 		// Start New Game -> Choose Your Traveler screen (live 3D hero preview!)
-		await page.getByRole("button", { name: "New Game" }).click();
+		await page.getByRole("button", { name: "New Journey" }).click();
 		await page.waitForSelector("#traveler-select");
 		await page.getByLabel("Traveler name").fill("Kael");
 		await page.getByRole("button", { name: /Moss Ranger/i }).click();
 		await page.getByRole("button", { name: /Road Purse/i }).click();
+		assert.equal(await page.locator(".rf-sel-choice[aria-pressed=true]").count(), 2);
 		await page.waitForTimeout(700);
 		await page.screenshot({ path: `${outDir}/01b_traveler_select.png` });
 
-		// Begin Journey -> 5-beat cinematic intro montage -> Purpose Card!
+		// Inspect a first clue directly from the prologue. Menus must stay closed.
 		await page.getByRole("button", { name: "Begin Journey" }).click();
-		await page.waitForSelector("#intro-montage");
+		const intro = page.locator("#intro-montage");
+		await intro.getByText("Someone was here").waitFor();
+		await intro.getByText("Pause").click();
+		await page.keyboard.press("m");
+		assert(await page.locator("article").isHidden());
 		await page.waitForTimeout(700);
-		await page.screenshot({ path: `${outDir}/01c_intro_valley.png` });
-		await page.getByRole("button", { name: /Next/i }).click();
+		await page.screenshot({ path: `${outDir}/01c_intro_camp.png` });
+		await page.keyboard.press("ArrowRight");
+		await intro.getByText(/You came alone/).waitFor();
+		await page.waitForTimeout(500);
+		await page.screenshot({ path: `${outDir}/01c_intro_house.png` });
+		await intro.getByText(/Back/).click();
+		await intro.getByText("Someone was here").waitFor();
+		const next = intro.getByText(/Next/);
+		await next.click();
+		await next.click();
 		await page.waitForTimeout(600);
+		await page.screenshot({ path: `${outDir}/01c_intro_market.png` });
+		await next.click();
+		await intro.getByText("Resume").click();
+		await page.waitForTimeout(900);
 		await page.screenshot({ path: `${outDir}/01d_intro_tower.png` });
-		// Advance to Purpose card
-		await page.getByRole("button", { name: /Next/i }).click();
-		await page.getByRole("button", { name: /Next/i }).click();
-		await page.getByRole("button", { name: /Next/i }).click();
-		await page.getByText(/Your Purpose/i).waitFor();
+		await next.click();
+		await intro.getByText(/Kael, start with/).waitFor();
+		await page.waitForTimeout(450);
 		await page.screenshot({ path: `${outDir}/01e_intro_purpose.png` });
-		await page.getByRole("button", { name: "Wake at the Camp" }).click();
+		await page.setViewportSize({width:390,height:844});
+		await page.waitForTimeout(350);
+		await page.screenshot({ path: `${outDir}/01f_intro_narrow.png` });
+		await page.setViewportSize({width:844,height:390});
+		await page.waitForTimeout(350);
+		await page.screenshot({ path: `${outDir}/01g_intro_landscape.png` });
+		await page.setViewportSize({width:1280,height:800});
+		await intro.getByText("Inspect the cups").click();
+		await page.getByText(/Whisperglass/i).first().waitFor();
+		await page.keyboard.press("Escape");
+		await page.keyboard.press("p");
+		await page.getByText("Replay Prologue").click();
+		await intro.getByText("Skip Intro").click();
 		await page.waitForSelector("#intro-montage", { state: "detached" });
 		await page.waitForTimeout(1000);
 		await page.screenshot({ path: `${outDir}/02_roadside_camp.png` });
@@ -108,13 +160,23 @@ try {
 		await page.setViewportSize({ width: 480, height: 800 });
 		await page.waitForTimeout(300);
 		await page.screenshot({ path: `${outDir}/02c_camp_narrow.png` });
+		assert.equal(await page.locator("#prompt kbd").textContent(), "F");
+		const promptBox = await page.locator("#prompt").boundingBox();
+		const barBox = await page.locator("nav").boundingBox();
+		assert(promptBox && barBox && promptBox.y + promptBox.height < barBox.y);
+		await page.locator("#mapbox").focus();
+		await page.keyboard.press("Enter");
+		await page.waitForSelector(".rf-map-canvas");
+		assert(await page.locator("aside").isHidden());
+		await page.keyboard.press("Escape");
 		await page.setViewportSize({ width: 1280, height: 800 });
 
 		// Verify keyboard north + inspect warm camp cups
 		await page.keyboard.press("n");
 		await page.waitForTimeout(250);
 		await page.keyboard.press("f");
-		await page.getByText(/Whisperglass/i).first().waitFor();
+		await page.getByText("Two Warm Cups", {exact:true}).waitFor();
+		assert.equal(await page.locator("article").getByText(/Unlocked ability/).count(), 0);
 		await page.screenshot({ path: `${outDir}/03_camp_cups_evidence.png` });
 		await page.keyboard.press("Escape");
 
@@ -142,7 +204,7 @@ try {
 		await page.screenshot({ path: `${outDir}/04_lantern_bridge.png` });
 
 		// Switch Graphics presets (Low, Medium, High, Ultra) & check dataset + visual parity!
-		for (const preset of ["LOW", "ULTRA", "MEDIUM"]) {
+		for (const preset of ["LOW", "HIGH", "ULTRA", "MEDIUM"]) {
 			await page.keyboard.press("p");
 			await page.getByRole("button", { name: "Graphics & Display" }).click();
 			await page.getByRole("button", { name: new RegExp(`^◆?\\s*${preset}$`) }).click();
@@ -190,7 +252,15 @@ try {
 		await page.screenshot({ path: `${outDir}/07b_journal_pack.png` });
 		await page.getByRole("button", { name: "Investigation Board [B]" }).click();
 		await page.waitForSelector(".rf-board");
+		await page.locator(".rf-node-question").click();
+		await page.locator(".rf-node-evidence").first().click();
+		await page.waitForSelector(".rf-board-svg line");
 		await page.screenshot({ path: `${outDir}/08_investigation_board.png` });
+		await page.setViewportSize({ width: 390, height: 844 });
+		await page.screenshot({ path: `${outDir}/08b_board_narrow.png` });
+		await page.setViewportSize({ width: 1280, height: 800 });
+		await page.locator(".rf-chip button").first().click();
+		await page.waitForSelector(".rf-board-svg line", { state: "detached" });
 		await page.keyboard.press("Escape");
 
 		// Test live key remapping + visible 2px focus outline via Controls & Keys menu
@@ -214,13 +284,26 @@ try {
 		await page.waitForSelector("#continue");
 		assert.equal(await page.locator("#continue").isDisabled(), false, "Continue must enable after v2 New Game");
 		await page.locator("#continue").click();
+		await book.getByText(/Kael · Moss Ranger/).waitFor();
+		await book.getByText(/Both clay cups/).waitFor();
+		await page.screenshot({path: `${outDir}/08b_recap.png`});
+		await book.getByText("Resume journey").click();
 		await page.waitForTimeout(500);
 		const posAfter = await page.locator("body").getAttribute("data-pos");
 		console.log("Resumed position after reload:", posAfter);
 
+		await page.keyboard.press("p");
+		await page.getByText("Return to title").click();
+		await home.getByText("Saved Journeys").click();
+		await book.getByText("Journey 2 · Empty").waitFor();
+		await book.getByText(/Journey 1 · .*sites/).click();
+		await home.waitFor({state:"detached"});
+		await page.waitForTimeout(500);
+		assert.equal(await page.locator("body").getAttribute("data-pos"),posAfter);
+
 		// Capture key village institutions & wilderness landmarks in Sandbox Slot 4 for full visual inspection
 		await page.keyboard.press("p");
-		await page.getByRole("button", { name: "Save Slots (v2)" }).click();
+		await page.getByRole("button", { name: "Save Slots" }).click();
 		await page.getByRole("button", { name: /Sandbox/ }).click();
 		await page.waitForTimeout(400);
 

@@ -1,216 +1,253 @@
-// Skippable 5-beat live 3D cinematic intro montage + clear Player Purpose card.
+import type { Bindings } from "../legacy/controls.ts";
 
-export type IntroBeat = {
-	id: string;
-	kicker: string;
-	title: string;
-	caption: string;
-	durationSec: number;
-	/** Camera pan start -> end (x, z, zoom, angle) */
-	from: { x: number; z: number; zoom: number; angle: number };
-	to: { x: number; z: number; zoom: number; angle: number };
-	soundCue?: "bell" | "wind" | "hearth";
+type Shot = {
+	x: number;
+	z: number;
+	zoom: number;
+	angle: number;
+	height: number;
 };
+type Cue = "bell" | "hearth";
+type IntroBeat = {
+	place: string;
+	title: string;
+	text: string;
+	from: Shot;
+	to: Shot;
+	cue?: Cue;
+};
+
+const camp = { x: 0, z: 57, zoom: 10, angle: 0.42, height: 0.25 };
 
 export const INTRO_BEATS: readonly IntroBeat[] = [
 	{
-		id: "valley",
-		kicker: "Prologue · I of IV",
-		title: "The Valley of Cinderwater",
-		caption:
-			"Beyond the river mist stands Whispering Village — a dark sanctuary lit by warm lanterns and watched by a clock that never misses an hour.",
-		durationSec: 5.5,
-		from: { x: 18, z: 38, zoom: 21, angle: 0.58 },
-		to: { x: -4, z: 22, zoom: 18, angle: 0.44 },
-		soundCue: "wind",
+		place: "Roadside Camp",
+		title: "Someone was here",
+		text: "You wake alone outside Whispering Village. Your name is all you remember. Beside the fire are two cups of tea, both still warm.",
+		from: { ...camp, x: -1.2, angle: 0.62, zoom: 13 },
+		to: camp,
+		cue: "hearth",
 	},
 	{
-		id: "tower",
-		kicker: "Prologue · II of IV",
-		title: "The Thirteenth Pause",
-		caption:
-			"At midnight, the Clock Tower struck twelve — then lingered on a silent thirteenth beat that no clerk dared ink into the roll.",
-		durationSec: 5.5,
-		from: { x: 0, z: -20, zoom: 16, angle: 0.25 },
-		to: { x: 0, z: -18, zoom: 12.5, angle: 0.55 },
-		soundCue: "bell",
+		place: "West of the road",
+		title: "“You came alone.”",
+		text: "The courier shows you the register. One name. Yours. But two sets of footprints lead to a house down the road. A light burns inside.",
+		from: { x: -15, z: 48, zoom: 17, angle: 0.46, height: 3.5 },
+		to: { x: -16, z: 48, zoom: 14, angle: 0.22, height: 2.6 },
 	},
 	{
-		id: "village",
-		kicker: "Prologue · III of IV",
-		title: "Nine Institutions, One Disagreement",
-		caption:
-			"Archive, Forge, Guild, Market, Tavern, Memory House, Guard, Hall, and Tower each hold a piece of truth — and none of them tell the same tale.",
-		durationSec: 6.0,
-		from: { x: -16, z: 6, zoom: 19, angle: 0.62 },
-		to: { x: 14, z: 6, zoom: 17, angle: 0.36 },
-		soundCue: "wind",
+		place: "Whispering Village",
+		title: "Who do you trust?",
+		text: "Here, a guard obeys a sealed order. A librarian trusts the register. Ask the innkeeper who passed through. Inspect what they left behind and compare it with the records.",
+		from: { x: -2, z: 7, zoom: 18, angle: 0.48, height: 0.6 },
+		to: { x: 1, z: 5, zoom: 15, angle: 0.23, height: 0.6 },
 	},
 	{
-		id: "camp",
-		kicker: "Prologue · IV of IV",
-		title: "Two Warm Cups",
-		caption:
-			"A passing courier counts one fewer traveler than footprints in the mud. By your cold embers, two cups are still warm.",
-		durationSec: 5.5,
-		from: { x: -8, z: 54, zoom: 16, angle: 0.56 },
-		to: { x: 0, z: 58, zoom: 12.8, angle: 0.42 },
-		soundCue: "hearth",
+		place: "The Clock Tower",
+		title: "The thirteenth bell",
+		text: "The clock strikes thirteen. The courier looks at the empty line and asks, “Who were we talking about?” Gather proof to enter the tower. Your choices will uncover your past and decide the village’s fate.",
+		from: { x: 0, z: -27, zoom: 18, angle: 0.31, height: 14.5 },
+		to: { x: 0, z: -27, zoom: 14, angle: 0.14, height: 13.8 },
+		cue: "bell",
 	},
 ];
 
 export type IntroController = {
 	active: boolean;
 	beatIndex: number;
-	sampleCamera: (dt: number) => { x: number; z: number; zoom: number; angle: number } | null;
+	sampleCamera: (dt: number) => Shot | null;
 	stop: () => void;
 };
 
 export function startIntroMontage(
 	travelerName: string,
-	onCue: (cue: "bell" | "wind" | "hearth") => void,
-	onComplete: () => void,
+	bindings: Bindings,
+	replay: boolean,
+	onCue: (cue: Cue) => void,
+	onComplete: (inspect: boolean) => void,
 ): IntroController {
-	let idx = 0;
-	let elapsedInBeat = 0;
-	let paused = false;
+	let index = 0;
+	let elapsed = 0;
 	let finished = false;
-	let showingPurpose = false;
-	let lastCueBeat = -1;
-
+	const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+	let paused = reduced;
+	const last = INTRO_BEATS.length;
 	const overlay = document.createElement("div");
 	overlay.id = "intro-montage";
 	overlay.setAttribute("role", "dialog");
-	overlay.ariaLabel = "Opening Montage";
-
-	const topBar = document.createElement("div");
-	topBar.className = "rf-intro-top";
-	const progressWrap = document.createElement("div");
-	progressWrap.className = "rf-intro-dots";
-	const dots = INTRO_BEATS.map(() => {
-		const d = document.createElement("span");
-		progressWrap.append(d);
-		return d;
-	});
-	const skipBtn = document.createElement("button");
-	skipBtn.type = "button";
-	skipBtn.textContent = "Skip Intro";
-	skipBtn.onclick = () => finish();
-	topBar.append(progressWrap, skipBtn);
-
-	const band = document.createElement("div");
-	band.className = "rf-intro-band";
-	const kicker = document.createElement("small");
-	const heading = document.createElement("h2");
-	const caption = document.createElement("p");
-	const controls = document.createElement("div");
-	controls.className = "rf-intro-controls";
-	const pauseBtn = document.createElement("button");
-	pauseBtn.type = "button";
-	pauseBtn.textContent = "Pause";
-	pauseBtn.onclick = () => {
-		paused = !paused;
-		pauseBtn.textContent = paused ? "Resume" : "Pause";
-	};
-	const nextBtn = document.createElement("button");
-	nextBtn.type = "button";
-	nextBtn.textContent = "Next →";
-	nextBtn.onclick = () => advanceBeat();
-	controls.append(pauseBtn, nextBtn);
-	band.append(kicker, heading, caption, controls);
-
-	overlay.append(topBar, band);
+	overlay.setAttribute("aria-modal", "true");
+	overlay.ariaLabel = "Rootfall prologue";
+	// Only fixed markup goes here. Player names and remapped keys use textContent.
+	overlay.innerHTML = `
+		<header class="rf-intro-top">
+			<div class="caps">Rootfall <span>✦</span> Prologue</div>
+			<button data-skip>Skip Intro</button>
+		</header>
+		<section class="rf-intro-band">
+			<div class="rf-intro-story" aria-live="polite" aria-atomic="true">
+				<small></small><h2></h2><p></p>
+			</div>
+			<div class="rf-intro-keys" hidden></div>
+			<div class="rf-intro-progress" aria-hidden="true"></div>
+			<div class="rf-intro-controls">
+				<button data-back>← Back</button>
+				<button data-pause>Pause</button>
+				<button data-next>Next →</button>
+				<button data-inspect hidden>Inspect the cups</button>
+			</div>
+		</section>`;
 	document.body.append(overlay);
-
-	const renderBeat = () => {
-		const beat = INTRO_BEATS[idx];
-		kicker.textContent = beat.kicker;
-		heading.textContent = beat.title;
-		caption.textContent = beat.caption;
-		dots.forEach((d, i) => {
-			d.classList.toggle("active", i <= idx);
-		});
-		if (beat.soundCue && lastCueBeat !== idx) {
-			lastCueBeat = idx;
-			onCue(beat.soundCue);
-		}
-	};
-
-	const showPurposeCard = () => {
-		showingPurpose = true;
-		band.remove();
-		const card = document.createElement("section");
-		card.className = "rf-purpose-card";
-		card.innerHTML = `<div class="caps">Your Purpose</div><h2>${escapeHtml(travelerName)} — The Uncounted</h2><p>You remember nothing before the embers cooled. Yet the town records say you arrived alone.</p><ul><li><strong>1. Inspect the two warm cups</strong> right beside your camp fire to uncover the notched mark.</li><li><strong>2. Follow the lantern bridge north</strong> to Whispering Village, check the Notice Board, and take on side quests from Elowen, Tomas, and Flint.</li><li><strong>3. Challenge contradicting records</strong> across the nine institutions until the Clock Tower opens — and decide who keeps memory alive.</li></ul>`;
-		const enter = document.createElement("button");
-		enter.type = "button";
-		enter.className = "primary";
-		enter.textContent = "Wake at the Camp";
-		enter.onclick = () => finish();
-		card.append(enter);
-		overlay.append(card);
-		enter.focus({ preventScroll: true });
-	};
-
-	const advanceBeat = () => {
-		if (showingPurpose) return finish();
-		idx++;
-		elapsedInBeat = 0;
-		if (idx >= INTRO_BEATS.length) showPurposeCard();
-		else renderBeat();
-	};
-
-	const onKey = (e: KeyboardEvent) => {
-		if (e.key === "Escape") finish();
-		else if (e.key === " " || e.key === "Enter") {
-			e.preventDefault();
-			advanceBeat();
-		}
-	};
-	window.addEventListener("keydown", onKey);
-
-	const finish = () => {
+	function element<T extends HTMLElement = HTMLElement>(selector: string): T {
+		const el = overlay.querySelector<T>(selector);
+		if (!el) throw Error("Missing prologue element");
+		return el;
+	}
+	const button = (name: string) => element<HTMLButtonElement>(`[data-${name}]`);
+	const back = button("back");
+	const pause = button("pause");
+	const next = button("next");
+	const inspect = button("inspect");
+	const skip = button("skip");
+	const keys = element(".rf-intro-keys");
+	const heading = element("h2");
+	const progress = element(".rf-intro-progress");
+	const segments = Array.from({ length: last }, () => {
+		const track = document.createElement("div");
+		const fill = document.createElement("i");
+		track.append(fill);
+		progress.append(track);
+		return fill;
+	});
+	for (const [key, action] of [
+		[
+			[bindings.up, bindings.left, bindings.down, bindings.right].join(" "),
+			"Move",
+		],
+		[bindings.interact, "Inspect / talk"],
+		[bindings.journal, "Journal"],
+		[bindings.map, "Map"],
+	]) {
+		const item = document.createElement("span");
+		const badge = document.createElement("kbd");
+		badge.textContent = key.toUpperCase();
+		item.append(badge, action);
+		keys.append(item);
+	}
+	function finish(inspectCups = false) {
 		if (finished) return;
 		finished = true;
-		window.removeEventListener("keydown", onKey);
+		window.removeEventListener("keydown", onKey, true);
 		overlay.remove();
-		onComplete();
+		onComplete(inspectCups);
+	}
+	function render() {
+		elapsed = 0;
+		const end = index === last;
+		const beat = INTRO_BEATS[index];
+		overlay.dataset.scene = end ? "lead" : beat.place;
+		if (!reduced) {
+			element(".rf-intro-story").animate(
+				[
+					{ opacity: 0.2, transform: "translateY(6px)" },
+					{ opacity: 1, transform: "none" },
+				],
+				{ duration: 420, easing: "ease-out" },
+			);
+		}
+		element("small").textContent = end
+			? "Your first investigation"
+			: `0${index + 1}  /  0${last}   ·   ${beat.place}`;
+		heading.textContent = end ? "Find out who shared your fire" : beat.title;
+		element("p").textContent = end
+			? `${travelerName}, start with the cups. Follow the track west to the house or cross the bridge north to question the villagers. Your journal keeps the evidence you find.`
+			: beat.text;
+		keys.hidden = !end;
+		back.disabled = index === 0;
+		pause.hidden = end;
+		pause.textContent = paused ? "Resume" : "Pause";
+		next.textContent = end
+			? replay
+				? "Return to game"
+				: "Explore freely"
+			: "Next →";
+		inspect.hidden = !end || replay;
+		skip.hidden = end;
+		segments.forEach((fill, i) => {
+			fill.style.transform = `scaleX(${i < index ? 1 : 0})`;
+		});
+		if (beat?.cue) onCue(beat.cue);
+		if (end || (document.activeElement === back && back.disabled))
+			next.focus({ preventScroll: true });
+	}
+	function move(delta: number) {
+		if (index === last && delta > 0) return finish();
+		index = Math.max(0, index + delta);
+		render();
+	}
+	function onKey(event: KeyboardEvent) {
+		event.stopPropagation();
+		if (event.repeat) {
+			event.preventDefault();
+			return;
+		}
+		if (event.key === "Escape") finish();
+		else if (event.key === "ArrowLeft" && index > 0) move(-1);
+		else if (event.key === "ArrowRight" && index < last) move(1);
+		else if (event.key === " " && !(event.target instanceof HTMLButtonElement))
+			move(1);
+		else if (event.key === "Tab") {
+			const buttons = [
+				...overlay.querySelectorAll<HTMLButtonElement>(
+					"button:not(:disabled):not([hidden])",
+				),
+			];
+			const edge = event.shiftKey ? buttons[0] : buttons.at(-1);
+			if (document.activeElement !== edge) return;
+			(event.shiftKey ? buttons.at(-1) : buttons[0])?.focus();
+		} else return;
+		event.preventDefault();
+	}
+	window.addEventListener("keydown", onKey, true);
+	skip.onclick = () => finish();
+	back.onclick = () => move(-1);
+	next.onclick = () => move(1);
+	inspect.onclick = () => finish(true);
+	pause.onclick = () => {
+		paused = !paused;
+		pause.textContent = paused ? "Resume" : "Pause";
 	};
-
-	renderBeat();
-
+	render();
+	next.focus({ preventScroll: true });
 	return {
 		get active() {
 			return !finished;
 		},
 		get beatIndex() {
-			return showingPurpose ? INTRO_BEATS.length : idx;
+			return index;
 		},
-		sampleCamera(dt: number) {
+		sampleCamera(dt) {
 			if (finished) return null;
-			if (showingPurpose) {
-				return { x: 0, z: 58, zoom: 13.5, angle: 0.42 };
+			if (index === last) return camp;
+			const beat = INTRO_BEATS[index];
+			if (!paused && !document.hidden) elapsed += dt;
+			const duration = 2 + beat.text.split(/\s+/).length / 3;
+			const t = Math.min(1, elapsed / duration);
+			if (t >= 1) {
+				move(1);
+				return INTRO_BEATS[index]?.from ?? camp;
 			}
-			if (!paused) elapsedInBeat += dt;
-			const beat = INTRO_BEATS[idx];
-			const t = Math.min(1, elapsedInBeat / beat.durationSec);
-			const ease = t < 0.5 ? 2 * t * t : 1 - (-2 * t + 2) ** 2 / 2;
-			if (t >= 1) advanceBeat();
+			segments[index].style.transform = `scaleX(${t})`;
+			const ease = reduced ? 0.5 : t * t * (3 - 2 * t);
+			const mix = (key: keyof Shot) =>
+				beat.from[key] + (beat.to[key] - beat.from[key]) * ease;
 			return {
-				x: beat.from.x + (beat.to.x - beat.from.x) * ease,
-				z: beat.from.z + (beat.to.z - beat.from.z) * ease,
-				zoom: beat.from.zoom + (beat.to.zoom - beat.from.zoom) * ease,
-				angle: beat.from.angle + (beat.to.angle - beat.from.angle) * ease,
+				x: mix("x"),
+				z: mix("z"),
+				zoom: mix("zoom"),
+				angle: mix("angle"),
+				height: mix("height"),
 			};
 		},
-		stop: finish,
+		stop: () => finish(),
 	};
-}
-
-function escapeHtml(s: string): string {
-	return s
-		.replace(/&/g, "&amp;")
-		.replace(/</g, "&lt;")
-		.replace(/>/g, "&gt;")
-		.replace(/"/g, "&quot;");
 }

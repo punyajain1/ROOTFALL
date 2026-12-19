@@ -3,7 +3,7 @@ import { voxelTexture } from "./textures.ts";
 
 // A front-facing threshold sits at local (0,0,0). Two instance batches
 // per plot, including distant spires and the self-lit tesserae in the glass.
-export function estate(id: number, group: T.Group): void {
+export function estate(id: number, group: T.Group, separateCup = false): void {
 	const solid: number[][] = [],
 		lit: number[][] = [];
 	function b(
@@ -324,7 +324,7 @@ export function estate(id: number, group: T.Group): void {
 	}
 	if (id === 9) {
 		hearth(0, -1.54);
-		for (const x of [-1.1, 1.1]) {
+		for (const x of separateCup ? [-1.1] : [-1.1, 1.1]) {
 			b(x, 0.18, -0.72, 0.28, 0.34, 0.28, 0x9a6037);
 			b(x, 0.35, -0.72, 0.3, 0.05, 0.3, 0xefbe88);
 			b(x, 0.385, -0.72, 0.18, 0.03, 0.18, 0x3e211e);

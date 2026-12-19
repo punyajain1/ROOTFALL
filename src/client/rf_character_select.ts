@@ -34,13 +34,13 @@ export function openTravelerSelect(
 
 	const kicker = document.createElement("div");
 	kicker.className = "caps";
-	kicker.textContent = "New Journey · Live Preview";
+	kicker.textContent = "A new journey";
 	const h2 = document.createElement("h2");
 	h2.textContent = "Choose Your Traveler";
 	const note = document.createElement("p");
 	note.className = "rf-sel-note";
 	note.textContent =
-		"Shape how you walk the road tonight. Your forgotten past is never picked here — you uncover it through your choices in the valley.";
+		"Choose what you carry. Your past will surface on the road.";
 
 	// Name row
 	const nameRow = document.createElement("div");
@@ -91,16 +91,18 @@ export function openTravelerSelect(
 			current.appearanceId = a.id;
 			for (const [id, el] of archBtns) {
 				el.classList.toggle("rf-sel-active", id === a.id);
+				el.setAttribute("aria-pressed", String(id === a.id));
 			}
 			handlers.onPreviewChange({ ...current });
 		};
+		b.setAttribute("aria-pressed", String(current.appearanceId === a.id));
 		archBtns.set(a.id, b);
 		archGrid.append(b);
 	}
 
 	// Non-origin Starting Knack
 	const knackHead = document.createElement("h4");
-	knackHead.textContent = "Roadside Knack (Starting Flavor)";
+	knackHead.textContent = "Starting knack";
 	const knackGrid = document.createElement("div");
 	knackGrid.className = "rf-sel-knacks";
 	const knackBtns = new Map<StartingKnackId, HTMLButtonElement>();
@@ -117,9 +119,11 @@ export function openTravelerSelect(
 			current.startingKnack = k.id;
 			for (const [id, el] of knackBtns) {
 				el.classList.toggle("rf-sel-active", id === k.id);
+				el.setAttribute("aria-pressed", String(id === k.id));
 			}
 			handlers.onPreviewChange({ ...current });
 		};
+		b.setAttribute("aria-pressed", String(current.startingKnack === k.id));
 		knackBtns.set(k.id, b);
 		knackGrid.append(b);
 	}
