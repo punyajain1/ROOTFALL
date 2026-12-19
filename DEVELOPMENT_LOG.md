@@ -79,3 +79,15 @@ Repository utilization milestone • The clean Node 24.13.0 baseline passed 32 t
 - Organized all loose root screenshots (26 legacy PNGs) into `images/legacy/` and copied 28 curated showcase PNGs from `screenshots_v2/` into `images/screenshots/` with `images/README.md` indexing every image directory (`images/screenshots/`, `images/legacy/`, `screenshots_v2/`, `ROOTFALL_UI_REFERENCE/`).
 - Kept `*.ts` and `index.html` at the project root so `server.ts`, `Dockerfile`, imports, and test scripts remain intact.
 - Rewrote `README.md` without technical jargon, written as a player-facing game guide showcasing 28 embedded screenshots covering the title screen, Traveler selection, opening valley montage, 5 districts & 13 open-world landmarks, 8 handcrafted interiors/caves, Fog Atlas map, Side Quests, Pack inventory, Investigation Board, townspeople, origins, endings, controls, and simple setup.
+
+
+2026-12-19 • Full repository layout reorganization (`src/`, `tests/`, `scripts/`).
+- Moved all 75 TypeScript files out of root into structured folders:
+  - `src/shared/` (7): `rf_types.ts`, `rf_seed.ts`, `rf_world_map.ts`, `rf_catalog.ts`, `rf_movement.ts`, `rf_npc_sim.ts`, `rf_graphics.ts`
+  - `src/client/` (8): `rf_game.ts`, `rf_chunks_v2.ts`, `rf_buildings.ts`, `rf_textures_ext.ts`, `rf_map_ui.ts`, `rf_journal_ui.ts`, `rf_character_select.ts`, `rf_intro.ts`
+  - `src/server/` (6): `server.ts`, `rf_store.ts`, `rf_ink_v2.ts`, `rf_agents_v2.ts`, `rf_engine.ts`, `rf_api_v2.ts`
+  - `src/legacy/` (34): original v1 modules & shared handcrafted assets (`estates.ts`, `regions.ts`, `hud.ts`, `controls.ts`, `audio.ts`, `post.ts`, `gateway.ts`, etc.)
+  - `tests/` (16): `test.ts`, all `*.test.ts` suites, and `recast.d.ts`
+  - `scripts/` (4): `rf_playtest.ts`, `verify.ts`, `play.ts`, `inspect.ts`
+- Rewrote relative imports in 28 affected files; updated `src/server/server.ts` browser allowlist to serve `/src/client/*`, `/src/shared/*`, `/src/legacy/*` (keeping `src/server/*` strictly blocked); updated `index.html`, `package.json`, `Dockerfile`, `tests/rf_server.test.ts` (asserting 403 on both `/src/server/rf_*.ts` and `/rf_*.ts`), `tests/test.ts`, `scripts/verify.ts`, `scripts/rf_playtest.ts`, `README.md`, `PROJECT_SUMMARY.md`, and `AGENTS.md`.
+- Verified: `npm run check` passed `tsc`, Biome lint across **75 files** (0 errors/warnings), and **49/49 Node tests** (1092 ms). `node scripts/rf_playtest.ts` passed (`61 fps rAF` SwiftShader, `25` resident / `400` released chunks, `0` browser errors, legacy `saves` row byte-for-byte intact).

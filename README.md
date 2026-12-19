@@ -156,6 +156,12 @@ Graphics adjust automatically (`Auto`) or can be switched anytime between **Low*
 
 | Folder | Contents |
 | :--- | :--- |
+| `src/client/` | Game visuals, camera, HUD overlays, map, journal, intro & Traveler selection |
+| `src/server/` | Local server, story rules, save storage, and character dialogue |
+| `src/shared/` | World map, quests, characters, movement, and graphics settings |
+| `src/legacy/` | Preserved earlier build and shared handcrafted buildings/interiors |
+| `tests/` | Automated verification checks |
+| `scripts/` | Playtest and helper runners |
 | `images/screenshots/` | Curated showcase screenshots featured in this README |
 | `images/legacy/` | Archived screenshots from earlier builds |
 | `screenshots_v2/` | Fresh automated captures from browser playtests |

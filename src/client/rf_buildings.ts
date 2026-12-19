@@ -1,0 +1,788 @@
+// High-detail modular 3D voxel architecture kit for all 22 ROOTFALL v2 locations,
+// bespoke interiors/caves, 4 selectable Traveler rigs, NPC rigs with props,
+// animated chimney smoke, well shimmer, and bespoke vignettes for all 20 encounters.
+
+import * as T from "three";
+import { estate } from "../legacy/estates.ts";
+import { regionScene } from "../legacy/regions.ts";
+import { NPC_DEFS, TRAVELER_ARCHETYPES, type NpcDef } from "../shared/rf_catalog.ts";
+import { sharedVoxelTexture } from "./rf_textures_ext.ts";
+import type { LocationDef } from "../shared/rf_world_map.ts";
+import type { FloorId, TravelerAppearanceId, WorldSlotV2 } from "../shared/rf_types.ts";
+
+type Block = [number, number, number, number, number, number, number, number?, number?];
+
+const INK = 0x1d1924;
+const TIMBER = 0x4f3226;
+const OAK = 0x8f5633;
+const BRASS = 0xd99a44;
+const FIRE = 0xffad4f;
+const WAX = 0xffe28f;
+const SLATES = [0x2a3044, 0x363f54, 0x454b5e, 0x30374a];
+const TILES = [0x8c3927, 0xb24e31, 0x762f25, 0x9c422c];
+const STONES = [0x5e606b, 0x6b6c78, 0x525260, 0x767275];
+const MOSS = [0x2b4a3e, 0x3b5d44, 0x496949, 0x203b35];
+const FLOWERS = [0xd7374b, 0x507036, 0xffba28];
+
+function makeBatch(solid: Block[], lit: Block[], parent: T.Group, shadow = true): T.InstancedMesh[] {
+	const out: T.InstancedMesh[] = [];
+	const geo = new T.BoxGeometry();
+	const m4 = new T.Matrix4();
+	const euler = new T.Euler();
+	const scl = new T.Vector3();
+	const col = new T.Color();
+	if (solid.length) {
+		const mat = new T.MeshLambertMaterial({ map: sharedVoxelTexture() });
+		const mesh = new T.InstancedMesh(geo, mat, solid.length);
+		solid.forEach(([x, y, z, w, h, d, c, rz = 0, ry = 0], i) => {
+			mesh.setMatrixAt(i, m4.makeRotationFromEuler(euler.set(0, ry, rz)).scale(scl.set(w, h, d)).setPosition(x, y, z));
+			mesh.setColorAt(i, col.setHex(c));
+		});
+		mesh.castShadow = mesh.receiveShadow = shadow;
+		parent.add(mesh);
+		out.push(mesh);
+	}
+	if (lit.length) {
+		const mat = new T.MeshBasicMaterial();
+		const mesh = new T.InstancedMesh(geo, mat, lit.length);
+		lit.forEach(([x, y, z, w, h, d, c, rz = 0, ry = 0], i) => {
+			mesh.setMatrixAt(i, m4.makeRotationFromEuler(euler.set(0, ry, rz)).scale(scl.set(w, h, d)).setPosition(x, y, z));
+			mesh.setColorAt(i, col.setHex(c));
+		});
+		parent.add(mesh);
+		out.push(mesh);
+	}
+	return out;
+}
+
+export type AnimatedPart = {
+	obj: T.Object3D;
+	kind:
+		| "wheel"
+		| "windmill"
+		| "hand_m"
+		| "hand_h"
+		| "lantern"
+		| "flame"
+		| "waterfall"
+		| "ring"
+		| "barrier"
+		| "smoke"
+		| "well";
+	baseX?: number;
+	baseY?: number;
+	baseZ?: number;
+	phase?: number;
+};
+
+export function buildLocationExterior(
+	loc: LocationDef,
+): { group: T.Group; animated: AnimatedPart[] } {
+	const group = new T.Group();
+	const animated: AnimatedPart[] = [];
+	const solid: Block[] = [];
+	const lit: Block[] = [];
+	const b = (x: number, y: number, z: number, w: number, h: number, d: number, c: number, rz = 0, ry = 0) => solid.push([x, y, z, w, h, d, c, rz, ry]);
+	const g = (x: number, y: number, z: number, w: number, h: number, d: number, c: number) => lit.push([x, y, z, w, h, d, c]);
+	let seed = 17;
+	for (let i = 0; i < loc.id.length; i++) seed = (seed * 31 + loc.id.charCodeAt(i)) % 2147483647;
+	const rand = () => {
+		seed = (seed * 16807) % 2147483647;
+		return seed / 2147483647;
+	};
+	const pick = (arr: number[]) => arr[Math.floor(rand() * arr.length)];
+
+	const addSmoke = (x: number, y: number, z: number) => {
+		const sMat = new T.MeshBasicMaterial({ color: 0xebe6dc, transparent: true, opacity: 0.42 });
+		const sGeo = new T.BoxGeometry(1, 1, 1);
+		for (let p = 0; p < 3; p++) {
+			const puff = new T.Mesh(sGeo, sMat);
+			puff.position.set(x, y, z);
+			puff.scale.setScalar(0.28);
+			group.add(puff);
+			animated.push({ obj: puff, kind: "smoke", baseX: x, baseY: y, baseZ: z, phase: p * 1.1 + x * 0.2 });
+		}
+	};
+
+	const addStonePlinth = (w: number, d: number, zCenter: number) => {
+		const countX = Math.max(4, Math.round(w / 0.85));
+		for (let i = 0; i < countX; i++) {
+			const sx = -w * 0.5 + ((i + 0.5) * w) / countX;
+			b(sx, 0.28, zCenter + d * 0.5 - 0.1, w / countX - 0.04, 0.56, 0.34, pick(STONES));
+			b(sx, 0.28, zCenter - d * 0.5 + 0.1, w / countX - 0.04, 0.56, 0.34, pick(STONES));
+		}
+	};
+
+	const addDoor = (w = 2.1, h = 2.6, glowTint = FIRE) => {
+		b(0, 0.12, -0.45, w + 1.0, 0.24, 1.08, 0x7b7274);
+		b(0, h * 0.5 + 0.12, -0.35, w + 0.38, h + 0.18, 0.32, INK);
+		for (let i = -3; i <= 3; i++) {
+			b(i * (w / 7.5), h * 0.5 + 0.12, -0.2, w / 7.8, h - Math.abs(i) * 0.07, 0.16, i % 2 ? TIMBER : 0x6c2d13);
+		}
+		g(0, h * 0.52, -0.1, 0.06, h * 0.85, 0.04, glowTint);
+		b(-0.24, h * 0.45, -0.08, 0.11, 0.24, 0.1, BRASS);
+		b(0.24, h * 0.45, -0.08, 0.11, 0.24, 0.1, BRASS);
+		b(0, h + 0.58, 0.14, 0.34, 0.1, 0.34, INK);
+		g(0, h + 0.36, 0.14, 0.26, 0.34, 0.26, glowTint);
+	};
+
+	const addWindow = (x: number, y: number, z: number, w: number, h: number, tint = WAX, flowerBox = false) => {
+		b(x, y, z - 0.05, w + 0.28, h + 0.28, 0.2, INK);
+		for (const ox of [-w * 0.24, w * 0.24]) {
+			for (const oy of [-h * 0.24, h * 0.24]) {
+				g(x + ox, y + oy, z + 0.05, w * 0.42, h * 0.42, 0.05, oy > 0 ? tint : 0xffd785);
+			}
+		}
+		b(x, y - h * 0.56, z + 0.12, w + 0.36, 0.16, 0.34, OAK);
+		if (flowerBox) {
+			for (let k = -2; k <= 2; k++) {
+				b(x + k * (w * 0.2), y - h * 0.44, z + 0.18, 0.18, 0.22, 0.18, FLOWERS[(k + 3) % 3]);
+			}
+		}
+	};
+
+	// Staggered overlapping shingle roof courses (matching the legacy screenshots!)
+	const addShingledRoof = (w: number, d: number, yBase: number, h: number, palette: number[], zCenter = -d * 0.5) => {
+		const pitch = Math.atan2(h, w * 0.54);
+		const rise = Math.tan(pitch);
+		const courses = 8;
+		const along = Math.max(8, Math.ceil(d / 0.52));
+		for (const side of [-1, 1]) {
+			b(side * (w * 0.27), yBase + w * 0.27 * rise, zCenter, (w * 0.58) / Math.cos(pitch), 0.16, d + 0.9, INK, -side * pitch);
+			for (let j = 0; j < courses; j++) {
+				const u = (w * 0.53) * (1 - j / courses);
+				const y = yBase + (w * 0.54 - u) * rise + 0.12;
+				const offset = j % 2 ? 0.24 : 0;
+				for (let k = 0; k < along; k++) {
+					const dz = zCenter - (d + 0.6) * 0.5 + ((k + 0.5) * (d + 0.6)) / along + (k === 0 ? 0 : offset * 0.4);
+					b(side * u, y, dz, (w * 0.56) / courses / Math.cos(pitch), 0.13, (d + 0.6) / along - 0.03, pick(palette), -side * pitch + side * 0.05);
+				}
+			}
+			// Gable bargeboard trim
+			for (const end of [-1, 1]) {
+				b(side * w * 0.27, yBase + w * 0.27 * rise, zCenter + end * (d * 0.5 + 0.42), (w * 0.6) / Math.cos(pitch), 0.24, 0.18, TIMBER, -side * pitch);
+			}
+		}
+		// Ridge cap tiles
+		for (let k = 0; k < along; k++) {
+			const dz = zCenter - (d + 0.6) * 0.5 + ((k + 0.5) * (d + 0.6)) / along;
+			b(0, yBase + w * 0.54 * rise + 0.18, dz, 0.48, 0.3, (d + 0.6) / along - 0.02, pick(palette));
+		}
+	};
+
+	switch (loc.style) {
+		case "camp": {
+			estate(9, group);
+			const campGlow = new T.PointLight(0xff9c3c, 18, 12);
+			campGlow.position.set(0, 1.35, -1.54);
+			group.add(campGlow);
+			animated.push({ obj: campGlow, kind: "flame" });
+			addSmoke(0, 1.75, -1.54);
+			// Camp lantern signpost to guide eyes north across Lantern Bridge
+			b(3.45, 1.3, 0.2, 0.22, 2.6, 0.22, TIMBER);
+			b(3.95, 2.15, 0.2, 1.3, 0.34, 0.12, OAK);
+			g(3.45, 2.45, 0.52, 0.24, 0.34, 0.24, FIRE);
+			break;
+		}
+		case "abandoned_house": {
+			estate(10, group);
+			const houseGlow = new T.PointLight(0xffa44c, 10, 9);
+			houseGlow.position.set(0, 2.0, -0.4);
+			group.add(houseGlow);
+			b(1.3, 0.12, 0.55, 0.26, 0.22, 0.26, 0x9b5a34);
+			break;
+		}
+		case "clock_tower": {
+			estate(8, group);
+			// Soaring Clock Tower belfry & animated hands crowning the grand Aethermoor facade!
+			b(0, 14.5, -5.44, 3.6, 6.2, 3.4, 0x3b3846);
+			for (const y of [12.0, 17.5]) b(0, y, -5.44, 4.1, 0.28, 3.9, 0x807984);
+			g(0, 14.9, -3.65, 2.8, 2.8, 0.16, 0xfff0bc);
+			b(0, 14.9, -3.76, 3.4, 3.4, 0.14, BRASS);
+			for (let k = 0; k < 12; k++) {
+				const a = (k * Math.PI) / 6;
+				b(Math.sin(a) * 1.08, 14.9 + Math.cos(a) * 1.08, -3.52, 0.14, 0.14, 0.12, INK);
+			}
+			const handM = new T.Mesh(new T.BoxGeometry(0.13, 1.1, 0.12), new T.MeshBasicMaterial({ color: INK }));
+			handM.geometry.translate(0, 0.44, 0);
+			handM.position.set(0, 14.9, -3.45);
+			const handH = new T.Mesh(new T.BoxGeometry(0.17, 0.76, 0.14), new T.MeshBasicMaterial({ color: 0x6b2824 }));
+			handH.geometry.translate(0, 0.3, 0);
+			handH.position.set(0, 14.9, -3.42);
+			group.add(handM, handH);
+			animated.push({ obj: handM, kind: "hand_m" }, { obj: handH, kind: "hand_h" });
+			addShingledRoof(4.2, 4.0, 17.7, 5.2, SLATES, -5.44);
+			g(0, 23.3, -5.44, 0.56, 0.78, 0.56, 0xffec9c);
+			break;
+		}
+		case "library": {
+			estate(2, group);
+			break;
+		}
+		case "workshop": {
+			estate(3, group);
+			addSmoke(2.84, 8.0, -4.5);
+			addSmoke(-2.84, 8.0, -4.5);
+			const wheel = new T.Group();
+			wheel.position.set(4.55, 2.0, -3.3);
+			const wMat = new T.MeshLambertMaterial({ color: OAK });
+			for (let k = 0; k < 8; k++) {
+				const a = (k * Math.PI) / 4;
+				const spoke = new T.Mesh(new T.BoxGeometry(0.18, 3.6, 0.22), wMat);
+				spoke.rotation.x = a;
+				const paddle = new T.Mesh(new T.BoxGeometry(0.68, 0.22, 0.38), wMat);
+				paddle.position.set(0, Math.sin(a) * 1.85, Math.cos(a) * 1.85);
+				paddle.rotation.x = -a;
+				wheel.add(spoke, paddle);
+			}
+			group.add(wheel);
+			animated.push({ obj: wheel, kind: "wheel" });
+			break;
+		}
+		case "memory_house": {
+			estate(5, group);
+			for (const [lx, ly, lz, c] of [[-2.4, 2.4, 0.9, 0x98f1d8], [2.4, 2.8, 0.85, 0x8bb9eb], [0, 4.9, 0.5, 0xf3d57e]] as const) {
+				const lMesh = new T.Mesh(new T.BoxGeometry(0.32, 0.48, 0.32), new T.MeshBasicMaterial({ color: c }));
+				lMesh.position.set(lx, ly, lz);
+				group.add(lMesh);
+				animated.push({ obj: lMesh, kind: "lantern", baseY: ly, phase: lx });
+			}
+			break;
+		}
+		case "guild": {
+			estate(4, group);
+			for (const [px, c] of [[-3.3, 0x791926], [3.3, 0x0f5f59]] as const) {
+				b(px, 3.2, 0.2, 0.58, 1.8, 0.08, c);
+				g(px, 2.55, 0.26, 0.24, 0.28, 0.05, 0xfbdb81);
+			}
+			break;
+		}
+		case "tavern": {
+			estate(1, group);
+			addSmoke(2.84, 6.9, -4.5);
+			// Copper tankard hanging crest matching the original Broken Lantern Tavern!
+			b(0, 3.12, 0.14, 1.56, 0.96, 0.16, INK);
+			b(0, 3.12, 0.24, 0.56, 0.56, 0.08, BRASS);
+			b(0, 3.42, 0.26, 0.62, 0.13, 0.1, 0xfff2ce);
+			b(0.38, 3.12, 0.24, 0.22, 0.34, 0.07, FIRE);
+			for (const bx of [-3.4, -2.7]) b(bx, 0.52, 0.35, 0.62, 1.0, 0.62, OAK);
+			break;
+		}
+		case "town_hall": {
+			estate(8, group);
+			break;
+		}
+		case "guard_station": {
+			estate(6, group);
+			b(-3.4, 0.9, 0.4, 0.65, 1.8, 0.65, INK);
+			g(-3.4, 2.05, 0.4, 0.55, 0.62, 0.55, 0xff7f2e);
+			break;
+		}
+		case "market": {
+			// Warm amber stone paving apron matching 02-market.png (flat & walkable!)
+			for (let ix = -5; ix <= 5; ix++) {
+				for (let iz = -5; iz <= 2; iz++) {
+					if (Math.abs(ix) < 2 && Math.abs(iz) < 2) continue;
+					b(ix * 1.15, 0.012, iz * 1.15, 1.11, 0.025, 1.11, (ix + iz) % 2 ? 0x9b6e44 : 0x895f39);
+				}
+			}
+			// Cobbled well with shimmering animated water
+			for (let k = 0; k < 12; k++) {
+				const a = (k * Math.PI * 2) / 12;
+				b(Math.cos(a) * 1.15, 0.48, Math.sin(a) * 1.15, 0.52, 0.96, 0.52, pick(STONES));
+			}
+			b(0, 0.62, 0, 1.9, 0.05, 1.9, 0x144355);
+			const wellWater = new T.Mesh(
+				new T.BoxGeometry(0.85, 0.06, 0.25),
+				new T.MeshBasicMaterial({ color: 0x81ebdc, transparent: true, opacity: 0.78 }),
+			);
+			wellWater.position.set(0, 0.66, 0);
+			group.add(wellWater);
+			animated.push({ obj: wellWater, kind: "well" });
+			for (const sx of [-1.25, 1.25]) b(sx, 1.55, 0, 0.18, 1.8, 0.18, TIMBER);
+			b(0, 2.45, 0, 2.85, 0.22, 0.28, OAK);
+			// Dense striped teal/cream, navy/cream, and crimson/cream produce stalls (02-market.png!)
+			for (const [sx, sz, c1, c2] of [
+				[-5.6, -0.4, 0x0f6d63, 0xe8d9b8],
+				[5.6, -0.4, 0x8a2330, 0xe8d9b8],
+				[-5.2, -5.2, 0x264478, 0xe8d9b8],
+				[5.2, -5.2, 0x0f6d63, 0xe8d9b8],
+			] as const) {
+				for (let k = -3; k <= 3; k++) {
+					const u = sx + k * 0.46;
+					for (let i = 0; i < 4; i++) {
+						b(u, 2.9 - i * 0.14, sz - 0.6 + i * 0.34, 0.45, 0.14, 0.34, k % 2 ? c1 : c2);
+					}
+					b(u, 2.38, sz + 0.56, 0.44, 0.28, 0.12, k % 2 ? c1 : c2);
+					b(u, 1.15, sz + 0.55, 0.34, 0.26, 0.26, pick([0x8fb53a, 0xc34937, 0xe38a46]));
+				}
+				for (const dx of [-1.5, 1.5]) b(sx + dx, 1.3, sz - 0.9, 0.16, 2.6, 0.16, TIMBER);
+				b(sx, 0.55, sz + 0.55, 3.2, 1.0, 0.72, 0x60341c);
+				g(sx, 2.15, sz + 0.2, 0.26, 0.26, 0.26, 0xf3d57e);
+			}
+			// Notice board at (4.8, 2.5) relative to market (0,4)
+			b(4.3, 1.0, 2.5, 0.16, 2.0, 0.16, TIMBER);
+			b(5.3, 1.0, 2.5, 0.16, 2.0, 0.16, TIMBER);
+			b(4.8, 1.4, 2.5, 1.5, 1.1, 0.14, INK);
+			b(4.8, 1.4, 2.56, 1.3, 0.9, 0.08, OAK);
+			b(4.5, 1.5, 2.62, 0.42, 0.46, 0.03, 0xfff0cc);
+			b(5.05, 1.3, 2.62, 0.42, 0.48, 0.03, 0xf2d194);
+			lit.push([4.5, 1.7, 2.64, 0.1, 0.1, 0.04, 0xc34937], [5.05, 1.52, 2.64, 0.1, 0.1, 0.04, 0xf3d57e]);
+			break;
+		}
+		case "farmstead": {
+			b(0, 2.3, -3.1, 8.8, 4.6, 5.8, 0x8f4331);
+			addStonePlinth(8.9, 5.9, -3.1);
+			addDoor(2.3, 2.8, FIRE);
+			addShingledRoof(9.2, 6.0, 4.6, 3.1, SLATES, -3.1);
+			b(5.8, 3.8, -3.2, 2.4, 7.6, 2.4, 0xcab58a);
+			addShingledRoof(2.8, 2.8, 7.6, 1.6, TILES, -3.2);
+			const blades = new T.Group();
+			blades.position.set(5.8, 6.4, -1.75);
+			const bMat = new T.MeshLambertMaterial({ color: 0xf0e0bc });
+			const sMat = new T.MeshLambertMaterial({ color: TIMBER });
+			for (let k = 0; k < 4; k++) {
+				const arm = new T.Group();
+				arm.rotation.z = (k * Math.PI) / 2;
+				const spar = new T.Mesh(new T.BoxGeometry(0.16, 4.0, 0.12), sMat);
+				spar.position.y = 2.0;
+				const cloth = new T.Mesh(new T.BoxGeometry(0.85, 3.1, 0.06), bMat);
+				cloth.position.set(0.45, 2.2, 0.05);
+				arm.add(spar, cloth);
+				blades.add(arm);
+			}
+			group.add(blades);
+			animated.push({ obj: blades, kind: "windmill" });
+			for (let r = -3; r <= 3; r++) b(-7.8 + r * 0.72, 0.35, -1.8, 0.36, 0.7, 5.2, 0xd4ad4c);
+			break;
+		}
+		case "crossing": {
+			for (const sx of [-3.6, 3.6]) {
+				b(sx, 2.4, -7.8, 2.3, 4.8, 2.4, pick(STONES));
+				addShingledRoof(2.7, 2.7, 4.8, 1.8, SLATES, -7.8);
+				g(sx, 2.6, -6.5, 0.5, 0.7, 0.2, FIRE);
+			}
+			const bar = new T.Mesh(new T.BoxGeometry(5.6, 0.24, 0.24), new T.MeshLambertMaterial({ color: 0xb83832 }));
+			bar.position.set(0, 1.35, -7.8);
+			group.add(bar);
+			animated.push({ obj: bar, kind: "barrier" });
+			break;
+		}
+		case "caravan": {
+			for (const [wx, wz, c] of [[-4.2, -1.0, 0x9b353c], [3.6, -0.5, 0x2a6f75]] as const) {
+				b(wx, 0.9, wz, 2.4, 1.0, 4.0, TIMBER);
+				b(wx, 2.0, wz, 2.5, 1.5, 3.8, c);
+				b(wx, 2.8, wz, 1.8, 0.5, 3.8, 0xe8d5ac);
+				for (const a of [-1.25, 1.25]) for (const d of [-1.2, 1.2]) b(wx + a, 0.45, wz + d, 0.22, 0.9, 0.9, INK);
+			}
+			g(0, 0.55, 0.5, 0.7, 0.8, 0.7, FIRE);
+			b(0, 0.16, 0.5, 1.3, 0.3, 1.3, pick(STONES));
+			break;
+		}
+		case "hermit": {
+			b(0, 1.7, -2.6, 6.8, 3.4, 4.8, 0x625a48);
+			addStonePlinth(6.9, 4.9, -2.6);
+			addDoor(1.8, 2.2, 0x8be29a);
+			addWindow(-2.2, 1.8, -0.15, 0.95, 1.05, 0xffd078, true);
+			addShingledRoof(7.4, 5.2, 3.4, 2.6, MOSS, -2.6);
+			b(2.2, 4.8, -3.4, 0.8, 2.2, 0.8, pick(STONES));
+			addSmoke(2.2, 6.2, -3.4);
+			break;
+		}
+		case "watchtower": {
+			b(0, 4.2, -2.5, 5.2, 8.4, 5.2, pick(STONES));
+			b(-1.2, 9.2, -2.5, 2.4, 2.8, 2.4, 0x626570);
+			b(1.5, 8.8, -1.8, 1.8, 1.6, 1.8, 0x525560);
+			g(0, 6.2, 0.12, 0.8, 1.6, 0.15, 0xffcc70);
+			break;
+		}
+		case "waterfall": {
+			estate(7, group);
+			const wf = new T.Group();
+			wf.position.set(3.2, 0, -1.6);
+			const wfBack = new T.Mesh(
+				new T.BoxGeometry(2.1, 7.2, 0.25),
+				new T.MeshBasicMaterial({ color: 0x1d6c82, transparent: true, opacity: 0.85 }),
+			);
+			wfBack.position.y = 3.6;
+			wf.add(wfBack);
+			const stripeMat = new T.MeshBasicMaterial({ color: 0x81ebdc, transparent: true, opacity: 0.78 });
+			for (let k = -3; k <= 3; k++) {
+				const bar = new T.Mesh(new T.BoxGeometry(0.18, 1.4 + (Math.abs(k) % 2) * 0.8, 0.3), stripeMat);
+				bar.position.set(k * 0.27, 1.5 + ((k + 3) * 0.9) % 5.2, 0.06);
+				wf.add(bar);
+			}
+			for (let k = -2; k <= 2; k++) {
+				const mist = new T.Mesh(
+					new T.BoxGeometry(0.55, 0.42, 0.55),
+					new T.MeshBasicMaterial({ color: 0xbceef2, transparent: true, opacity: 0.58 }),
+				);
+				mist.position.set(k * 0.45, 0.22, 0.38);
+				wf.add(mist);
+			}
+			group.add(wf);
+			animated.push({ obj: wf, kind: "waterfall" });
+			break;
+		}
+		case "cemetery": {
+			for (let k = -4; k <= 4; k++) {
+				b(k * 1.9, 0.8, -2.4, 0.18, 1.6, 0.18, INK);
+				if (k % 2 === 0) b(k * 1.8 + 0.5, 0.7, -4.8, 0.8, 1.4, 0.25, pick(STONES), (rand() - 0.5) * 0.2);
+				b(k * 1.8 - 0.4, 0.65, -7.2, 0.76, 1.2, 0.24, pick(STONES), (rand() - 0.5) * 0.18);
+			}
+			b(0, 1.2, -8.5, 3.2, 2.4, 2.4, 0x454958);
+			g(0, 1.1, -7.2, 0.42, 0.7, 0.14, 0x81ebdc);
+			break;
+		}
+		case "shrine": {
+			// Lush mossy ivy rune arch over wet shrine dais with glowing mint monoliths!
+			estate(5, group);
+			for (const [ox, oz, h] of [[-4.2, -0.5, 4.4], [4.2, -0.5, 4.0]] as const) {
+				b(ox, h * 0.5, oz, 1.0, h, 1.0, 0x3b4d52);
+				g(ox, h + 0.3, oz, 0.5, 0.72, 0.5, 0x81ebdc);
+			}
+			b(0, 0.18, -1.0, 5.2, 0.36, 3.8, 0x324247);
+			break;
+		}
+		case "settlement": {
+			estate(10, group);
+			break;
+		}
+		case "observatory": {
+			estate(8, group);
+			// Dramatic rotating brass astrolabe armillary ring crowning the spire!
+			const ring = new T.Mesh(new T.TorusGeometry(3.4, 0.16, 6, 20), new T.MeshBasicMaterial({ color: WAX }));
+			ring.position.set(0, 13.8, -5.2);
+			group.add(ring);
+			animated.push({ obj: ring, kind: "ring" });
+			break;
+		}
+		case "caverns": {
+			estate(7, group);
+			break;
+		}
+	}
+
+	makeBatch(solid, lit, group, true);
+	return { group, animated };
+}
+
+export function buildDistantTower(): T.Group {
+	const g = new T.Group();
+	g.position.set(0, 0, -24);
+	const body = new T.Mesh(new T.BoxGeometry(6.6, 20, 6.2), new T.MeshBasicMaterial({ color: 0x1b202e }));
+	body.position.set(0, 10, -3.4);
+	const spire = new T.Mesh(new T.ConeGeometry(4.8, 7.2, 4), new T.MeshBasicMaterial({ color: 0x181d2b }));
+	spire.position.set(0, 23.2, -3.4);
+	spire.rotation.y = Math.PI / 4;
+	const face = new T.Mesh(new T.BoxGeometry(2.8, 2.8, 0.3), new T.MeshBasicMaterial({ color: 0xffd578 }));
+	face.position.set(0, 12.6, -0.15);
+	const crown = new T.Mesh(new T.BoxGeometry(0.9, 1.2, 0.9), new T.MeshBasicMaterial({ color: 0xffe89e }));
+	crown.position.set(0, 27.2, -3.4);
+	g.add(body, spire, face, crown);
+	return g;
+}
+
+export type InteriorBuild = {
+	group: T.Group;
+	animated: AnimatedPart[];
+	updateRegion?: (t: number, night: number, stage: number, angle: number) => void;
+	isOutsideRegion: boolean;
+	regionId: number;
+};
+
+const FLOOR_REGION_MAP: Record<Exclude<FloorId, "surface">, number> = {
+	int_tavern: 1,
+	int_abandoned_house: 1,
+	int_library: 2,
+	int_workshop: 3,
+	int_market: 4,
+	int_farmstead: 4,
+	int_memory_house: 5,
+	int_hermit_cottage: 5,
+	int_guild: 6,
+	waterfall_cave: 7,
+	echo_caverns: 7,
+	int_ruined_watchtower: 7,
+	int_town_hall: 8,
+	int_guard_station: 8,
+	int_clock_tower: 8,
+	int_ruined_observatory: 8,
+};
+
+/** Reuse the handcrafted dense theater-set dioramas from regions.ts for all v2 interiors & caves. */
+export function buildInteriorScene(floorId: FloorId): InteriorBuild {
+	const regionId = floorId === "surface" ? 1 : FLOOR_REGION_MAP[floorId] || 8;
+	const tempScene = new T.Scene();
+	const ctrl = regionScene(regionId, tempScene);
+	const group = new T.Group();
+	const animated: AnimatedPart[] = [];
+	for (const child of [...tempScene.children]) group.add(child);
+
+	// Targeted per-location handcrafted accents distinguishing shared diorama templates!
+	if (floorId === "waterfall_cave") {
+		const wf = new T.Group();
+		wf.position.set(3.2, 0.2, -5.2);
+		const pool = new T.Mesh(
+			new T.BoxGeometry(2.8, 0.08, 2.2),
+			new T.MeshBasicMaterial({ color: 0x1e6b82, transparent: true, opacity: 0.85 }),
+		);
+		pool.position.set(0, -0.14, 1.2);
+		wf.add(pool);
+		const mat = new T.MeshBasicMaterial({ color: 0x81ebdc, transparent: true, opacity: 0.72 });
+		for (let k = -2; k <= 2; k++) {
+			const bar = new T.Mesh(new T.BoxGeometry(0.24, 4.4, 0.2), mat);
+			bar.position.set(k * 0.42, 2.1, 0);
+			wf.add(bar);
+		}
+		group.add(wf);
+		animated.push({ obj: wf, kind: "waterfall" });
+	} else if (floorId === "int_clock_tower") {
+		const gear = new T.Group();
+		gear.position.set(-3.2, 2.6, -4.8);
+		const rim = new T.Mesh(new T.TorusGeometry(1.3, 0.16, 6, 12), new T.MeshLambertMaterial({ color: BRASS }));
+		const s1 = new T.Mesh(new T.BoxGeometry(2.6, 0.16, 0.16), new T.MeshLambertMaterial({ color: BRASS }));
+		const s2 = new T.Mesh(new T.BoxGeometry(0.16, 2.6, 0.16), new T.MeshLambertMaterial({ color: BRASS }));
+		gear.add(rim, s1, s2);
+		group.add(gear);
+		animated.push({ obj: gear, kind: "ring" });
+	} else if (floorId === "int_ruined_observatory") {
+		const astrolabe = new T.Group();
+		astrolabe.position.set(0, 3.4, -2.5);
+		astrolabe.add(
+			new T.Mesh(new T.TorusGeometry(1.5, 0.1, 6, 20), new T.MeshBasicMaterial({ color: WAX })),
+			new T.Mesh(new T.TorusGeometry(1.1, 0.08, 6, 16), new T.MeshBasicMaterial({ color: 0x8bb9eb })).rotateX(Math.PI / 3),
+		);
+		group.add(astrolabe);
+		animated.push({ obj: astrolabe, kind: "ring" });
+	} else if (floorId === "int_abandoned_house") {
+		const stool = new T.Mesh(new T.BoxGeometry(0.9, 0.55, 0.9), new T.MeshLambertMaterial({ color: OAK }));
+		stool.position.set(-1.4, 0.28, -1.2);
+		const cup = new T.Mesh(new T.BoxGeometry(0.32, 0.34, 0.32), new T.MeshBasicMaterial({ color: WAX }));
+		cup.position.set(-1.4, 0.72, -1.2);
+		group.add(stool, cup);
+	}
+
+	const isOutsideRegion = regionId === 4 || regionId === 5 || regionId === 6;
+	return {
+		group,
+		animated,
+		updateRegion: (t, night, stage, angle) => ctrl.update(t, night, stage, angle),
+		isOutsideRegion,
+		regionId,
+	};
+}
+
+/** Build detailed 2u voxel hero tailored to the chosen Traveler archetype! */
+export function buildHeroRig(appearanceId: TravelerAppearanceId = "oxblood_wayfarer"): T.Group {
+	const arch =
+		TRAVELER_ARCHETYPES.find((a) => a.id === appearanceId) ||
+		TRAVELER_ARCHETYPES[0];
+	const g = new T.Group();
+	const body: Block[] = [];
+	const lit: Block[] = [];
+	const b = (x: number, y: number, z: number, w: number, h: number, d: number, c: number, rz = 0) => body.push([x, y, z, w, h, d, c, rz]);
+	b(0, 0.8, 0, 0.62, 0.7, 0.42, arch.cloak);
+	b(0, 0.84, 0.22, 0.6, 0.14, 0.07, TIMBER);
+	b(0, 0.84, 0.27, 0.16, 0.14, 0.06, BRASS);
+	b(0, 1.44, 0, 0.84, 0.8, 0.71, arch.cloak);
+	b(0, 1.36, 0.36, 0.65, 0.47, 0.1, INK);
+	lit.push([-0.15, 1.4, 0.425, 0.09, 0.14, 0.04, WAX]);
+	lit.push([0.15, 1.4, 0.425, 0.09, 0.14, 0.04, WAX]);
+	b(0, 1.71, 0.36, 0.67, 0.18, 0.14, arch.cowl);
+	b(0, 0.8, -0.28, 0.76, 0.74, 0.19, arch.cloak);
+	// Waxed leather satchel, shoulder chain & trim matching Screenshot 4!
+	for (const a of [-1, 1]) {
+		b(a * 0.37, 1.39, 0.34, 0.14, 0.52, 0.22, arch.trim);
+		b(a * 0.38, 1.13, 0.14, 0.27, 0.16, 0.51, arch.cloak);
+		b(a * 0.38, 1.05, 0.13, 0.28, 0.06, 0.52, BRASS);
+		b(a * 0.27, 0.49, -0.25, 0.24, 0.21, 0.19, arch.trim);
+	}
+	b(0, 0.88, -0.4, 0.54, 0.47, 0.22, OAK);
+	b(0, 0.98, -0.53, 0.58, 0.16, 0.08, TIMBER);
+	b(0, 0.92, -0.58, 0.09, 0.14, 0.06, BRASS);
+	b(0, 0.9, 0.31, 0.085, 0.55, 0.055, OAK, -0.74);
+	// Archetype headgear
+	if (arch.hat === "brim") {
+		b(0, 1.9, 0, 1.25, 0.14, 1.1, arch.trim);
+		b(0, 2.02, 0, 0.72, 0.24, 0.66, arch.cloak);
+	} else if (arch.hat === "cap") {
+		b(0, 1.92, 0, 0.78, 0.22, 0.72, arch.cloak);
+		b(0, 1.88, 0.32, 0.6, 0.09, 0.24, BRASS);
+	} else {
+		b(0, 1.8, 0, 0.72, 0.32, 0.64, arch.cloak);
+		b(0, 1.96, -0.14, 0.44, 0.2, 0.5, arch.cloak);
+		b(0, 1.96, -0.4, 0.3, 0.14, 0.24, arch.trim);
+	}
+	// Archetype carried gear
+	if (arch.prop === "sword") {
+		b(0.56, 0.88, 0, 0.11, 1.05, 0.13, 0xd5e9ed);
+		b(0.56, 0.6, 0, 0.43, 0.09, 0.18, BRASS);
+		lit.push([-0.5, 0.92, 0.22, 0.18, 0.24, 0.18, 0xffd57b]);
+	} else if (arch.prop === "staff") {
+		b(0.56, 1.15, 0.05, 0.11, 2.1, 0.11, TIMBER);
+		lit.push([0.56, 2.25, 0.05, 0.24, 0.24, 0.24, 0x8ef2a8]);
+	} else if (arch.prop === "ledger") {
+		b(0.54, 0.9, 0.2, 0.34, 0.44, 0.18, 0x5c3624);
+		b(0.54, 0.9, 0.28, 0.28, 0.36, 0.05, 0xefe1be);
+		lit.push([-0.52, 0.95, 0.2, 0.22, 0.3, 0.22, 0x72d2f0]);
+	} else {
+		lit.push([0.56, 1.0, 0.18, 0.28, 0.44, 0.28, 0xffd778]);
+		b(0.56, 1.26, 0.18, 0.34, 0.08, 0.34, BRASS);
+		b(0.56, 0.74, 0.18, 0.34, 0.08, 0.34, BRASS);
+	}
+	makeBatch(body, lit, g, true);
+
+	// Iconic glowing golden relic crown halo arc above the traveler's cowl (matching reference shots!)
+	const halo = new T.Group();
+	halo.name = "relicHalo";
+	const dotGeo = new T.BoxGeometry(0.11, 0.11, 0.11);
+	const dotMat = new T.MeshBasicMaterial({ color: 0xffde7e });
+	for (let k = 0; k < 7; k++) {
+		const u = (k / 6) * Math.PI;
+		const dot = new T.Mesh(dotGeo, dotMat);
+		dot.position.set(Math.cos(u) * 0.54, 2.02 + Math.sin(u) * 0.34, -0.08);
+		halo.add(dot);
+	}
+	g.add(halo);
+
+	for (const sx of [-0.17, 0.17]) {
+		const leg = new T.Group();
+		makeBatch([[sx, 0.3, 0, 0.22, 0.5, 0.26, INK], [sx, 0.14, 0.05, 0.25, 0.22, 0.34, TIMBER]], [], leg, true);
+		g.add(leg);
+	}
+	return g;
+}
+
+export function buildNpcRig(def: NpcDef): T.Group {
+	const g = new T.Group();
+	const body: Block[] = [];
+	const lit: Block[] = [];
+	const b = (x: number, y: number, z: number, w: number, h: number, d: number, c: number) => body.push([x, y, z, w, h, d, c]);
+	b(0, 0.8, 0, 0.62, 0.7, 0.42, def.color);
+	b(0, 0.86, 0.23, 0.58, 0.12, 0.07, TIMBER);
+	b(0, 0.86, 0.27, 0.16, 0.12, 0.06, BRASS);
+	b(0, 1.44, 0, 0.82, 0.78, 0.68, def.color);
+	b(0, 1.38, 0.35, 0.62, 0.48, 0.1, def.skin);
+	b(-0.14, 1.42, 0.41, 0.08, 0.12, 0.04, INK);
+	b(0.14, 1.42, 0.41, 0.08, 0.12, 0.04, INK);
+	if (def.hat === "hood") b(0, 1.9, -0.02, 0.78, 0.24, 0.7, def.color);
+	else if (def.hat === "helm") b(0, 1.9, 0, 0.86, 0.28, 0.74, 0x626b7a);
+	else if (def.hat === "crown") b(0, 1.96, 0, 0.82, 0.32, 0.72, BRASS);
+	else if (def.hat === "brim") b(0, 1.88, 0, 1.18, 0.14, 1.05, 0x3b2c2a);
+	else if (def.hat === "turban") b(0, 1.92, 0, 0.9, 0.28, 0.82, 0xefe1bf);
+	else b(0, 1.88, 0, 0.76, 0.18, 0.68, TIMBER);
+	if (def.prop === "lantern") lit.push([0.52, 0.92, 0.2, 0.24, 0.34, 0.24, 0xa894f5]);
+	else if (def.prop === "halberd") {
+		b(0.56, 1.2, 0.1, 0.1, 2.2, 0.1, TIMBER);
+		b(0.56, 2.1, 0.1, 0.36, 0.42, 0.1, 0xa5b6c4);
+	} else if (def.prop === "hammer") {
+		b(0.54, 0.95, 0.15, 0.1, 0.9, 0.1, TIMBER);
+		b(0.54, 1.38, 0.15, 0.42, 0.24, 0.22, BRASS);
+	} else if (def.prop === "scroll" || def.prop === "quill") b(0.5, 0.95, 0.22, 0.18, 0.56, 0.18, 0xf2dfc0);
+	else if (def.prop === "ledger" || def.prop === "satchel") b(0.5, 0.82, 0.22, 0.36, 0.38, 0.14, 0x7b3b2a);
+	else if (def.prop === "staff") {
+		b(0.55, 1.15, 0.1, 0.12, 2.1, 0.12, TIMBER);
+		lit.push([0.55, 2.25, 0.1, 0.22, 0.22, 0.22, 0x7de89d]);
+	} else if (def.prop === "key") lit.push([0.54, 1.0, 0.2, 0.22, 0.65, 0.12, 0xffd978]);
+	else if (def.prop === "scale") b(0.54, 1.1, 0.2, 0.52, 0.08, 0.08, BRASS);
+	else if (def.prop === "tankard") b(0.5, 0.92, 0.24, 0.24, 0.3, 0.24, BRASS);
+	else b(0.54, 0.95, 0.15, 0.12, 1.2, 0.12, TIMBER);
+	makeBatch(body, lit, g, true);
+	for (const sx of [-0.18, 0.18]) {
+		const leg = new T.Group();
+		makeBatch([[sx, 0.28, 0, 0.22, 0.5, 0.26, INK]], [], leg, true);
+		g.add(leg);
+	}
+	g.userData.npcId = def.id;
+	return g;
+}
+
+/** Bespoke 3D voxel vignette for every encounter (no bare floating octahedrons!). */
+export function buildEncounterVignette(encId: string): T.Group {
+	const group = new T.Group();
+	const solid: Block[] = [];
+	const lit: Block[] = [];
+	const b = (x: number, y: number, z: number, w: number, h: number, d: number, c: number, rz = 0) => solid.push([x, y, z, w, h, d, c, rz]);
+	const g = (x: number, y: number, z: number, w: number, h: number, d: number, c: number) => lit.push([x, y, z, w, h, d, c]);
+
+	if (encId === "enc_lost_traveler") {
+		b(0, 0.55, 0, 0.72, 1.1, 0.65, 0x455863); // huddled hooded figure
+		b(0, 1.25, 0, 0.62, 0.55, 0.55, 0x3b4d57);
+		g(0.65, 0.35, 0.2, 0.28, 0.36, 0.28, FIRE);
+	} else if (encId === "enc_abandoned_courier") {
+		b(0, 0.24, 0, 0.9, 0.44, 0.6, 0x7b3b2a);
+		b(0.55, 0.7, -0.2, 0.1, 1.4, 0.1, TIMBER);
+		b(0.85, 1.1, -0.2, 0.6, 0.42, 0.08, 0xb53743);
+		g(0, 0.5, 0.2, 0.22, 0.14, 0.14, BRASS);
+	} else if (encId === "enc_doubled_footprints") {
+		for (let i = 0; i < 4; i++) {
+			g(-0.5 + i * 0.45, 0.06, -0.4 + (i % 2) * 0.55, 0.28, 0.05, 0.46, 0x62e8e0);
+		}
+	} else if (encId === "enc_runaway_ledger_cart") {
+		b(0, 0.55, 0, 1.6, 0.55, 1.1, OAK, 0.22);
+		b(-0.6, 0.32, 0.65, 0.2, 0.64, 0.64, INK);
+		b(0.7, 0.32, -0.65, 0.2, 0.64, 0.64, INK);
+		g(0.4, 0.12, 0.7, 0.5, 0.08, 0.4, 0xfff0cc);
+		g(-0.3, 0.12, 0.85, 0.44, 0.08, 0.36, 0xf2d99b);
+	} else if (encId === "enc_broken_automaton") {
+		b(0, 0.85, 0, 0.82, 1.1, 0.6, 0x787e88);
+		b(0, 1.6, 0, 0.55, 0.52, 0.5, 0x8f949e);
+		g(0, 1.6, 0.28, 0.32, 0.14, 0.06, 0xff7b33);
+	} else if (encId === "enc_flooded_ferry") {
+		b(0, 0.2, 0, 2.2, 0.4, 1.2, TIMBER, 0.12);
+		b(0.3, 0.52, 0, 0.52, 0.34, 0.45, 0x9b5a34);
+		g(0.3, 0.72, 0, 0.2, 0.18, 0.2, BRASS);
+	} else if (encId === "enc_silent_procession") {
+		for (const sx of [-0.9, 0, 0.9]) {
+			b(sx, 0.85, 0, 0.52, 1.4, 0.46, 0x262936);
+			g(sx + 0.3, 1.0, 0.25, 0.22, 0.32, 0.22, 0x9beee8);
+		}
+	} else if (encId === "enc_bell_no_clapper") {
+		for (const sx of [-0.8, 0.8]) b(sx, 1.1, 0, 0.2, 2.2, 0.2, TIMBER);
+		b(0, 2.15, 0, 1.9, 0.22, 0.22, TIMBER);
+		b(0, 1.45, 0, 0.82, 0.95, 0.82, BRASS);
+	} else if (encId === "enc_watchfire_relay") {
+		b(0, 0.9, 0, 0.9, 1.8, 0.9, 0x4f525c);
+		g(0, 2.0, 0, 0.65, 0.55, 0.65, 0xff8233);
+	} else if (encId === "enc_borrowed_gravestone") {
+		b(0, 0.8, 0, 0.95, 1.5, 0.3, 0x7a8286, 0.1);
+		g(0.55, 0.35, 0.25, 0.26, 0.36, 0.26, 0x8cf5dd);
+	} else {
+		// Generic handsome crate / lantern / signet vignette
+		b(0, 0.36, 0, 0.8, 0.68, 0.72, OAK);
+		b(0, 0.72, 0, 0.84, 0.08, 0.76, BRASS);
+		g(0, 1.08, 0, 0.28, 0.4, 0.28, 0x6ce8dc);
+	}
+	makeBatch(solid, lit, group, true);
+	return group;
+}
+
+export function buildFindBeacon(): T.Mesh {
+	return new T.Mesh(
+		new T.BoxGeometry(0.28, 0.28, 0.28),
+		new T.MeshBasicMaterial({ color: 0xffe49e }),
+	);
+}
+
+/** Floating quest badge above NPCs (! gold = available quest, ? cyan = active quest). */
+export function buildQuestBadge(status: "available" | "active"): T.Mesh {
+	const color = status === "available" ? 0xffd564 : 0x6ee8df;
+	return new T.Mesh(
+		new T.OctahedronGeometry(0.28, 0),
+		new T.MeshBasicMaterial({ color }),
+	);
+}
+
+export function populateFloorNpcs(parent: T.Group, s: WorldSlotV2): Map<string, T.Group> {
+	const map = new Map<string, T.Group>();
+	for (const def of NPC_DEFS) {
+		const a = s.actors[def.id];
+		if (!a || a.floorId !== s.floorId) continue;
+		const rig = buildNpcRig(def);
+		rig.position.set(a.x, 0, a.z);
+		parent.add(rig);
+		map.set(def.id, rig);
+	}
+	return map;
+}
