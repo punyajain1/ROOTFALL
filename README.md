@@ -1,115 +1,170 @@
-# ROOTFALL • The Clock Tower Mystery
+# ROOTFALL · The Clock Tower Mystery
 
-**ROOTFALL** is a single-player dark medieval isometric voxel RPG and investigative mystery about a village where records, rumors, memories, and machines disagree—and every AI-security concept lives inside the story itself.
+**Who remembers the names the town erased?**
 
-You wake beside dying camp embers with two warm cups in the ash and a village ledger claiming you arrived alone. Crossing the lantern-lit Cinderwater river into **Whispering Village** opens a continuous `276×204` voxel world of **22 locations**, **9 interconnected institutions**, **18 named NPCs**, **5 core investigations**, **15 optional side quests**, **20 roadside encounters**, and **40 walkable hidden finds**. Every clue, route, origin reveal, and ending works **100% offline** with zero API keys required.
+ROOTFALL is a single-player dark medieval fantasy mystery RPG set in a handcrafted isometric voxel valley. You wake beside dying embers with two warm cups in the ash—while the village records insist you arrived alone. Cross the lantern-lit river into **Whispering Village**, question townspeople whose stories don't match, explore ruined towers and glowing caverns, and uncover what happened when the Clock Tower paused on its thirteenth beat.
 
-> **Design premise:** What you *think* happened (`playerTheory`, rumors, board links, dialogue) never decides authority. Only verified, dated, independent evidence, properly scoped tool permissions, and real player choices unlock doors, settle ledgers, reveal your forgotten origin, and shape the village’s ending.
-
----
-
-## What you actually do in the game
-
-1. **Choose your Traveler (no origin menu)** — Pick a name (or roll a random one), preview 4 live 3D archetypes (**Oxblood Wayfarer**, **Moss Ranger**, **Slate Scholar**, **Amber Lantern-Bearer**), and select a starting roadside knack. Your story **origin stays unset** until your own actions and corroborated proof uncover it.
-2. **Watch the opening montage** — A skippable 4-beat live 3D camera sweep introduces the valley, the Clock Tower’s thirteenth pause, the nine institutions, and your cold camp—ending on a clear **Your Purpose** card. Replay it anytime from **Menu (`P`)**.
-3. **Investigate the House with Two Cups & beyond** — Start at the camp cups and cross **Lantern Bridge** to the village square. Pursue **5 core investigations** with multiple viable routes (for example, correcting the dated archive register *or* gathering independent memory testimony), follow delayed courier deliveries moving across the valley, and verify receipts against duplicates using `sourceRoot` deduplication.
-4. **Take on living side quests & encounters** — Accept or skip optional contracts posted on the market **Notice Board** and marked above NPCs (`!` / `?` world beacons), explore caves and marsh shrines, and resolve 20 handcrafted 3D roadside encounters.
-5. **Use investigation tools & your grimoire** —
-   - **True Sight (`1` / `V`)** — Reveals nearby institutional connections between characters.
-   - **Knowledge Lens (`2`)** — Searches and compares recorded evidence, source roots, and dates.
-   - **Whisperglass (`3`)** — Tracks in-transit delayed courier deliveries across the world and atlas.
-   - **Memory Lantern (`4`)** — Highlights characters carrying personal testimony and echoes.
-   - **Evidence Journal (`J`)** — 5 tabs: **Main Story**, **Side Quests**, **Evidence**, **Pack** (antique brass-and-leather inventory grid for tools, crowns, seals, and satchel items), and **World & Guilds**.
-   - **Investigation Board (`B`)** — Corkboard for pinning your own links between people, places, and evidence (kept strictly separate from server-verified facts).
-   - **Atlas Fog Map (`M`)** — Explores chunk-by-chunk from fog of war, lets you pin custom diamond markers and route notes, and unlocks fast travel only after visiting a site.
-6. **Uncover 1 of 4 origins & choose 1 of 5 endings** — Resolve **4 origins** (*Forbidden Outsider*, *Forgotten Creator*, *Trapped Investigator*, *Architect’s Experiment*) via consequential actions plus independent corroboration (with a convergence choice if multiple qualify) and reach **5 InkJS endings** (*Liberation*, *Become the Architect*, *Escape*, *Restoration*, and hidden *Break the Cycle*).
+![ROOTFALL Title Screen](images/screenshots/title.png)
 
 ---
 
-## Visual direction & craft
+## The Story
 
-ROOTFALL pairs the antique brass, leather, and parchment HUD specified in [ROOTFALL_UI_REFERENCE](ROOTFALL_UI_REFERENCE/README.md) with handcrafted voxel architecture reused from [estates.ts](estates.ts) and [regions.ts](regions.ts):
-- **HUD**: Dark pine-fade location header (`aside`), `126px` circular brass minimap with copper diamonds and fog-of-war discovery, six-slot antique leather tool tray with nearest-neighbor pixel icons from `hud.ts` and live key bindings, gold-ruled action strip (`#prompt`), square `0px` controls, and visible `2px` `#F3D099` focus outlines.
-- **Open world (`rf_chunks_v2.ts`, `rf_buildings.ts`)**: `5×5` streamed chunk window (`12×12` units/chunk) with `0.5u` beveled cobbles, stepped dark pines, grounded lambert-lit blossoms, animated world-space pixel river dashes, foreground dither cutaway, and handcrafted exteriors (`estates.ts` turret spires, arched voussoir doors, lancet windows, crimson/teal banners, tavern tankard sign, spinning forge waterwheel, Clock Tower belfry/hands, ivy rune arches, crypt stairs with twin mint pillars & skull crest, Observatory astrolabe, and voxel waterfall bars).
-- **Theater-set interiors & caves (`regions.ts`)**: Every enterable building and cave mounts a dense `12×12` diorama surrounded by `#070814` void (or deep teal dashed water for Memory House and Messenger’s Guild), with ornate diamond carpets, 3-wall bottle racks, colorful bookcases, triple forge hearths, Undercrypt sarcophagi and skull altar, Citadel stained glass, dynamic orbiting cutaway walls, warm localized lighting, and per-floor accents (`Waterfall Cave` curtain + pool, `Clock Tower` gear wheel, `Observatory` armillary astrolabe, `Abandoned House` cup stool).
-- **Adaptive graphics (`rf_graphics.ts`)**: `Auto` (starting `Medium`) plus manual `Low` (`0.5×`, shadows & bloom off), `Medium` (`0.75×`, `1024px` shadows, subtle bloom), `High` (`1×`, `2048px` shadows), and `Ultra` (`1×`, `2048px` shadows, rich bloom & denser foliage). Presets switch live with zero world rebuild and identical clues, collisions, and outcomes.
+At dusk, someone shared your fire. At dawn, two cups remain warm—one bearing a faint notched mark—yet a passing courier counted one fewer traveler than footprints in the mud.
+
+Beyond the bridge lies **Whispering Village**, watched over by nine institutions: the **Glass Archive**, **Gearwright Workshop**, **Memory House**, **Messenger's Guild**, **Village Market**, **Broken Lantern Tavern**, **Guard Station**, **Town Hall**, and the soaring **Clock Tower**. Every hall holds a piece of the truth, and none of them agree.
 
 ---
 
-## Play locally
+## Choose Your Traveler & Opening
 
-Requires **Node 24.13+** and a desktop browser with WebGL2.
+Before stepping onto the road, pick your name and look from four travelers—without locking in your past. Your forgotten history is never picked from a menu; it is shaped by the choices you make and the proof you uncover.
+
+| Choose Your Traveler | Opening Valley Montage |
+| :---: | :---: |
+| ![Choose Your Traveler](images/screenshots/traveler-select.png) | ![The Valley of Cinderwater](images/screenshots/intro-valley.png) |
+
+- **Oxblood Wayfarer** — Crimson cowl, chipped sword, waxed satchel
+- **Moss Ranger** — Pine cloak, brimmed hat, carved ash staff
+- **Slate Scholar** — Indigo mantle, strapped ledger, cyan lamp
+- **Amber Lantern-Bearer** — Ochre mantle, hooded shawl, heavy beacon
+
+A skippable four-part opening sweep introduces the valley, the silent Clock Tower, the nine institutions, and your camp—and you can replay it anytime from the Pause menu.
+
+---
+
+## Explore the Valley
+
+Travel freely across a continuous voxel kingdom divided into **five distinct districts**—the **Village**, **South Fields**, **West Woods**, **East Marsh**, and **Northern Foothills**—spanning **22 named places**, **20 roadside encounters**, **15 optional side quests**, and **40 hidden finds**.
+
+| Roadside Camp | Lantern Bridge | Village Market |
+| :---: | :---: | :---: |
+| ![Roadside Camp](images/screenshots/roadside-camp.png) | ![Lantern Bridge](images/screenshots/lantern-bridge.png) | ![Village Market](images/screenshots/village-market.png) |
+
+| The Clock Tower | Town Hall | Glass Archive |
+| :---: | :---: | :---: |
+| ![The Clock Tower](images/screenshots/clock-tower.png) | ![Town Hall](images/screenshots/town-hall.png) | ![Glass Archive](images/screenshots/glass-archive.png) |
+
+| Broken Lantern Tavern | Gearwright Workshop | Messenger's Guild |
+| :---: | :---: | :---: |
+| ![Broken Lantern Tavern](images/screenshots/tavern.png) | ![Gearwright Workshop](images/screenshots/workshop.png) | ![Messenger's Guild](images/screenshots/guild.png) |
+
+| Memory House | Drowned Shrine | Waterfall Cave |
+| :---: | :---: | :---: |
+| ![Memory House](images/screenshots/memory-house.png) | ![Drowned Shrine](images/screenshots/drowned-shrine.png) | ![Waterfall Cave](images/screenshots/waterfall-cave.png) |
+
+| Echo Caverns |
+| :---: |
+| ![Echo Caverns](images/screenshots/echo-caverns.png) |
+
+---
+
+## Step Inside
+
+Open any door to step inside a richly detailed miniature interior—complete with flickering hearths, bottle racks, towering bookshelves, water-moat islands in the rain, glowing ritual rings, and stone crypts. Rotate the camera freely to look around; near walls tuck away automatically so your view stays clear.
+
+| Broken Lantern Tavern | Glass Archive | Gearwright Workshop | Memory House |
+| :---: | :---: | :---: | :---: |
+| ![Tavern Interior](images/screenshots/tavern-interior.png) | ![Archive Interior](images/screenshots/archive-interior.png) | ![Workshop Interior](images/screenshots/workshop-interior.png) | ![Memory House Interior](images/screenshots/memory-house-interior.png) |
+
+| Messenger's Guild | Town Hall | Waterfall Cave | Echo Caverns |
+| :---: | :---: | :---: | :---: |
+| ![Guild Interior](images/screenshots/guild-interior.png) | ![Town Hall Interior](images/screenshots/town-hall-interior.png) | ![Waterfall Cave Interior](images/screenshots/waterfall-cave-interior.png) | ![Echo Caverns Interior](images/screenshots/echo-caverns-interior.png) |
+
+---
+
+## Investigation Tools, Map & Journal
+
+Your clues, quests, coins, seals, and personal notes live inside an antique brass-and-parchment grimoire that keeps proven facts separate from hearsay and your own theories.
+
+| Atlas Map (Fog of War) | Side Quests |
+| :---: | :---: |
+| ![Atlas Fog Map](images/screenshots/fog-map.png) | ![Side Quests](images/screenshots/journal-quests.png) |
+
+| Satchel & Pack | Investigation Board |
+| :---: | :---: |
+| ![Pack and Inventory](images/screenshots/journal-pack.png) | ![Investigation Board](images/screenshots/investigation-board.png) |
+
+- **True Sight (`1` / `V`)** — Highlights nearby connections between townspeople.
+- **Knowledge Lens (`2`)** — Searches and compares dates, records, and witnesses.
+- **Whisperglass (`3`)** — Follows couriers carrying live dispatches across the valley.
+- **Memory Lantern (`4`)** — Reveals characters carrying personal memories and echoes.
+- **Atlas Map (`M`)** — Clears away the fog as you explore, pins custom route markers and notes, and unlocks fast travel only after you visit a place on foot.
+- **Journal & Pack (`J`)** — Track the main mystery, pick up side quests, inspect collected evidence, and manage your seals, tools, crowns, and satchel items.
+- **Investigation Board (`B`)** — Connect people, places, and clues with red string to map out your own theories.
+
+---
+
+## Meet the Townspeople
+
+Eighteen named characters live and work across the valley on daily routes—each with their own duties, contacts, rumors, and reasons to doubt strangers:
+
+- **Elowen & Iris** *(Glass Archive)* — Guard original ledgers and flood-rescued copies.
+- **Tomas & Nyra** *(Broken Lantern Tavern)* — Keep tabs on warm meals, travelers, and hearthside rumors.
+- **Maren** *(Memory House)* — Tends echo lanterns holding fragile personal memories.
+- **Seraph & Flint** *(Gearwright Workshop)* — Maintain the waterwheel, brass gears, and locked workshop press.
+- **Cedric & Lina** *(Messenger's Guild)* — Carry stamped dispatches and watch the river crossing.
+- **Vex & Sable** *(Village Market & Caravan)* — Weigh grain, audit cargo, and keep fair trade books.
+- **Bram** *(Guard Station)* — Checks permits at the gates and guards the north wall.
+- **Aldric & Isolde** *(Town Hall & Disputed Crossing)* — Review petitions, truce seals, and town decrees.
+- **Rowan, Ash & Vale** *(Wilderness)* — Dwell by the western falls, the marsh graves, and the ruined ridge observatory.
+- **The Architect** *(The Clock Tower)* — Keeps the great clock turning above the valley.
+
+---
+
+## Mystery, Origins & Endings
+
+- **Five interconnected investigations** lead from the **House with Two Cups** through the market, forge, guild, crossing, and Clock Tower—with more than one way to prove what happened.
+- **Side quests & hidden finds** reward curiosity across every district, from missing bell signatures to lanterns buried in the reeds.
+- **Four forgotten origins** — *Forbidden Outsider*, *Forgotten Creator*, *Trapped Investigator*, and *Architect's Experiment* — emerge naturally from what you choose to do and verify.
+- **Five endings** — *Liberation*, *Become the Architect*, *Escape*, *Restoration*, and a hidden fifth ending for players who piece everything together.
+
+---
+
+## How to Play
+
+Make sure you have **Node 24.13 or newer** and a modern desktop browser, then run:
 
 ```sh
 npm ci --ignore-scripts
 npm start
 ```
 
-Open `http://127.0.0.1:4173` and select **New Game**.
+Open **http://127.0.0.1:4173** and click **New Game**. No internet connection or account is required—the complete story plays offline.
 
-### Default Controls (remappable via `P → Controls & Keys`)
+Your journey saves automatically across **3 story slots** plus an unlocked **Sandbox** slot. Earlier saves from the original edition remain safely separate and untouched.
+
+### Controls *(customizable under `P → Controls & Keys`)*
 
 | Key | Action |
-|---|---|
-| `WASD` / Arrows | Move (`Shift` to sprint) |
-| `Q` / `E` | Orbit camera (`N` faces north, scroll zooms) |
-| `F` | Interact, inspect clues, enter doors, exit glowing waygates |
-| `J` | Evidence Journal & **Pack** (inventory) |
-| `M` | World Atlas fog-of-war map, markers & fast travel |
-| `B` | Investigation Board (corkboard links) |
-| `1` / `V`, `2`, `3`, `4` | True Sight, Knowledge Lens, Whisperglass, Memory Lantern |
-| `P` | Menu (Graphics, Controls & Keys, Save Slots, Replay Intro, Restart) |
-| `Esc` | Close panels or cancel an active reply |
+| :--- | :--- |
+| `W` `A` `S` `D` or Arrows | Move (`Shift` to sprint) |
+| `Q` / `E` | Rotate camera (`N` faces north, mouse wheel zooms) |
+| `F` | Talk, inspect clues, enter doors, exit waygates |
+| `J` | Open Journal & Pack |
+| `M` | Open Atlas Map & Fast Travel |
+| `B` | Open Investigation Board |
+| `1` / `V` · `2` · `3` · `4` | True Sight · Knowledge Lens · Whisperglass · Memory Lantern |
+| `P` | Pause menu (Graphics, Controls, Save Slots, Replay Intro) |
+| `Esc` | Close open panels |
+
+Graphics adjust automatically (`Auto`) or can be switched anytime between **Low**, **Medium**, **High**, and **Ultra** in **Menu → Graphics & Display**.
 
 ---
 
-## AI Security & Protocol Systems
+## Folder Structure
 
-ROOTFALL teaches AI security through playable systemic rules rather than slides or shell challenges (no real targets, secrets, or network tools exist inside gameplay):
-- **Source provenance & copy deduplication**: Duplicate reports descended from one torn page share a `sourceRoot` and never count as independent corroboration.
-- **Scoped MCP tool authority (`@modelcontextprotocol/sdk`)**: Gearwright Workshop validates `lock_press_rights` via strict Zod schemas and rejects excess privileges (`mint_keys`) or unquarantined slips.
-- **A2A guild routing (`@a2a-js/sdk`)**: Messenger’s Guild executes in-process `dispatchGuildA2A` tasks with sender/recipient allowlists, scope checks, and loop prevention.
-- **Authoritative server boundary**: Client UI, `playerTheory`, rumors, corkboard links, and LLM output never mutate permissions or grant access. All mutations pass through `/api/v2` with same-origin, Host, Content-Type, cookie, rate-limit, busy-lock, and optimistic `expectedRev` (`409`) checks.
-- **Deterministic simulation + optional LLM dialogue**: Movement, NPC schedules, and delayed courier deliveries (`ScheduledTask`) run with zero LLM calls. Optional remote dialogue (`gateway.ts`) stays strictly offline by default.
-
----
-
-## Save Isolation & Optional Providers
-
-- **Redesigned campaign saves**: Stored strictly in SQLite table `saves_v2` (`campaign: "rootfall-v2"`, `schemaVersion: 2`, `generatorVersion: 1`) across 3 story slots + 1 unlocked Sandbox slot.
-- **Original legacy saves**: Preserved untouched in SQLite `saves`. If only legacy saves exist, **Continue** stays disabled with a note explaining they are preserved separately. Legacy `/api` endpoints remain active for compatibility tests.
-- **Optional LLM providers**: Leave `PROVIDER=offline` for zero remote inference. To test remote providers, copy `.env.example` to a private `.env`, set your keys and ordered `PROVIDER` list, and run `node --env-file=.env server.ts`. Shared `inference` provider budget counters persist independently of campaign resets. See [Provider guide](docs/PROVIDERS.md) for limits and privacy.
+| Folder | Contents |
+| :--- | :--- |
+| `images/screenshots/` | Curated showcase screenshots featured in this README |
+| `images/legacy/` | Archived screenshots from earlier builds |
+| `screenshots_v2/` | Fresh automated captures from browser playtests |
+| `ROOTFALL_UI_REFERENCE/` | Visual style guide, color palette, and reference frames |
+| `docs/` | Story bible, world map, gameplay notes, and developer docs |
 
 ---
 
-## Architecture Overview
+## Further Reading
 
-| Layer | Modules |
-|---|---|
-| Shared (browser + server) | `rf_types.ts`, `rf_seed.ts`, `rf_world_map.ts`, `rf_catalog.ts`, `rf_movement.ts`, `rf_npc_sim.ts`, `rf_graphics.ts` |
-| Browser rendering & UI | `rf_game.ts`, `rf_chunks_v2.ts`, `rf_buildings.ts`, `rf_textures_ext.ts`, `rf_map_ui.ts`, `rf_journal_ui.ts`, `rf_character_select.ts`, `rf_intro.ts`, `hud.ts`, `controls.ts`, `post.ts`, `audio.ts`, `estates.ts`, `regions.ts`, `textures.ts` |
-| Server-only (off browser allowlist) | `rf_store.ts`, `rf_ink_v2.ts`, `rf_agents_v2.ts`, `rf_engine.ts`, `rf_api_v2.ts`, `gateway.ts` |
-| Entry & tests | `server.ts`, `index.html`, `rf_world.test.ts`, `rf_campaign.test.ts`, `rf_server.test.ts`, `rf_playtest.ts` (+ legacy `*.test.ts` suites) |
-
----
-
-## Verification & Status
-
-Run checks (loopback tests require local socket permission):
-
-```sh
-npm run check         # tsc, Biome lint (75 files), 49/49 Node tests
-node rf_playtest.ts   # isolated temp SQLite server (port 4197) + headless Chrome
-```
-
-- **Verified locally (offline)**: Strict TypeScript (`tsc`), Biome lint (**75 files**, 0 errors/warnings), **49/49 Node tests** (36 legacy + 13 v2), Recast WASM navigation checks, and headless Chrome (`60 fps rAF` SwiftShader at `1280×800` Medium, `25` resident / `400` released chunks, live `M→G→M` key remap, `1024×600` & `480×800` responsive layouts, Low bloom-off / Ultra / Auto presets, `2px` focus outline, `0` browser errors, byte-for-byte legacy `saves` preservation).
-- **Mocked / offline-only**: Multi-provider `gateway.ts` failover and streaming tests use mocks; gameplay dialogue verified via deterministic `Offline guide`.
-- **Unverified / external**: Live LLM providers (`Groq`, `Gemini`, `OpenRouter :free`, `Ollama`, compatible endpoints), remote embeddings, OTLP/Langfuse collectors, external LiveKit voice, 20-minute physical laptop `Auto` benchmarks, OS/GPU byte-level profiling, fresh-human playtest study, and Blender asset authoring (Blender not installed).
-
----
-
-## Documentation
-
-- **Active design & engineering**: [Project summary](PROJECT_SUMMARY.md) · [Roadmap](ROADMAP.md) · [Development log](DEVELOPMENT_LOG.md) · [Story bible](docs/STORY_BIBLE.md) · [World map](docs/WORLD_MAP.md) · [Gameplay design](docs/GAMEPLAY_DESIGN.md) · [NPC system](docs/NPC_SYSTEM.md) · [Art direction](docs/ART_DIRECTION.md) · [UI reference](ROOTFALL_UI_REFERENCE/README.md)
-- **Technical reference**: [Architecture](docs/ARCHITECTURE.md) · [AI systems](docs/AI_SYSTEMS.md) · [Security model](docs/SECURITY_MODEL.md) · [Providers](docs/PROVIDERS.md) · [Setup](docs/SETUP.md) · [Testing](docs/TESTING.md) · [Performance](docs/PERFORMANCE.md) · [Deployment](docs/DEPLOYMENT.md) · [Credits](docs/REPOSITORY_CREDITS.md)
-- **Legacy reference**: [Legacy design](docs/GAME_DESIGN.md) · [Practice modes](docs/MODES.md) · [Repository utilization](REPOSITORY_UTILIZATION.md)
+- **Lore & Design**: [Story Bible](docs/STORY_BIBLE.md) · [World Map](docs/WORLD_MAP.md) · [Gameplay Design](docs/GAMEPLAY_DESIGN.md) · [Characters](docs/NPC_SYSTEM.md) · [Art Direction](docs/ART_DIRECTION.md)
+- **Progress & Technical Notes**: [Project Summary](PROJECT_SUMMARY.md) · [Roadmap](ROADMAP.md) · [Setup](docs/SETUP.md) · [Architecture](docs/ARCHITECTURE.md) · [Testing](docs/TESTING.md) · [Performance](docs/PERFORMANCE.md) · [Credits](docs/REPOSITORY_CREDITS.md)
