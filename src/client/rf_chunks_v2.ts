@@ -233,7 +233,7 @@ export class WorldChunkStreamer {
 		parent.add(...this.lamps);
 		if (typeof Worker === "undefined") return;
 		try {
-			this.worker = new Worker(new URL("./rf_terrain_worker.ts", import.meta.url), { type: "module" });
+			this.worker = new Worker(new URL(import.meta.url.endsWith(".ts") ? "./rf_terrain_worker.ts" : "./terrain.js", import.meta.url), { type: "module" });
 			this.worker.onmessage = ({ data }: MessageEvent<TerrainJob & { terrain: Terrain }>) => {
 				this.busy = false;
 				if (data.epoch === this.epoch && this.wanted.has(data.key) && !this.chunks.has(data.key))

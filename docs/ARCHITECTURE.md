@@ -1,5 +1,13 @@
 # Architecture
 
+## Browser edition
+
+The [Pages build](CLOUDFLARE_PAGES.md) bundles the game separately from the optional chat Function. The service worker caches versioned static assets. The game’s dedicated Web Worker executes `src/campaign` rules, including Ink scenes and local simulations of guild and workshop permissions. The renderer sends requests through `src/local/transport.ts`. IndexedDB transactions reject stale writes. Backups and imports are local. Device owners can modify local state, so it cannot establish online privileges.
+
+Only opted-in NPC questions cross the network during gameplay. The Function validates the request, reserves a D1 quota for each provider attempt and returns untrusted dialogue. Game progress stays under deterministic campaign rules. No Node server modules are shipped to players.
+
+## Node edition and legacy systems
+
 The loopback Node process serves type-stripped modules and a fixed Three.js import map. game.ts predicts motion, queues steps and flushes before actions. world.ts replays identical collision rules on both sides. art.ts owns the village and reusable character rigs. regions.ts creates just the current destination. atlas.ts draws the kingdom and interface.ts handles menus. Canvas and the DOM share input. Slot state is independent of render objects.
 
 POST /api accepts same-origin JSON. Empty body loads or opens a session. Operations include walk (steps), tool (name), talk (text), reset, rewind, slot (id), travel (id), skill (id), benchmark (id), query (q). Successful replies carry s, active and line. Query includes edges, results, balances and 4 lightweight slot summaries. Streaming talk emits application/x-ndjson snapshots with text followed by the final state. No raw upstream frames are forwarded. The client queues movement, flushes on `pagehide` via `keepalive` fetch, and rejects overlapping actions. The server skips SQLite writes when unchanged and rejects concurrent requests on a save with 409.

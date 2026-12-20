@@ -1,6 +1,10 @@
 # Running on small model allowances
 
-Copy .env.example to .env only if you have no existing .env. Keep it private. Launch with `node --env-file=.env server.ts`. Server variables already set in your shell take precedence. The default `PROVIDER=offline` prevents all model requests.
+For the Pages edition follow [live character replies](CLOUDFLARE_PAGES.md#enable-optional-live-character-replies). Configure secrets in Cloudflare and bind D1 for quota counters. Players opt in under P. The following settings apply to the Node edition only.
+
+## Node edition
+
+Copy .env.example to .env only if you have no existing .env. Keep it private. Launch with `node --env-file=.env src/server/server.ts`. Server variables already set in your shell take precedence. The default `PROVIDER=offline` prevents all model requests.
 
 For example, use `PROVIDER=groq,gemini,openrouter,ollama`. Set each remote provider's own API_KEY and MODEL using the uppercase prefixes in the example file. Choose model IDs from your account's free allowance. Missing routes are skipped. Dialogue may be sent to **each** enabled service on a failure, including recent conversation and selected fictional lore. Only enable providers you trust. Never enter real private information in the game.
 

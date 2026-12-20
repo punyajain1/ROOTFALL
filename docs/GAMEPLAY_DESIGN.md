@@ -29,6 +29,9 @@
 - Switching presets releases replaced render targets and **never rebuilds the world**.
 
 ## Save Namespace Isolation
+- Pages stores v2 journeys in IndexedDB per origin and browser profile. Export and import through Saved Journeys. There is no automatic sync with Node.
+
+### Node edition
 - Legacy saves stay untouched in SQLite table `saves`.
 - Redesigned saves use SQLite table `saves_v2` with `campaign: "rootfall-v2"`, `schemaVersion: 2`, `generatorVersion: 1`.
 - If only legacy saves exist: title screen shows **New Game**, disables **Continue**, and notes that earlier saves are preserved separately.

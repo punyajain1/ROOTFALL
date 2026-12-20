@@ -123,16 +123,20 @@ Eighteen named characters live and work across the valley on daily routes—each
 
 ## How to Play
 
-Make sure you have **Node 24.13 or newer** and a modern desktop browser, then run:
+Players open the landing page, wait for **Ready offline**, then choose **Play now**. After the first download, the campaign runs in the browser. No account or installation is required.
+
+To preview the Cloudflare Pages edition locally with Node 24.13+ and a modern browser, run
 
 ```sh
 npm ci --ignore-scripts
-npm start
+npm run preview:pages
 ```
 
-Open **http://127.0.0.1:4173** and click **New Game**. No internet connection or account is required—the complete story plays offline.
+Open [the landing page](http://127.0.0.1:4174). Progress saves in this browser’s IndexedDB across three story slots and an unlockable Sandbox. Use **Saved Journeys** to export a backup before changing devices, clearing site data or switching domains.
 
-Your journey saves automatically across **3 story slots** plus an unlocked **Sandbox** slot. Earlier saves from the original edition remain safely separate and untouched.
+See the [Cloudflare Pages guide](docs/CLOUDFLARE_PAGES.md) to build and publish. Optional online NPC dialogue uses a single Pages Function and D1 usage counters. Live AI starts disabled. Authored dialogue remains available offline.
+
+For the separate Node and SQLite edition run `npm start` and open [the game](http://127.0.0.1:4173). Its existing saves remain separate.
 
 ### Controls *(customizable under `P → Controls & Keys`)*
 
@@ -165,7 +169,11 @@ Graphics adjust automatically (`Auto`) or can be switched anytime between **Low*
 | Folder | Contents |
 | :--- | :--- |
 | `src/client/` | Game visuals, camera, HUD overlays, map, journal, intro & Traveler selection |
-| `src/server/` | Local server, story rules, save storage, and character dialogue |
+| `src/campaign/` | Shared campaign rules, dialogue and Ink scenes |
+| `src/local/` | Browser worker, IndexedDB saves and local requests |
+| `pages/` | Landing page, offline cache and installation assets |
+| `functions/`, `cloudflare/` | Optional chat endpoint and D1 usage limits |
+| `src/server/` | Node edition, SQLite and protocol adapters |
 | `src/shared/` | World map, quests, characters, movement, and graphics settings |
 | `src/legacy/` | Preserved earlier build and shared handcrafted buildings/interiors |
 | `tests/` | Automated verification checks |

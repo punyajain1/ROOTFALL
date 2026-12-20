@@ -1,14 +1,22 @@
 # Testing
 
-Run all automated checks on Node 24.13+:
+Run the type, lint and unit checks on Node 24.13+:
 
 ```sh
 npm run check
 ```
 
-This runs strict TypeScript compilation (`tsc`), Biome linting across root `*.ts` files, and every Node test suite (`test.ts` and `*.test.ts`).
+This runs strict TypeScript compilation (`tsc`), Biome linting across src, tests, scripts, functions and cloudflare, and every Node test suite (`test.ts` and `*.test.ts`).
+
+## Pages release tests
+
+1. Run `npm run test:chat` to build and exercise the packaged Function in workerd with local D1 and intercepted provider requests. This checks failover and quota exhaustion without keys.
+2. Start `npm run preview:pages`. In another terminal run `npm run test:pages` with Chrome installed. This checks cached offline play, local storage, save recovery, profile isolation, minimal chat payloads and offline fallback on port 4174.
+3. Stop the preview. Run `RF_TEMP_SHOTS=1 node scripts/rf_playtest.ts` for the separate Node journey with an isolated SQLite fixture on 4197.
 
 ## Test suites
+
+- `rf_local.test.ts` — local campaign and optional Pages chat checks.
 
 - `test.ts` — Village gate collision, MCP permissions/retry/once-only reward/isolation, MCP resource (`rootfall://local/charter`), prompt (`brief`), scoped tool listing, `inspect.ts` stdio fixture (`StdioClientTransport`), and session-scoped offline dialogue memory.
 - `campaign.test.ts` — Legacy save upgrade (`stage: 4`), all 11 campaign decisions, trading, evidence requirements, A2A delegation, Star atlas discovery, both safe endings, and Undercrypt buried dial validation.

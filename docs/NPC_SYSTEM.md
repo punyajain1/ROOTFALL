@@ -1,7 +1,7 @@
 # ROOTFALL — NPC & Autonomous Life System (v2)
 
 ## Authority Boundary
-- Simulation owns every NPC's authoritative `(x, z, floorId, activity, route, knownFacts, trust, suspicion)` inside `rf_npc_sim.ts` + server `rf_engine.ts`.
+- Simulation owns every NPC's authoritative `(x, z, floorId, activity, route, knownFacts, trust, suspicion)` through `rf_npc_sim.ts` and shared campaign rules. Pages executes them in a local Web Worker and Node through `rf_engine.ts`. Optional Pages chat can supply dialogue only.
 - Rendering interpolates toward the exact simulated coordinates. Interaction proximity checks run on the same coordinates shown on screen.
 - Movement, schedules, rumors, deliveries, and complete investigations require **zero LLM calls**.
 

@@ -1,0 +1,13 @@
+{
+  "name":"ROOTFALL · The Clock Tower Mystery",
+  "short_name":"ROOTFALL",
+  "start_url":"/play",
+  "scope":"/",
+  "display":"standalone",
+  "background_color":"#091419",
+  "theme_color":"#091419",
+  "icons":[
+    {"src":"/icon-192.png","type":"image/png","sizes":"192x192"},
+    {"src":"/icon-512.png","type":"image/png","sizes":"512x512"}
+  ]
+}

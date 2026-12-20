@@ -1,6 +1,10 @@
 # Deployment
 
-ROOTFALL is designed as a single-process Node 24 + SQLite loopback application.
+For browser hosting, follow [Cloudflare Pages](CLOUDFLARE_PAGES.md). Only optional AI dialogue uses a Function.
+
+## Node edition
+
+The remaining instructions cover the single-process Node 24 + SQLite loopback application.
 
 ## Local development (recommended)
 
@@ -12,7 +16,7 @@ npm start
 Open `http://127.0.0.1:4173`. To enable live models or telemetry later, copy `.env.example` to `.env`, add credentials privately, and start with:
 
 ```sh
-node --env-file=.env server.ts
+node --env-file=.env src/server/server.ts
 ```
 
 ## Optional container packaging

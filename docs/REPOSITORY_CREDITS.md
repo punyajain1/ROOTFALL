@@ -18,3 +18,7 @@ The Fractured Kingdom uses an original deterministic grid and Three.js disposal 
 - [N8AO](https://github.com/N8python/n8ao) 2.1.2 (CC0-1.0) supplies the scene and ambient occlusion pass in `src/legacy/post.ts`. The local declaration in `src/client/n8ao.d.ts` covers the subset used here. Recheck the camera reconfiguration methods on upgrades.
 - [postprocessing](https://github.com/pmndrs/postprocessing) 6.39.6 (Zlib) supplies the Pass import required by the N8AO distribution. It supports the installed Three.js version. Keep the original notice in `node_modules/postprocessing/LICENSE.md` when shipping the dependency. The active composer is the existing Three.js composer.
 - Worker scheduling and the frame sampler use browser APIs. No physics engine, BVH, mesh decoder or duplicate camera utility is needed for these instanced procedural meshes and existing collision rules.
+
+## Pages tooling
+
+The release build uses esbuild (MIT), Wrangler (MIT OR Apache-2.0), Miniflare (MIT) for local runtime tests, and @cloudflare/workers-types for type checking. See package-lock.json for pinned packages. The generated public site includes licenses.txt for bundled runtime dependencies.

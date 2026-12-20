@@ -57,6 +57,7 @@ type HomeOptions = {
 	save: WorldSlotV2;
 	slots: ActionReplyV2["slots"];
 	hasSave: boolean;
+	backups?: (hasSave: boolean) => HTMLElement[];
 	play: (id: number) => void;
 	load: (id: number) => void;
 	resume: () => void;
@@ -198,6 +199,7 @@ export function homeMenu(
 				? "All three story slots are occupied."
 				: "Choose a journey or explore freely in the sandbox.",
 			...choices,
+			...(replace ? [] : options.backups?.(hasSave) ?? []),
 		);
 	}
 	const start = button("New Journey", () => {
@@ -251,7 +253,7 @@ export function homeMenu(
 			page(
 				"ROOTFALL",
 				"Credits",
-				"An original single-player adventure with hand-built voxel scenery, procedural textures and Web Audio.\n\nThree.js renders the kingdom. InkJS brings its memories to life. Node.js and SQLite keep your journeys.\n\nThe investigation system uses Zod, MCP and A2A. AI Town inspired the separation between the world simulation and its agents.",
+				options.backups ? "An original single-player adventure built with Three.js, InkJS and Web Audio. Your journeys live in IndexedDB on this device. The browser simulates guild messages and workshop permissions locally. Export backups from Saved Journeys." : "An original single-player adventure with hand-built voxel scenery, procedural textures and Web Audio.\n\nThree.js renders the kingdom. InkJS brings its memories to life. Node.js and SQLite keep your journeys.\n\nThe investigation system uses Zod, MCP and A2A. AI Town inspired the separation between the world simulation and its agents.",
 			),
 		),
 	);

@@ -196,7 +196,7 @@ export function renderJournalView(
 	} else if (activeTab === "pack") {
 		const meta = document.createElement("div");
 		meta.className = "rf-pack-meta";
-		meta.innerHTML = `<span>Purse: <strong>${s.coins} crowns</strong></span><span>Seals: <strong>${s.seals.length}</strong></span><span>Carried: <strong>${s.items.length}</strong></span>`;
+		meta.innerHTML = `<span>Purse: <strong>${Number(s.coins)} crowns</strong></span><span>Seals: <strong>${s.seals.length}</strong></span><span>Carried: <strong>${s.items.length}</strong></span>`;
 		host.append(meta);
 
 		const toolsHead = document.createElement("h4");
@@ -221,20 +221,22 @@ export function renderJournalView(
 		grid.className = "rf-pack-grid";
 		const purseSlot = document.createElement("div");
 		purseSlot.className = "rf-item-slot";
-		purseSlot.innerHTML = `${pixelIconSvg("coin")}<span><strong>Crowns ×${s.coins}</strong><small>Currency</small></span>`;
+		purseSlot.innerHTML = `${pixelIconSvg("coin")}<span><strong>Crowns ×${Number(s.coins)}</strong><small>Currency</small></span>`;
 		grid.append(purseSlot);
 
 		for (const seal of s.seals) {
 			const slot = document.createElement("div");
 			slot.className = "rf-item-slot";
-			slot.innerHTML = `${pixelIconSvg("seal")}<span><strong>${seal.replace(/_/g, " ")}</strong><small>Authority Seal</small></span>`;
+			slot.innerHTML = `${pixelIconSvg("seal")}<span><strong></strong><small>Authority Seal</small></span>`;
+			slot.querySelector("strong")?.append(seal.replace(/_/g, " "));
 			grid.append(slot);
 		}
 		for (const item of s.items) {
 			const kind = /oil|lamp|lantern/i.test(item) ? "oil" : /seal|wax/i.test(item) ? "seal" : "item";
 			const slot = document.createElement("div");
 			slot.className = "rf-item-slot";
-			slot.innerHTML = `${pixelIconSvg(kind)}<span><strong>${item}</strong><small>Satchel</small></span>`;
+			slot.innerHTML = `${pixelIconSvg(kind)}<span><strong></strong><small>Satchel</small></span>`;
+			slot.querySelector("strong")?.append(item);
 			grid.append(slot);
 		}
 		host.append(grid);

@@ -1,0 +1,227 @@
+import { chromium } from "playwright-core";
+import assert from "node:assert/strict";
+
+const base = "http://127.0.0.1:4174";
+const browser = await chromium.launch({
+	channel: "chrome",
+	args: ["--enable-unsafe-swiftshader"],
+});
+try {
+	const context = await browser.newContext({
+		viewport: { width: 1280, height: 800 },
+	});
+	const page = await context.newPage();
+	page.setDefaultTimeout(12000);
+	const errors: string[] = [];
+	const remote: string[] = [];
+	context.on("request", (r) => {
+		if (r.url().includes("/api/") || !r.url().startsWith(base))
+			remote.push(r.url());
+	});
+	page.on("pageerror", (error) => {
+		errors.push(error.message);
+		console.error(error.message);
+	});
+	page.on("console", (m) => {
+		if (m.type() === "error") console.error(m.text().slice(0, 200));
+	});
+	await page.goto(base);
+	await page.screenshot({ path: "/tmp/rootfall-pages.png" });
+	await page.getByText(/Ready offline/).waitFor();
+	await page.waitForFunction(() => !!navigator.serviceWorker.controller);
+	await context.setOffline(true);
+	await page.getByRole("link", { name: /Play now/ }).click();
+	await page.waitForSelector("#cover");
+	assert(await page.locator("#continue").isDisabled());
+	await page.getByText("New Journey").click();
+	await page.getByText("Begin Journey").click();
+	await page.getByText("Skip Intro").click();
+	await page.waitForTimeout(500);
+	console.log("Started offline");
+	await page.keyboard.press("n");
+	await page.keyboard.press("f");
+	await page.getByText("Two Warm Cups", { exact: true }).waitFor();
+	await page.keyboard.press("Escape");
+	await page.keyboard.press("c");
+	await page.waitForSelector('body[data-view="first"]');
+	await page.keyboard.down("d");
+	await page.waitForTimeout(250);
+	await page.keyboard.up("d");
+	await page.keyboard.down("w");
+	await page.keyboard.down("Shift");
+	await page.waitForFunction(
+		() => Number(document.body.dataset.pos?.split(",")[1]) <= 36,
+	);
+	await page.keyboard.up("w");
+	await page.keyboard.up("Shift");
+	await page.waitForTimeout(650);
+	const pos = await page.locator("body").getAttribute("data-pos");
+	console.log("Travel", pos);
+	await page.screenshot({ path: "/tmp/rootfall-bridge.png" });
+	await page.reload();
+	await page.waitForSelector("#cover");
+	assert(await page.locator("#continue").isEnabled());
+	await page.getByText("Saved Journeys").click();
+	const book = page.locator("dialog");
+	const stale = await context.newPage();
+	await stale.goto(`${base}/play`);
+	await stale.waitForSelector("#cover");
+	await page.bringToFront();
+	const download = page.waitForEvent("download");
+	await book.getByText("Export all journeys").click();
+	const file = await (await download).path();
+	const { readFileSync } = await import("node:fs");
+	const raw = readFileSync(file, "utf8");
+	const backup = JSON.parse(raw);
+	assert.equal(backup.campaign, "rootfall-v2");
+	assert(
+		backup.slots[0].evidence.some(
+			(e: { title: string }) => e.title === "Two Warm Camp Cups",
+		),
+	);
+	assert.equal(backup.slots[0].z.toFixed(0), pos?.split(",")[1]);
+	await book.getByText(/Sandbox ·/).click();
+	await page.waitForSelector("#cover", { state: "detached" });
+	await page.waitForTimeout(600);
+	await page.keyboard.press("m");
+	await page
+		.locator(".rf-list button")
+		.filter({ hasText: "Town Hall" })
+		.first()
+		.click();
+	await page
+		.locator("#prompt")
+		.getByText(/Enter Town Hall/)
+		.waitFor();
+	await page.keyboard.press("f");
+	await page.waitForSelector('body[data-floor="int_town_hall"]');
+	await stale.bringToFront();
+	await stale.getByText("Saved Journeys").click();
+	await stale
+		.locator("dialog")
+		.getByText(/Sandbox ·/)
+		.click();
+	await stale.getByText(/Another tab changed your save/).waitFor();
+	await stale.close();
+	await page.bringToFront();
+	await page.reload();
+	await page.waitForSelector("#cover");
+	await page.getByText("Saved Journeys").click();
+	page.on("dialog", (prompt) => void prompt.accept());
+	const invalid = page.waitForEvent("filechooser");
+	await book.getByText("Import backup").click();
+	await (await invalid).setFiles({
+		name: "wrong.json",
+		mimeType: "application/json",
+		buffer: Buffer.from("{}"),
+	});
+	await book.getByText(/Invalid ROOTFALL v2 backup/).waitFor();
+	const choose = page.waitForEvent("filechooser");
+	await book.getByText("Import backup").click();
+	await (await choose).setFiles({
+		name: "rootfall-v2.json",
+		mimeType: "application/json",
+		buffer: Buffer.from(raw),
+	});
+	await page.waitForEvent("load");
+	await page.waitForSelector("#cover");
+	await page.getByText("Saved Journeys").click();
+	await page
+		.locator("dialog")
+		.getByText(/Sandbox · Empty/)
+		.waitFor();
+	console.log("Backup restored offline");
+	await page.locator("dialog").getByText("Recover previous backup").click();
+	await page.waitForEvent("load");
+	await page.waitForSelector("#cover");
+	await page.getByText("Saved Journeys").click();
+	await page
+		.locator("dialog")
+		.getByText(/Sandbox · [0-9]+ sites/)
+		.waitFor();
+	console.log("Recovery and stale-tab checks passed");
+	assert.deepEqual(remote, []);
+	assert.deepEqual(errors, []);
+	await context.setOffline(false);
+	const other = await browser.newPage();
+	await other.goto(`${base}/play`);
+	await other.waitForSelector("#cover");
+	assert(await other.locator("#continue").isDisabled());
+	const reply = await other.evaluate(
+		async () =>
+			(
+				await fetch("/api/chat", {
+					method: "POST",
+					headers: { "Content-Type": "application/json" },
+					body: JSON.stringify({ actorId: "tomas", question: "Two cups?" }),
+				})
+			).status,
+	);
+	assert.equal(reply, 503);
+	assert.equal(
+		(await context.request.get(`${base}/src/server/rf_api_v2.ts`)).status(),
+		404,
+	);
+	console.log(
+		"Isolated profile, disabled chat and private source checks passed",
+	);
+	// Run the actual campaign worker in a fresh browser. Place a disposable traveler
+	// beside Tomas to verify offline replies, consent, and provider failure.
+	const calls: unknown[] = [];
+	await other.context().route("**/api/chat", async (route) => {
+		calls.push(route.request().postDataJSON());
+		await route.fulfill(
+			calls.length === 1
+				? { json: { text: "The bowls were warm." } }
+				: { status: 429 },
+		);
+	});
+	const lines = await other.evaluate(async () => {
+		const worker = new Worker("/campaign.js", { type: "module" });
+		let seq = 0;
+		const call = (body: Record<string, unknown>, live = false) =>
+			new Promise<{
+				line: string;
+				s: import("../src/shared/rf_types.ts").WorldSlotV2;
+			}>((resolve, reject) => {
+				worker.onmessage = ({ data }) =>
+					data.error ? reject(Error(data.error)) : resolve(data.result);
+				worker.onerror = () => reject(Error("Worker failed"));
+				worker.postMessage({ id: ++seq, body, live });
+			});
+		const { s } = await call({ op: "new_game" });
+		s.floorId = "int_tavern";
+		s.x = s.actors.tomas.x;
+		s.z = s.actors.tomas.z + 0.5;
+		await call({
+			op: "import",
+			raw: JSON.stringify({
+				campaign: s.campaign,
+				schemaVersion: 2,
+				active: 0,
+				slots: [s, null, null, null],
+				checkpoints: [s, null, null, null],
+			}),
+		});
+		const messages = [];
+		for (const live of [false, true, true]) {
+			const reply = await call(
+				{ op: "talk", actorId: "tomas", text: "Two cups?" },
+				live,
+			);
+			messages.push(reply.line);
+		}
+		worker.terminate();
+		return messages;
+	});
+	assert.match(lines[0], /^Offline guide/);
+	assert.match(lines[1], /^Live AI · The bowls were warm/);
+	assert.match(lines[2], /^Offline guide/);
+	assert.deepEqual(
+		calls,
+		Array(2).fill({ actorId: "tomas", question: "Two cups?" }),
+	);
+	console.log("Local chat, minimal AI payload and 429 fallback passed");
+} finally {
+	await browser.close();
+}

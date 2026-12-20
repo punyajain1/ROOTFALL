@@ -28,7 +28,7 @@ const child = spawn(process.execPath, ["src/server/server.ts"], {
 	stdio: ["ignore", "pipe", "inherit"],
 });
 
-const outDir = "screenshots_v2";
+const outDir = process.env.RF_TEMP_SHOTS ? "screenshots_v2/local-check" : "screenshots_v2";
 import { mkdirSync } from "node:fs";
 mkdirSync(outDir, { recursive: true });
 

@@ -4,8 +4,12 @@
 	"type": "module",
 	"scripts": {
 		"start": "node src/server/server.ts",
-		"check": "tsc && biome lint src tests scripts && node --test tests/test.ts tests/*.test.ts",
-		"playtest": "node scripts/verify.ts"
+		"check": "tsc && biome lint src tests scripts functions cloudflare && node --test tests/test.ts tests/*.test.ts",
+		"playtest": "node scripts/verify.ts",
+		"build:pages": "node scripts/build-pages.ts",
+		"preview:pages": "npm run build:pages && node scripts/preview-pages.ts",
+		"test:pages": "node scripts/test-pages.ts",
+		"test:chat": "npm run build:pages && node scripts/test-chat.mjs"
 	},
 	"dependencies": {
 		"@a2a-js/sdk": "^1.3.0",
@@ -24,6 +28,10 @@
 		"zod": "^4.6.7"
 	},
 	"devDependencies": {
-		"recast-navigation": "0.44.0"
+		"@cloudflare/workers-types": "5.20261217.1",
+		"esbuild": "0.28.2",
+		"miniflare": "5.20261216.0",
+		"recast-navigation": "0.44.0",
+		"wrangler": "4.176.0"
 	}
 }

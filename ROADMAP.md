@@ -44,3 +44,8 @@
 - [x] First-person Village Market finish • Improve edges, camera response, distant texture stability, lighting and close-up model detail. Compare the street in Chrome at standard and double pixel density.
 - [x] Both views • Smooth orbit, zoom, gait and elevation. Add crouching, optional head motion, detailed nearby geometry, animated campfire, ambient occlusion, anti-aliasing and worker prefetch. Test both cameras on Ultra and count worker hits during play.
 - [ ] Profile remaining first-visit stalls at the bridge and shader compilation on physical laptop GPUs. Compare cold and warm sessions before increasing draw distance.
+
+## Local-first Cloudflare Pages release
+- [x] Static landing and game, offline cache, browser campaign worker, IndexedDB slots, backup, restore and stale-tab protection. Node compatibility and SQLite isolation retained.
+- [x] Optional chat-only Pages Function with D1 counters, provider fallback and offline replies. Tested locally in Chrome and workerd using simulated providers.
+- [ ] Publish to the chosen production hostname, verify offline updates in Safari and Firefox, and test opt-in live dialogue with production bindings. See [release guide](docs/CLOUDFLARE_PAGES.md).

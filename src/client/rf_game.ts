@@ -1,9 +1,10 @@
 // Main ROOTFALL v2 browser client.
 // Orchestrates Three.js open-world streaming, adaptive laptop graphics, interiors,
 // NPC rigs, True Sight / Whisperglass / Memory Lantern / Knowledge Lens overlays,
-// fog map, journal, investigation board, audio, and /api/v2 sync.
+// fog map, journal, investigation board, audio and campaign transport.
 
 import * as T from "three";
+import { device, leave, request } from "./rf_transport.ts";
 import { createAudio } from "../legacy/audio.ts";
 import {
 	bindingLabels,
@@ -450,44 +451,8 @@ window.addEventListener("wheel", (e) => {
 	}
 });
 
-async function apiV2(
-	body: Record<string, unknown>,
-	signal?: AbortSignal,
-): Promise<ActionReplyV2> {
-	const res = await fetch("/api/v2", {
-		method: "POST",
-		signal,
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify(body),
-	});
-	if (res.status === 409) {
-		const data = (await res.json()) as ActionReplyV2;
-		return data;
-	}
-	if (!res.ok) {
-		const err = await res.json().catch(() => ({ error: "Request failed" }));
-		throw Error(String((err as { error?: string }).error || "Save error"));
-	}
-	if (res.headers.get("Content-Type")?.includes("ndjson") && res.body) {
-		const reader = res.body.pipeThrough(new TextDecoderStream()).getReader();
-		let buf = "";
-		while (true) {
-			const { done, value } = await reader.read();
-			if (done) break;
-			buf += value;
-			const lines = buf.split("\n");
-			buf = lines.pop() || "";
-			for (const line of lines) {
-				try {
-					bodyEl.textContent = (JSON.parse(line) as { text: string }).text;
-				} catch {
-					/* ignore partial */
-				}
-			}
-		}
-		return JSON.parse(buf) as ActionReplyV2;
-	}
-	return (await res.json()) as ActionReplyV2;
+function apiV2(body: Record<string, unknown>, signal?: AbortSignal): Promise<ActionReplyV2> {
+	return request(body, signal, bodyEl);
 }
 
 function showPanel(role: string, title: string, body: string): void {
@@ -533,20 +498,18 @@ function flushSteps(): void {
 			s.exploredChunks = res.s.exploredChunks;
 		})
 		.catch(() => {
-			/* keep playing seamlessly; next action syncs */
+			if (device) showPanel("Local saves", "Could not save movement", "Close other game tabs, check site storage and reload before continuing.");
 		});
 }
 setInterval(flushSteps, 200);
+if (device) document.addEventListener("visibilitychange", () => {
+	if (document.hidden) flushSteps();
+});
 window.addEventListener("pagehide", () => {
 	if (!pendingSteps.length) return;
 	const batch = pendingSteps;
 	pendingSteps = [];
-	void fetch("/api/v2", {
-		method: "POST",
-		keepalive: true,
-		headers: { "Content-Type": "application/json" },
-		body: JSON.stringify({ op: "walk", steps: batch }),
-	});
+	leave(batch);
 });
 
 // Low-frequency simulation poll so delayed courier tasks resolve live even while idling!
@@ -912,6 +875,17 @@ function openMenu(): void {
 	addBtn("Graphics & Display", openGraphicsMenu);
 	addBtn("Controls & Keys", openControlsMenu);
 	addBtn("Save Slots", openSlotsMenu);
+	const local = device;
+	if (local) addBtn(`Live AI · ${local.live() ? "On" : "Off"}`, () => {
+		if (local.live()) {
+			local.toggle();
+			openMenu();
+			return;
+		}
+		showPanel("Optional online feature", "Live AI dialogue", "When you type to a character, your message and the character ID go to this site's chat service and its AI provider. Avoid personal details. Your saves stay here. Offline replies work without this feature.");
+		addBtn("Enable live dialogue", () => { local.toggle(); openMenu(); });
+		addBtn("Cancel", openMenu);
+	});
 	addBtn("World Map", openMap);
 	addBtn("Journal & Pack", () => openJournal());
 	addBtn("Replay Prologue", () => {
@@ -1128,6 +1102,7 @@ function showTitleCover(): void {
 	function startJourney(slotId:number) {
 		leaveTitle();
 		coverOpen = true;
+		if (device) void navigator.storage?.persist?.().catch(() => false);
 		previewOpen = true;
 		const initialSel: TravelerSelection = {
 			travelerName: "Traveler",
@@ -1162,7 +1137,7 @@ function showTitleCover(): void {
 		});
 	}
 	const playing = homeMenu(cover, sec, {
-		save:s, slots:lastSlots, hasSave:hasV2Saves,
+		save:s, slots:lastSlots, hasSave:hasV2Saves, backups:device?.backups,
 		play:startJourney,
 		load:id=>{
 			leaveTitle();
@@ -1767,9 +1742,13 @@ function animate(now: number): void {
 	requestAnimationFrame(animate);
 }
 
-// Bootstrap from /api/v2
+// Bootstrap from the active transport.
 syncHudKeys();
-const init = await apiV2({ op: "load" });
+const init = await apiV2({ op: "load" }).catch((error) => {
+	showPanel("ROOTFALL", "Cannot open your journey", error instanceof Error ? error.message : "Check site storage.");
+	addBtn("Retry", () => location.reload());
+	throw error;
+});
 syncResponse(init);
 applyGraphicsConfig();
 showTitleCover();
