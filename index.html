@@ -35,7 +35,7 @@
 	--gilt:var(--rf-gilt);--ink:var(--rf-ink);--cream:var(--rf-cream);--hide:var(--rf-hide);--rim:var(--rf-rim-shadow)
 }
 body{margin:0;overflow:hidden;background:var(--rf-ink);color:var(--rf-body);font:16px var(--rf-font)}
-#world{width:100vw;height:100dvh;image-rendering:pixelated;display:block}
+#world{width:100vw;height:100dvh;image-rendering:auto;display:block}
 body:after{content:"";position:fixed;inset:0;pointer-events:none;background:var(--rf-vignette);z-index:0}
 aside,nav,article,#prompt,#mark,#mapbox,#caption{position:fixed;z-index:1}
 small,.caps{font:600 11px var(--rf-font);color:var(--rf-gilt);text-transform:uppercase;letter-spacing:2.3px}
@@ -368,11 +368,34 @@ button.rf-node:is(:hover,:focus-visible){color:#190f08;filter:brightness(1.05)}
  .rf-home-book svg{width:94px}
 }
 @media(prefers-reduced-motion:reduce){*{animation:none!important;transition:none!important}}
+#view-tools{position:fixed;right:20px;bottom:22px;z-index:2;display:flex;gap:6px}
+#view-tools button{display:flex;align-items:center;gap:9px;padding:7px 12px;font-size:15px;color:var(--rf-title);background:#090e0ef0;border-color:#a98247;box-shadow:0 0 0 2px #060706,inset 0 0 0 2px #302615}
+#view-tools button:before{content:attr(data-key);color:var(--rf-star);font:bold 12px var(--rf-font);padding:4px 6px;background:var(--rf-hide);border:1px solid #876642}
+#view-tools[hidden],#view-tools button[hidden],#reticle[hidden],#star-label[hidden]{display:none}
+body:is([data-view="first"],[data-view="sky"]) #world{touch-action:none;cursor:crosshair}
+#reticle{pointer-events:none;position:fixed;top:50%;left:50%;z-index:1;width:9px;height:9px;border:1px solid #ffecc8;transform:translate(-50%,-50%) rotate(45deg);box-shadow:0 0 3px #000,inset 0 0 2px #000}
+#reticle.ready{background:var(--rf-star);box-shadow:0 0 9px #e59a43,0 0 2px #000}
+#star-label{position:fixed;pointer-events:none;bottom:12%;left:50%;transform:translateX(-50%);font:italic 24px var(--rf-font);color:var(--rf-cream);text-shadow:0 1px 5px #010810;padding:10px 40px;white-space:nowrap;background:var(--rf-action-fade);border-image:var(--rf-action-rule);border-style:solid;border-width:1px 0}
+body[data-view="sky"]>:is(aside,#mapbox,nav,#caption){visibility:hidden}
+body[data-view="sky"] #reticle{opacity:.5}
+@media(max-width:980px){
+ #view-tools{bottom:auto;top:175px;right:14px;flex-direction:column;align-items:end}
+ #view-tools button{font-size:13px;padding:5px 8px}
+ #star-label{bottom:16%;font-size:20px}
+}
+@media(max-height:520px){
+ #view-tools{top:12px;right:170px;flex-direction:row}
+ #view-tools button{font-size:0;gap:0;padding:4px}
+ body[data-view="sky"] #view-tools{right:18px}
+ #star-label{bottom:7%}
+}
 </style>
-<script type="importmap">{"imports":{"three":"/three.module.js","three/examples/jsm/":"/three/"}}</script>
+<script type="importmap">{"imports":{"n8ao":"/n8ao.js","postprocessing":"/postprocessing.js","three":"/three.module.js","three/examples/jsm/":"/three/"}}</script>
 </head>
 <body>
 <canvas id="world"></canvas>
+<div id="view-tools" hidden><button id="view-mode">First person</button><button id="watch-stars">Stargaze</button></div>
+<div id="reticle" hidden aria-hidden="true"></div><div id="star-label" hidden></div>
 <aside><small>Rootfall</small><h2>Roadside Camp</h2><div id="quest">Find out who shared your fire.</div><div id="sidequest" hidden></div></aside>
 <div id="caption" role="status" aria-live="polite" hidden></div>
 <button id="mapbox" aria-label="Open world map" title="World map [M]"><canvas id="map" width="126" height="126"></canvas></button>

@@ -40,3 +40,7 @@
 - [x] Replace the five-scene tour with a four-scene investigation, player-paced reading controls and an optional first interaction at camp. Verify replay and repeat inspection in isolated Chrome.
 - [x] Explain the player's role, investigation and stakes directly on the title screen, including short landscape layouts.
 - [x] Living title • Four locations, optional synthesized sound and thirteen tolls, illustrated game guide, settings, credits, feature strip, progress-dependent scenery, slot-aware New Journey and Continue recap.
+- [x] First-person camera, directional interactions, mouse and keyboard look, focus and outdoor stargazing with named constellations. Verify camp interaction, bridge travel, graphics modes and indoor camera transitions in Chrome.
+- [x] First-person Village Market finish • Improve edges, camera response, distant texture stability, lighting and close-up model detail. Compare the street in Chrome at standard and double pixel density.
+- [x] Both views • Smooth orbit, zoom, gait and elevation. Add crouching, optional head motion, detailed nearby geometry, animated campfire, ambient occlusion, anti-aliasing and worker prefetch. Test both cameras on Ultra and count worker hits during play.
+- [ ] Profile remaining first-visit stalls at the bridge and shader compilation on physical laptop GPUs. Compare cold and warm sessions before increasing draw distance.

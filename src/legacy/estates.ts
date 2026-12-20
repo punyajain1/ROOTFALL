@@ -88,9 +88,11 @@ export function estate(id: number, group: T.Group, separateCup = false): void {
 					);
 		});
 	}
+	const panel: number[][] = [];
 	function door() {
 		b(0, 0.09, -0.57, 3, 0.17, 1.12, 0x817578);
 		b(0, 1.42, -0.47, 2.4, 2.54, 0.34, ink);
+		const start = solid.length;
 		for (let i = -4; i <= 4; i++) {
 			const h = 2.8 - 0.135 * Math.abs(i);
 			b(
@@ -103,6 +105,7 @@ export function estate(id: number, group: T.Group, separateCup = false): void {
 				i % 2 ? timber : 0x69402e,
 			);
 		}
+		panel.push(...solid.splice(start));
 		for (const a of sides) {
 			for (let j = 0; j < 7; j++)
 				b(1.19 * a, j * 0.39 + 0.22, -0.35, 0.37, 0.375, 0.61, pick(stones));
@@ -117,11 +120,13 @@ export function estate(id: number, group: T.Group, separateCup = false): void {
 					pick(stones),
 					-0.55 * a,
 				);
+			const fittings = solid.length;
 			for (const y of [0.54, 1.93]) {
 				b(0.6 * a, y, -0.155, 0.81, 0.115, 0.08, ink);
 				b(0.3 * a, y, -0.095, 0.075, 0.075, 0.05, brass);
 			}
 			b(0.19 * a, 1.19, -0.14, 0.1, 0.26, 0.11, brass);
+			panel.push(...solid.splice(fittings));
 		}
 		glow(0, 1.36, -0.155, 0.048, 2.41, 0.03, fire);
 		b(0, 3.42, -0.31, 0.28, 0.54, 0.51, brass);
@@ -300,6 +305,7 @@ export function estate(id: number, group: T.Group, separateCup = false): void {
 			b(x, 0.32, z, 1.22, 0.16, 0.18, timber, 0, i * 0.51);
 		for (let i = -2; i <= 2; i++) {
 			const h = 0.85 - Math.abs(i) * 0.24 + rand() * 0.33;
+			if (id === 9 && separateCup) continue; // v2 camp owns the animated fire.
 			glow(x + i * 0.18, 0.42 + h / 2, z, 0.18, h, 0.36, 0xff6729);
 			glow(x + i * 0.14, 0.4 + h * 0.3, z + 0.17, 0.17, h * 0.56, 0.15, wax);
 		}
@@ -472,7 +478,32 @@ export function estate(id: number, group: T.Group, separateCup = false): void {
 		for (const x of [-3.92, -1.47, 1.47, 3.92])
 			b(x, h / 2, -3.51, 0.19, h, 5.99, timber);
 		for (const y of [0.86, 3.29, h]) b(0, y, -3.58, 8.15, 0.18, 6.07, ink);
+		// Street-facing side and rear elevations are visible from eye level.
 		for (const a of sides) {
+			if (!ruined) {
+				for (const z of [-2.05, -5.04]) {
+					b(a * 3.97, 2.02, z, 0.18, 1.65, 1.18, ink);
+					for (const col of sides) {
+						for (let row = 0; row < 3; row++) {
+							glow(a * 4.075, 1.56 + 0.46 * row, z + col * 0.24, 0.04, 0.39, 0.4,
+								forge ? 0xffab52 : row === 1 ? 0xffd178 : 0xd89758);
+						}
+						b(a * 4.025, 2.02, z + col * 0.79, 0.1, 1.54, 0.32, timber);
+					}
+					b(a * 4.04, 1.16, z, 0.44, 0.14, 1.5, oak);
+					b(a * 4.04, 2.87, z, 0.24, 0.14, 1.4, oak);
+				}
+				b(a * 3.98, h / 2, -3.53, 0.16, h, 0.22, timber);
+				b(a * 2.2, 2, -6.52, 1.17, 1.54, 0.2, ink);
+				for (const col of sides) {
+					for (const row of sides)
+						glow(a * 2.2 + col * 0.23, 2 + row * 0.32, -6.64, 0.38, 0.57, 0.05, wax);
+				}
+				b(a * 2.2, 1.2, -6.55, 1.42, 0.16, 0.42, oak);
+			}
+			for (let i = 0; i < 6; i++) {
+				b(a * 3.97, 0.37, -1.1 - i * 0.97, 0.32, 0.72, 0.95, stones[i % stones.length]);
+			}
 			b(a * 2.71, 2.02, -0.49, 2.3, 2.34, 0.16, timber);
 			if (ruined)
 				for (let j = 0; j < 3; j++)
@@ -515,6 +546,7 @@ export function estate(id: number, group: T.Group, separateCup = false): void {
 			}
 	}
 	for (const [batch, light] of [
+		[panel, false],
 		[solid, false],
 		[lit, true],
 	] as const) {
@@ -537,6 +569,13 @@ export function estate(id: number, group: T.Group, separateCup = false): void {
 			mesh.setColorAt(j, new T.Color(color));
 		});
 		mesh.castShadow = mesh.receiveShadow = !light;
-		group.add(mesh);
+		if (batch === panel) {
+			const pivot = new T.Group();
+			pivot.name = "doorHinge";
+			pivot.position.set(-0.98, 0, -0.25);
+			mesh.position.copy(pivot.position).negate();
+			pivot.add(mesh);
+			group.add(pivot);
+		} else group.add(mesh);
 	}
 }

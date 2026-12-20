@@ -11,3 +11,10 @@ The expansion adds [A2A JS](https://github.com/a2aproject/a2a-js) 1.3.0 under Ap
 The Fractured Kingdom uses an original deterministic grid and Three.js disposal paths. [Recast Navigation JS](https://github.com/isaac-mason/recast-navigation-js) 0.44.0 (MIT) now runs in navigation.test.ts as a development check. The outdoor collision plane and fixed entry points did not need a second navigation runtime. No external artwork or unreviewed skill installations are included. Reference images guided lighting, scale and interface placement.
 
 [InkJS](https://github.com/y-lohse/inkjs) 2.4.0 runs the optional Ink scene on the server. Retain its MIT license from node_modules/inkjs/LICENSE.md and applicable Recast notices when redistributing those packages. The [Awesome Gamedev web-game-playtest skill](https://github.com/gamedev-skills/awesome-gamedev-agent-skills/blob/main/skills/web-engines/web-game-playtest/SKILL.md) informed browser checks through manual review. See [repository utilization](../REPOSITORY_UTILIZATION.md) for scope and evidence.
+
+## Camera and rendering update
+
+- Three.js 0.187.0 (MIT) supplies SMAAPass, FXAAShader, RoundedBoxGeometry, MathUtils damping, instancing and shader compilation. The browser imports only the named add-ons served by `src/server/server.ts`.
+- [N8AO](https://github.com/N8python/n8ao) 2.1.2 (CC0-1.0) supplies the scene and ambient occlusion pass in `src/legacy/post.ts`. The local declaration in `src/client/n8ao.d.ts` covers the subset used here. Recheck the camera reconfiguration methods on upgrades.
+- [postprocessing](https://github.com/pmndrs/postprocessing) 6.39.6 (Zlib) supplies the Pass import required by the N8AO distribution. It supports the installed Three.js version. Keep the original notice in `node_modules/postprocessing/LICENSE.md` when shipping the dependency. The active composer is the existing Three.js composer.
+- Worker scheduling and the frame sampler use browser APIs. No physics engine, BVH, mesh decoder or duplicate camera utility is needed for these instanced procedural meshes and existing collision rules.

@@ -29,9 +29,10 @@ export function sharedVoxelTexture(): T.CanvasTexture {
 		}
 	}
 	const tex = new T.CanvasTexture(c);
-	tex.magFilter = T.NearestFilter;
-	tex.minFilter = T.NearestFilter;
-	tex.generateMipmaps = false;
+	tex.magFilter = T.LinearFilter;
+	tex.minFilter = T.LinearMipmapLinearFilter;
+	tex.generateMipmaps = true;
+	tex.anisotropy = 4;
 	tex.colorSpace = T.SRGBColorSpace;
 	cachedVoxel = tex;
 	return tex;
@@ -59,10 +60,33 @@ export function sharedGroundTexture(): T.CanvasTexture {
 		}
 	}
 	const tex = new T.CanvasTexture(c);
-	tex.magFilter = T.NearestFilter;
-	tex.minFilter = T.NearestFilter;
-	tex.generateMipmaps = false;
+	tex.magFilter = T.LinearFilter;
+	tex.minFilter = T.LinearMipmapLinearFilter;
+	tex.generateMipmaps = true;
+	tex.anisotropy = 4;
 	tex.colorSpace = T.SRGBColorSpace;
 	cachedGround = tex;
 	return tex;
+}
+
+let relief: T.DataTexture | undefined;
+
+// Tile-safe tangent normals for softly worn masonry and timber edges.
+export function sharedRelief() {
+	if (relief) return relief;
+	const size = 32;
+	const pixels = new Uint8Array(size * size * 4);
+	const slope = (i: number) => Math.exp(-i * 0.85) - Math.exp((i + 1 - size) * 0.85);
+	for (let y = 0; y < size; y++) {
+		for (let x = 0; x < size; x++) {
+			const offset = (y * size + x) * 4;
+			pixels.set([128 - 45 * slope(x) + 3 * Math.sin(y * 1.7), 128 - 45 * slope(y), 255, 255], offset);
+		}
+	}
+	relief = new T.DataTexture(pixels, size, size);
+	relief.magFilter = T.LinearFilter;
+	relief.minFilter = T.LinearMipmapLinearFilter;
+	relief.generateMipmaps = true;
+	relief.needsUpdate = true;
+	return relief;
 }

@@ -3,10 +3,11 @@
 // animated chimney smoke, well shimmer, and bespoke vignettes for all 20 encounters.
 
 import * as T from "three";
+import { lanternFrame } from "./rf_terrain.ts";
 import { estate } from "../legacy/estates.ts";
 import { regionScene } from "../legacy/regions.ts";
 import { NPC_DEFS, TRAVELER_ARCHETYPES, type NpcDef } from "../shared/rf_catalog.ts";
-import { sharedVoxelTexture } from "./rf_textures_ext.ts";
+import { sharedRelief, sharedVoxelTexture } from "./rf_textures_ext.ts";
 import type { LocationDef } from "../shared/rf_world_map.ts";
 import type { FloorId, TravelerAppearanceId, WorldSlotV2 } from "../shared/rf_types.ts";
 
@@ -24,6 +25,211 @@ const STONES = [0x5e606b, 0x6b6c78, 0x525260, 0x767275];
 const MOSS = [0x2b4a3e, 0x3b5d44, 0x496949, 0x203b35];
 const FLOWERS = [0xd7374b, 0x507036, 0xffba28];
 
+// One instanced flame mesh. The silhouette bends with height, leaving the roots on the logs.
+function campfire(group: T.Group, animated: AnimatedPart[]) {
+	const material = new T.MeshBasicMaterial({ transparent: true, depthWrite: false, blending: T.AdditiveBlending });
+	const time = { value: 0 };
+	material.onBeforeCompile = (shader) => {
+		shader.uniforms.fireTime = time;
+		shader.vertexShader = `uniform float fireTime;
+varying float heat;
+${shader.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
+float phase = float(gl_InstanceID) * 2.39;
+float age = position.y + .5;
+float gust = fireTime * 5.3 + phase;
+heat = age;
+transformed.xz *= .87 + .16 * sin(age * 7. + gust);
+transformed.x += age * (.11 * sin(gust - age * 4.) + .065 * sin(fireTime * 3.));
+transformed.y = age * (.89 + .11 * sin(gust * 1.4)) - .5;`)}`;
+		shader.fragmentShader = `varying float heat;
+${shader.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
+diffuseColor.rgb = mix(vec3(1.4,.64,.105), vec3(1.,.085,.012), smoothstep(.05,.78,heat));
+diffuseColor.a = .72 * (1. - smoothstep(.3,1.,heat));`)}`;
+	};
+	const fire = new T.InstancedMesh(new T.CylinderGeometry(.012, .2, 1, 8, 7, true), material, 9);
+	const matrix = new T.Matrix4();
+	for (let i = 0; i < fire.count; i++) {
+		const r = Math.sqrt(i) * .115;
+		const h = 1.15 - r * 1.52;
+		fire.setMatrixAt(i, matrix.makeScale(1, h, 1).setPosition(r * Math.cos(i * 2.39), .4 + h / 2, r * Math.sin(i * 2.39) - 1.54));
+	}
+	group.add(fire);
+	const sparks = new T.InstancedMesh(new T.IcosahedronGeometry(.016), new T.MeshBasicMaterial({ color: 0xffbd66 }), 18);
+	sparks.position.set(0, .6, -1.54);
+	sparks.boundingSphere = new T.Sphere(new T.Vector3(0, 1, 0), 1.8);
+	group.add(sparks);
+	animated.push({ obj: sparks, kind: "embers", update: (t) => {
+		time.value = t;
+		for (let i = 0; i < sparks.count; i++) {
+			const age = (i * .376 + t * (.41 + (i % 5) * .065)) % 1;
+			const size = (1 - age) * .82;
+			sparks.setMatrixAt(i, matrix.makeScale(size, size * 1.6, size).setPosition(
+				.33 * Math.cos(i * 7.1 + age * 3) + age * .19, age * 1.9, .3 * Math.sin(i + age * 4)));
+		}
+		sparks.instanceMatrix.needsUpdate = true;
+	} });
+}
+
+// Soft cone of dust catching light beneath the brass market lamps.
+function lamplight(x: number, y: number, z: number) {
+	const material = new T.MeshBasicMaterial({
+		color: 0xffb957, transparent: true, depthWrite: false, blending: T.AdditiveBlending,
+	});
+	material.onBeforeCompile = (shader) => {
+		shader.vertexShader = `varying float falloff;
+${shader.vertexShader.replace("#include <begin_vertex>", `#include <begin_vertex>
+falloff = uv.y;`)}`;
+		shader.fragmentShader = `varying float falloff;
+${shader.fragmentShader.replace("#include <color_fragment>", `#include <color_fragment>
+diffuseColor.a *= .085 * falloff * falloff;`)}`;
+	};
+	const beam = new T.Mesh(new T.CylinderGeometry(.125, .76, 1.42, 20, 1, true), material);
+	beam.position.set(x, y - .92, z);
+	return beam;
+}
+
+function dressMarket(group: T.Group, solid: Block[], lit: Block[], random: () => number) {
+	const positions: number[] = [];
+	const colors: number[] = [];
+	const fruit: Block[] = [];
+	const shade = new T.Color();
+	type Vertex = [number, number, number];
+	function cloth(a: Vertex, b: Vertex, c: Vertex, d: Vertex, color: number) {
+		positions.push(...a, ...b, ...c, ...a, ...c, ...d);
+		shade.setHex(color);
+		for (let i = 0; i < 6; i++) colors.push(shade.r, shade.g, shade.b);
+	}
+	for (const [sx, sz, dye] of [
+		[-5.6, -0.4, 0x168378],
+		[5.6, -0.4, 0xb12a3c],
+		[-5.2, -5.2, 0x355491],
+		[5.2, -5.2, 0x158076],
+	]) {
+		const board = (
+			x: number,
+			y: number,
+			z: number,
+			w: number,
+			h: number,
+			d: number,
+			color: number,
+			tilt = 0,
+		) => solid.push([sx + x, y, sz + z, w, h, d, color, tilt]);
+		// Scalloped, continuous strips of woven canvas with a double stitched hem.
+		for (let i = 0; i < 9; i++) {
+			const color = i % 2 ? 0xf2dbaa : dye;
+			const edge = (u: number, v: number, drop = 0): Vertex => [
+				sx - 1.8 + (i + u) * 0.4,
+				3.05 - 0.52 * v - 0.09 * Math.sin(Math.PI * v) - 0.032 * Math.sin(Math.PI * u) - drop,
+				sz - 1.12 + 2.17 * v + drop * 0.12,
+			];
+			for (let j = 0; j < 6; j++) {
+				const u = j / 6,
+					t = (j + 1) / 6;
+				for (let k = 0; k < 6; k++) {
+					const v = k / 6,
+						q = (k + 1) / 6;
+					cloth(edge(u, v), edge(u, q), edge(t, q), edge(t, v), color);
+				}
+				const fall = (n: number) => 0.15 + 0.11 * Math.sin(Math.PI * n);
+				cloth(edge(u, 1), edge(u, 1, fall(u)), edge(t, 1, fall(t)), edge(t, 1), color);
+				cloth(
+					edge(u, 1, fall(u)),
+					edge(u, 1, fall(u) + 0.025),
+					edge(t, 1, fall(t) + 0.025),
+					edge(t, 1, fall(t)),
+					0xe2af57,
+				);
+			}
+		}
+		for (const side of [-1, 1]) {
+			for (const back of [true, false]) {
+				const h = back ? 3 : 2.52,
+					z = back ? -0.98 : 0.82;
+				board(side * 1.52, h / 2, z, 0.125, h, 0.125, TIMBER);
+				board(side * 1.52, 0.19, z, 0.2, 0.38, 0.2, 0x372b2b);
+				board(side * 1.52, h - 0.42, z, 0.158, 0.052, 0.158, BRASS);
+				board(side * 1.32, h - 0.26, z, 0.085, 0.61, 0.095, OAK, -side * 0.79);
+			}
+			board(side * 1.52, 0.51, 0.45, 0.11, 0.84, 0.81, TIMBER);
+		}
+		board(0, 2.44, 0.82, 3.3, 0.1, 0.1, TIMBER);
+		board(0, 2.92, -0.98, 3.3, 0.12, 0.12, TIMBER);
+		for (let i = -6; i <= 6; i++)
+			board(i * 0.229, 0.51, 0.81, 0.223, 0.85, 0.09, i % 2 ? 0x85452a : 0x9d5c33);
+		for (const y of [0.16, 0.85]) {
+			board(0, y, 0.88, 3.07, 0.095, 0.08, TIMBER);
+			for (const x of [-1.34, -0.7, 0, 0.7, 1.34]) board(x, y, 0.925, 0.038, 0.038, 0.025, BRASS);
+		}
+		board(0, 0.51, 0.88, 0.46, 0.46, 0.052, BRASS, Math.PI / 4);
+		board(0, 0.51, 0.914, 0.39, 0.39, 0.038, dye, Math.PI / 4);
+		board(0, 0.51, 0.946, 0.13, 0.13, 0.032, WAX, Math.PI / 4);
+		board(0, 0.95, 0.45, 3.28, 0.105, 1.01, 0xbd7941);
+		for (let bin = -1; bin <= 1; bin++) {
+			const center = bin * 0.94;
+			for (const side of [-1, 1]) {
+				board(center, 1.08, 0.45 + side * 0.39, 0.91, 0.18, 0.052, OAK);
+				board(center + side * 0.432, 1.08, 0.45, 0.055, 0.18, 0.74, 0xab7043);
+			}
+			const palette = [
+				[0x9ebc39, 0x799433],
+				[0xc32b2a, 0xe1472c],
+				[0xee9b31, 0xec7226],
+			][bin + 1];
+			for (let layer = 0; layer < 2; layer++)
+				for (let row = 0; row < 3 - layer; row++)
+					for (let col = 0; col < 4 - layer; col++) {
+						const x = center + (col - 1.5 + layer * 0.5) * 0.193;
+						const z = 0.45 + (row - 1 + layer * 0.5) * 0.202;
+						const y = 1.107 + layer * 0.154 + random() * 0.025;
+						fruit.push([
+							sx + x,
+							y,
+							sz + z,
+							0.11,
+							0.102,
+							0.11,
+							palette[random() < 0.5 ? 0 : 1],
+							random(),
+							random(),
+						]);
+						if (layer) board(x, y + 0.104, z, 0.028, 0.056, 0.027, 0x52442b, random() - 0.5);
+					}
+		}
+		board(0, 2.45, 0.22, 0.036, 0.49, 0.036, INK);
+		lanternFrame(solid, lit, sx, 1.97, sz + 0.22);
+		group.add(lamplight(sx, 1.97, sz + 0.22));
+	}
+	const clothGeo = new T.BufferGeometry();
+	clothGeo.setAttribute("position", new T.Float32BufferAttribute(positions, 3));
+	clothGeo.setAttribute("color", new T.Float32BufferAttribute(colors, 3));
+	clothGeo.computeVertexNormals();
+	const awnings = new T.Mesh(clothGeo, new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }));
+	awnings.castShadow = awnings.receiveShadow = true;
+	group.add(awnings);
+	const produce = new T.InstancedMesh(
+		new T.IcosahedronGeometry(1, 0),
+		new T.MeshLambertMaterial(),
+		fruit.length,
+	);
+	const obj = new T.Object3D();
+	fruit.forEach(([x, y, z, w, h, d, color, rz, ry], i) => {
+		obj.position.set(x, y, z);
+		obj.scale.set(w, h, d);
+		obj.rotation.set(0, ry ?? 0, rz ?? 0);
+		obj.updateMatrix();
+		produce.setMatrixAt(i, obj.matrix);
+		produce.setColorAt(i, shade.setHex(color));
+	});
+	produce.castShadow = produce.receiveShadow = true;
+	group.add(produce);
+	for (const x of [-5.6, 5.6]) {
+		const pool = new T.PointLight(0xffcc92, 4.2, 5.6, 1.3);
+		pool.position.set(x, 1.82, 1.57);
+		group.add(pool);
+	}
+}
+
 function makeBatch(solid: Block[], lit: Block[], parent: T.Group, shadow = true): T.InstancedMesh[] {
 	const out: T.InstancedMesh[] = [];
 	const geo = new T.BoxGeometry();
@@ -32,7 +238,7 @@ function makeBatch(solid: Block[], lit: Block[], parent: T.Group, shadow = true)
 	const scl = new T.Vector3();
 	const col = new T.Color();
 	if (solid.length) {
-		const mat = new T.MeshLambertMaterial({ map: sharedVoxelTexture() });
+		const mat = new T.MeshStandardMaterial({ map: sharedVoxelTexture(), normalMap: sharedRelief(), roughness: 0.88 });
 		const mesh = new T.InstancedMesh(geo, mat, solid.length);
 		solid.forEach(([x, y, z, w, h, d, c, rz = 0, ry = 0], i) => {
 			mesh.setMatrixAt(i, m4.makeRotationFromEuler(euler.set(0, ry, rz)).scale(scl.set(w, h, d)).setPosition(x, y, z));
@@ -63,6 +269,7 @@ export type AnimatedPart = {
 		| "hand_m"
 		| "hand_h"
 		| "lantern"
+		| "embers"
 		| "flame"
 		| "waterfall"
 		| "ring"
@@ -75,6 +282,7 @@ export type AnimatedPart = {
 	baseY?: number;
 	baseZ?: number;
 	phase?: number;
+	update?: (t: number) => void;
 };
 
 export function buildLocationExterior(
@@ -118,12 +326,19 @@ export function buildLocationExterior(
 	const addDoor = (w = 2.1, h = 2.6, glowTint = FIRE) => {
 		b(0, 0.12, -0.45, w + 1.0, 0.24, 1.08, 0x7b7274);
 		b(0, h * 0.5 + 0.12, -0.35, w + 0.38, h + 0.18, 0.32, INK);
+		const start = solid.length;
 		for (let i = -3; i <= 3; i++) {
 			b(i * (w / 7.5), h * 0.5 + 0.12, -0.2, w / 7.8, h - Math.abs(i) * 0.07, 0.16, i % 2 ? TIMBER : 0x6c2d13);
 		}
 		g(0, h * 0.52, -0.1, 0.06, h * 0.85, 0.04, glowTint);
 		b(-0.24, h * 0.45, -0.08, 0.11, 0.24, 0.1, BRASS);
 		b(0.24, h * 0.45, -0.08, 0.11, 0.24, 0.1, BRASS);
+		const pivot = new T.Group();
+		pivot.name = "doorHinge";
+		pivot.position.set(-w / 2, 0, -0.2);
+		const [panel] = makeBatch(solid.splice(start), [], pivot);
+		panel.position.copy(pivot.position).negate();
+		group.add(pivot);
 		b(0, h + 0.58, 0.14, 0.34, 0.1, 0.34, INK);
 		g(0, h + 0.36, 0.14, 0.26, 0.34, 0.26, glowTint);
 	};
@@ -186,7 +401,7 @@ export function buildLocationExterior(
 			campGlow.position.set(0, 1.35, -1.54);
 			group.add(campGlow);
 			animated.push({ obj: campGlow, kind: "flame" });
-			addSmoke(0, 1.75, -1.54);
+			campfire(group, animated);
 			// Camp lantern signpost to guide eyes north across Lantern Bridge
 			b(3.45, 1.3, 0.2, 0.22, 2.6, 0.22, TIMBER);
 			b(3.95, 2.15, 0.2, 1.3, 0.34, 0.12, OAK);
@@ -293,7 +508,7 @@ export function buildLocationExterior(
 			for (let ix = -5; ix <= 5; ix++) {
 				for (let iz = -5; iz <= 2; iz++) {
 					if (Math.abs(ix) < 2 && Math.abs(iz) < 2) continue;
-					b(ix * 1.15, 0.012, iz * 1.15, 1.11, 0.025, 1.11, (ix + iz) % 2 ? 0x9b6e44 : 0x895f39);
+					b(ix * 1.15, 0.035, iz * 1.15, 1.135, 0.055, 1.135, pick([0x876348,0x926d53,0x85664e,0x896449]));
 				}
 			}
 			// Cobbled well with shimmering animated water
@@ -311,25 +526,7 @@ export function buildLocationExterior(
 			animated.push({ obj: wellWater, kind: "well" });
 			for (const sx of [-1.25, 1.25]) b(sx, 1.55, 0, 0.18, 1.8, 0.18, TIMBER);
 			b(0, 2.45, 0, 2.85, 0.22, 0.28, OAK);
-			// Dense striped teal/cream, navy/cream, and crimson/cream produce stalls (02-market.png!)
-			for (const [sx, sz, c1, c2] of [
-				[-5.6, -0.4, 0x0f6d63, 0xe8d9b8],
-				[5.6, -0.4, 0x8a2330, 0xe8d9b8],
-				[-5.2, -5.2, 0x264478, 0xe8d9b8],
-				[5.2, -5.2, 0x0f6d63, 0xe8d9b8],
-			] as const) {
-				for (let k = -3; k <= 3; k++) {
-					const u = sx + k * 0.46;
-					for (let i = 0; i < 4; i++) {
-						b(u, 2.9 - i * 0.14, sz - 0.6 + i * 0.34, 0.45, 0.14, 0.34, k % 2 ? c1 : c2);
-					}
-					b(u, 2.38, sz + 0.56, 0.44, 0.28, 0.12, k % 2 ? c1 : c2);
-					b(u, 1.15, sz + 0.55, 0.34, 0.26, 0.26, pick([0x8fb53a, 0xc34937, 0xe38a46]));
-				}
-				for (const dx of [-1.5, 1.5]) b(sx + dx, 1.3, sz - 0.9, 0.16, 2.6, 0.16, TIMBER);
-				b(sx, 0.55, sz + 0.55, 3.2, 1.0, 0.72, 0x60341c);
-				g(sx, 2.15, sz + 0.2, 0.26, 0.26, 0.26, 0xf3d57e);
-			}
+			dressMarket(group, solid, lit, rand);
 			// Notice board at (4.8, 2.5) relative to market (0,4)
 			b(4.3, 1.0, 2.5, 0.16, 2.0, 0.16, TIMBER);
 			b(5.3, 1.0, 2.5, 0.16, 2.0, 0.16, TIMBER);
@@ -659,6 +856,9 @@ export function buildHeroRig(appearanceId: TravelerAppearanceId = "oxblood_wayfa
 	for (const sx of [-0.17, 0.17]) {
 		const leg = new T.Group();
 		makeBatch([[sx, 0.3, 0, 0.22, 0.5, 0.26, INK], [sx, 0.14, 0.05, 0.25, 0.22, 0.34, TIMBER]], [], leg, true);
+		leg.name = sx < 0 ? "leftLeg" : "rightLeg";
+		leg.position.y = 0.55;
+		leg.children[0].position.y = -0.55;
 		g.add(leg);
 	}
 	return g;
@@ -702,6 +902,9 @@ export function buildNpcRig(def: NpcDef): T.Group {
 	for (const sx of [-0.18, 0.18]) {
 		const leg = new T.Group();
 		makeBatch([[sx, 0.28, 0, 0.22, 0.5, 0.26, INK]], [], leg, true);
+		leg.name = sx < 0 ? "leftLeg" : "rightLeg";
+		leg.position.y = 0.55;
+		leg.children[0].position.y = -0.55;
 		g.add(leg);
 	}
 	g.userData.npcId = def.id;

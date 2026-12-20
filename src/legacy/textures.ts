@@ -34,8 +34,9 @@ export function voxelTexture(): T.CanvasTexture {
 	}
 	const tex = new T.CanvasTexture(canvas);
 	tex.magFilter = T.NearestFilter;
-	tex.minFilter = T.NearestFilter;
-	tex.generateMipmaps = false;
+	tex.minFilter = T.LinearMipmapLinearFilter;
+	tex.generateMipmaps = true;
+	tex.anisotropy = 4;
 	tex.colorSpace = T.SRGBColorSpace;
 	cachedVoxel = tex;
 	return tex;

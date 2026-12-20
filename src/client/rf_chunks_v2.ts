@@ -5,53 +5,44 @@
 
 import * as T from "three";
 import { buildLocationExterior, type AnimatedPart } from "./rf_buildings.ts";
-import { seededRng } from "../shared/rf_seed.ts";
-import { sharedGroundTexture, sharedVoxelTexture } from "./rf_textures_ext.ts";
-import {
-	BRIDGES,
-	CHUNK_SIZE,
-	LOCATIONS,
-	WORLD_MAX_X,
-	WORLD_MAX_Z,
-	WORLD_MIN_X,
-	WORLD_MIN_Z,
-	chunkKeysAround,
-	districtAt,
-	heightAt,
-	isWater,
-	onBridge,
-	onRoad,
-	riverCenterZ,
-} from "../shared/rf_world_map.ts";
+import { sharedGroundTexture, sharedRelief, sharedVoxelTexture } from "./rf_textures_ext.ts";
+import { CHUNK_SIZE, LOCATIONS, chunkKeysAround, heightAt } from "../shared/rf_world_map.ts";
+import { RoundedBoxGeometry } from "three/examples/jsm/geometries/RoundedBoxGeometry.js";
+import { generateTerrain, type Terrain, type TerrainJob } from "./rf_terrain.ts";
 import type { GraphicsPreset } from "../shared/rf_types.ts";
 
 type ChunkEntry = {
 	group: T.Group;
 	animated: AnimatedPart[];
+	detail: T.InstancedMesh[];
+	lights: T.PointLight[];
+	x: number;
+	z: number;
 };
 
-const PALETTES = {
-	grassOpening: [0x2f4331, 0x263829, 0x354a34, 0x2b3e2e],
-	grassVillage: [0x33472e, 0x3c4f33, 0x2b3e2b, 0x31442f],
-	grassFields: [0x45532f, 0x3b4a2b, 0x525d33, 0x384628],
-	grassWoods: [0x1b3227, 0x152922, 0x253e2e, 0x1f3628],
-	grassMarsh: [0x253831, 0x1f302b, 0x2e4236, 0x23352f],
-	grassFoothills: [0x373c41, 0x2e333a, 0x404448, 0x32373e],
-	cobble: [0x5e5347, 0x6e6253, 0x4e483e, 0x736350, 0x584f44],
-	water: [0x0f3b4f, 0x144355, 0x0a324b],
-	wood: 0x4a2f22,
-	plank: [0x78462b, 0x895638],
-	pines: [0x0b1f1c, 0x142921, 0x1f3728, 0x2b432e, 0x374f35],
-	elms: [0x243b2c, 0x2f432c, 0x3f5434, 0x525f36],
-	flowers: [0xf3c65f, 0xf2dfc0, 0xc34937, 0x81ebdc],
-};
+// One pair of immutable geometries shared across chunk unloads and revisits.
+const cube = new T.BoxGeometry();
+const bevel = new RoundedBoxGeometry(1, 1, 1, 1, 0.045);
+cube.userData.pooled = bevel.userData.pooled = true;
 
-function attachDitherCutaway(mat: T.MeshLambertMaterial): void {
+function attachDitherCutaway(mat: T.MeshLambertMaterial, clock: { value: number }): void {
 	mat.onBeforeCompile = (shader) => {
+		shader.uniforms.windTime = clock;
+		shader.vertexShader = `uniform float windTime;
+${shader.vertexShader.replace(
+			"#include <begin_vertex>",
+			`#include <begin_vertex>
+#ifdef USE_INSTANCING_COLOR
+if (instanceColor.g > instanceColor.r * 1.14 && instanceColor.g > instanceColor.b) {
+  vec3 anchor = instanceMatrix[3].xyz;
+  float breeze = sin(windTime * 1.7 + anchor.x * .48 + anchor.z * .21);
+  transformed.x += (position.y + .5) * breeze * .026;
+}
+#endif`)}`;
 		shader.fragmentShader = shader.fragmentShader.replace(
 			"#include <clipping_planes_fragment>",
 			`#include <clipping_planes_fragment>
-if (vViewPosition.z < 29.0) {
+if (isOrthographic && vViewPosition.z < 29.0) {
   float radius = length(vViewPosition.xy * vec2(1.0, 0.85));
   float opacity = mix(0.14, 1.0, smoothstep(0.85, 1.85, radius));
   vec2 px = floor(gl_FragCoord.xy);
@@ -65,187 +56,14 @@ if (vViewPosition.z < 29.0) {
 function buildChunk(
 	cx: number,
 	cz: number,
-	seed: number,
-	foliageDensity: number,
+	terrain: Terrain,
 	clock: { value: number },
 ): ChunkEntry {
 	const group = new T.Group();
 	const animated: AnimatedPart[] = [];
 	const a = cx * CHUNK_SIZE;
 	const b = cz * CHUNK_SIZE;
-	const rng = seededRng(seed, 1, `${cx},${cz}`, "terrain");
-	const solid: number[][] = [];
-	const ground: number[][] = [];
-	const lit: number[][] = [];
-	const push = (x: number, y: number, z: number, w: number, h: number, d: number, c: number) =>
-		solid.push([x, y, z, w, h, d, c]);
-	const pushG = (x: number, y: number, z: number, w: number, h: number, d: number, c: number) =>
-		ground.push([x, y, z, w, h, d, c]);
-
-	const pick = (arr: number[]) => arr[Math.floor(rng() * arr.length)];
-	let hasRiver = false;
-
-	const pineTree = (x: number, h0: number, z: number, th: number) => {
-		push(x, h0 + th * 0.28, z, 0.4, th * 0.56, 0.4, PALETTES.wood);
-		for (let k = 0; k < 5; k++) {
-			const w = th * (0.48 - k * 0.072);
-			const y = h0 + th * (0.34 + k * 0.15);
-			const tc = PALETTES.pines[k];
-			push(x, y, z, w, th * 0.21, w * 0.72, tc);
-			push(x, y, z, w * 0.72, th * 0.22, w, tc);
-		}
-	};
-
-	const elmTree = (x: number, h0: number, z: number, th: number) => {
-		push(x, h0 + th * 0.34, z, 0.38, th * 0.68, 0.38, PALETTES.wood);
-		for (let j = 0; j < 10; j++) {
-			const u = rng() * Math.PI * 2;
-			const r = 0.55 + rng() * 0.85;
-			const dy = 0.56 + rng() * 0.42;
-			push(
-				x + Math.cos(u) * r,
-				h0 + th * dy,
-				z + Math.sin(u) * r,
-				0.82 + rng() * 0.35,
-				0.65,
-				0.86,
-				pick(PALETTES.elms),
-			);
-		}
-	};
-
-	for (let x = a + 0.5; x < a + CHUNK_SIZE; x += 1) {
-		for (let z = b + 0.5; z < b + CHUNK_SIZE; z += 1) {
-			const h = heightAt(x, z, "surface");
-			const outOfBounds =
-				x < WORLD_MIN_X || x > WORLD_MAX_X || z < WORLD_MIN_Z || z > WORLD_MAX_Z;
-			const br = onBridge(x, z);
-			const wet = isWater(x, z);
-
-			if (br) {
-				for (const oz of [-0.25, 0.25]) {
-					push(x, 0.26, z + oz, 1.03, 0.22, 0.49, rng() > 0.5 ? PALETTES.plank[0] : PALETTES.plank[1]);
-				}
-				const bInfo = BRIDGES.find((item) => Math.abs(x - item.x) <= item.hw);
-				if (bInfo) {
-					const edgeDist = Math.abs(x - bInfo.x);
-					if (edgeDist > bInfo.hw - 0.85) {
-						const ex = x + Math.sign(x - bInfo.x) * 0.38;
-						push(ex, 0.72, z, 0.18, 0.98, 0.18, PALETTES.wood);
-						push(ex, 0.95, z, 0.15, 0.14, 1.02, PALETTES.plank[1]);
-						if (Math.abs(Math.abs(z - riverCenterZ(x)) - 2.15) < 0.75) {
-							push(ex, 1.65, z, 0.14, 1.25, 0.14, PALETTES.wood);
-							push(ex, 2.38, z, 0.44, 0.12, 0.44, 0x2c2220);
-							push(ex, 2.48, z, 0.24, 0.1, 0.24, 0x524034);
-							lit.push([ex, 2.08, z, 0.3, 0.42, 0.3, 0xffcc68]);
-						}
-					}
-				}
-				continue;
-			}
-			if (wet && !outOfBounds) {
-				hasRiver = true;
-				pushG(x, -0.36, z, 1.02, 0.38, 1.02, pick(PALETTES.water));
-				continue;
-			}
-			const dist = districtAt(x, z);
-			const road = onRoad(x, z);
-			if (road && !outOfBounds) {
-				// Crisp 0.5u beveled cobblestones matching the handcrafted old screenshots!
-				for (const ox of [-0.25, 0.25]) {
-					for (const oz of [-0.25, 0.25]) {
-						push(
-							x + ox,
-							h - 0.05 + rng() * 0.025,
-							z + oz,
-							0.485,
-							0.14,
-							0.485,
-							pick(PALETTES.cobble),
-						);
-						if (rng() < 0.12) {
-							push(x + ox, h + 0.032, z + oz, 0.18, 0.028, 0.12, 0xa89a78);
-						}
-					}
-				}
-				continue;
-			}
-			const pal = outOfBounds
-				? [0x262932, 0x2c2f3a, 0x1f222c]
-				: dist === "opening"
-					? PALETTES.grassOpening
-					: dist === "village"
-						? PALETTES.grassVillage
-						: dist === "south_fields"
-							? PALETTES.grassFields
-							: dist === "west_woods"
-								? PALETTES.grassWoods
-								: dist === "east_marsh"
-									? PALETTES.grassMarsh
-									: PALETTES.grassFoothills;
-			const tileH = 0.5 + h + (outOfBounds ? 2.5 + rng() * 3.5 : 0);
-			pushG(x, h - tileH * 0.5 + 0.02, z, 1.01, tileH, 1.01, pick(pal));
-			if (outOfBounds) continue;
-
-			const nearLoc = LOCATIONS.some(
-				(l) => Math.abs(x - l.x) < Math.max(6.4, l.hx + 3.4) && z > l.z - l.depth - 3 && z < l.z + 4.8,
-			);
-			if (nearLoc) {
-				// Delicate grounded garden flora & pebbles near buildings (no unlit LED dots!)
-				if (rng() < 0.25) {
-					pushG(x, h + 0.08, z, 0.12, 0.16, 0.12, pick(PALETTES.elms));
-					if (rng() < 0.42) pushG(x, h + 0.19, z, 0.11, 0.11, 0.11, pick(PALETTES.flowers));
-				}
-				continue;
-			}
-
-			const baseChance =
-				dist === "west_woods"
-					? 0.16
-					: dist === "east_marsh"
-						? 0.075
-						: dist === "opening"
-							? 0.11
-							: dist === "south_fields"
-								? 0.04
-								: dist === "northern_foothills"
-									? 0.05
-									: 0.032;
-			if (rng() < baseChance * foliageDensity) {
-				const th = (dist === "west_woods" ? 4.6 : 3.4) + rng() * 3.4;
-				if (rng() > 0.65 && dist !== "west_woods") elmTree(x, h, z, th);
-				else pineTree(x, h, z, th);
-			} else if (rng() < 0.52 * foliageDensity) {
-				if (dist === "south_fields" && rng() < 0.52) {
-					push(x, h + 0.24, z, 0.44, 0.48, 0.44, 0xc9a845);
-					push(x + 0.14, h + 0.16, z, 0.26, 0.3, 0.26, 0x9e7d2e);
-				} else if (dist === "northern_foothills" && rng() < 0.55) {
-					push(x, h + 0.18, z, 0.62, 0.36, 0.54, 0x5c6068);
-				} else if (dist === "east_marsh" && rng() < 0.45) {
-					push(x, h + 0.32, z, 0.09, 0.64, 0.09, 0x456144);
-					push(x + 0.14, h + 0.24, z, 0.09, 0.48, 0.09, 0x5d7247);
-				} else {
-					const gh = 0.16 + rng() * 0.3;
-					pushG(x, h + gh * 0.5, z, 0.4, gh, 0.4, 0x39583c);
-					pushG(x + 0.18, h + gh * 0.35, z + 0.12, 0.28, gh * 0.72, 0.28, 0x537043);
-					if (rng() < 0.36) {
-						pushG(
-							x + (rng() - 0.5) * 0.24,
-							h + gh + 0.06,
-							z + (rng() - 0.5) * 0.24,
-							0.12,
-							0.12,
-							0.12,
-							pick(PALETTES.flowers),
-						);
-					}
-				}
-			} else if (rng() < 0.22) {
-				pushG(x, h + 0.09, z, 0.38 + rng() * 0.2, 0.2, 0.36, 0x626862);
-			}
-		}
-	}
-
+	const { ground, solid, lit, hasRiver } = terrain;
 	// Mount location exteriors whose front door falls inside this chunk!
 	for (const loc of LOCATIONS) {
 		if (loc.x >= a && loc.x < a + CHUNK_SIZE && loc.z >= b && loc.z < b + CHUNK_SIZE) {
@@ -256,23 +74,7 @@ function buildChunk(
 		}
 	}
 
-	// Warm iron streetlamps along main avenues so pools of honey light connect the camp to town
-	if (a === -12 && b % 12 === 0 && b >= -24 && b <= 48 && Math.abs(b - 34) > 5) {
-		for (const side of [-1, 1]) {
-			if (b === 12 && side === 1) continue; // keep guild approach tidy
-			const lx = side * 3.4;
-			const lz = b + 5.5;
-			if (!isWater(lx, lz)) {
-				const lh = heightAt(lx, lz, "surface");
-				push(lx, lh + 1.35, lz, 0.19, 2.7, 0.19, PALETTES.wood);
-				push(lx - side * 0.3, lh + 2.65, lz, 0.85, 0.15, 0.19, 0x261e22);
-				push(lx - side * 0.55, lh + 2.86, lz, 0.42, 0.12, 0.42, 0x261e22);
-				lit.push([lx - side * 0.55, lh + 2.48, lz, 0.3, 0.42, 0.3, 0xffc663]);
-			}
-		}
-	}
-
-	const geo = new T.BoxGeometry();
+	const geo = cube;
 	const m4 = new T.Matrix4();
 	const col = new T.Color();
 	if (ground.length) {
@@ -290,7 +92,7 @@ function buildChunk(
 	}
 	if (solid.length) {
 		const sMat = new T.MeshLambertMaterial({ map: sharedVoxelTexture() });
-		attachDitherCutaway(sMat);
+		attachDitherCutaway(sMat, clock);
 		const mesh = new T.InstancedMesh(geo, sMat, solid.length);
 		solid.forEach(([x, y, z, w, h, d, c], k) => {
 			mesh.setMatrixAt(k, m4.makeScale(w, h, d).setPosition(x, y, z));
@@ -339,7 +141,7 @@ float rc = 34.0 + sin(wpos.x * 0.032) * 3.2 + cos(wpos.x * 0.075) * 1.1;
 float dRiver = abs(wpos.y - rc);
 float inPool = step(length(wpos - vec2(-104.0, 31.0)), 3.6) + step(length(wpos - vec2(102.0, 22.0)), 3.4) + step(length(wpos - vec2(110.0, 8.0)), 3.2) + step(length(wpos - vec2(90.0, 12.0)), 2.8);
 if (dRiver > 2.6 && inPool < 0.5) discard;
-vec2 p = floor(wpos * 6.) / 6.;
+vec2 p = wpos;
 float flow = p.x * 2.1 - riverTime * 1.25;
 float dashRow = floor(wpos.y * 2.2);
 float dashPhase = fract(wpos.x * 0.24 - riverTime * (0.14 + fract(dashRow * 0.37) * 0.08) + dashRow * 0.61);
@@ -348,13 +150,41 @@ float wave = sin(flow + sin(p.y * 5.0)) * cos(p.y * 12. + flow * 0.3);
 float bankFoam = step(2.28 + 0.12 * wave, dRiver) * step(dRiver, 2.65);
 diffuseColor.rgb = mix(vec3(.04, .18, .28), vec3(.08, .27, .35), wave * .5 + .5);
 diffuseColor.rgb = mix(diffuseColor.rgb, vec3(.48, .88, .85), min(1.0, dash * 0.9 + bankFoam * 0.45));
+vec3 eye = normalize(cameraPosition - vec3(wpos.x, -.14, wpos.y));
+vec3 normal = normalize(vec3(.06 * wave, 1., .09 * sin(flow + p.y * 7.)));
+vec3 reflected = reflect(-eye, normal);
+float fresnel = pow(1. - clamp(dot(eye, normal), 0., 1.), 3.);
+vec3 sky = mix(vec3(.04,.09,.18), vec3(.32,.55,.75), max(0., reflected.y));
+float glint = pow(max(0., dot(reflected, normalize(vec3(-.65,1.,.48)))), 60.);
+diffuseColor.rgb = mix(diffuseColor.rgb, sky, .18 + .55 * fresnel) + glint * vec3(.9,.77,.52);
 diffuseColor.a = 0.88;`,
 				);
 		};
 		group.add(riverPlane);
 	}
 
-	return { group, animated };
+	const detail: T.InstancedMesh[] = [];
+	const lights: T.PointLight[] = [];
+	// Only unit-box building batches are interchangeable. Keep paving and tree canopies cheap.
+	for (const building of group.children) {
+		if (!(building instanceof T.Group)) continue;
+		building.traverse((mesh) => {
+			if (mesh instanceof T.PointLight) {
+				mesh.visible = false;
+				lights.push(mesh);
+				return;
+			}
+			if (!(mesh instanceof T.InstancedMesh) || !(mesh.geometry instanceof T.BoxGeometry)) return;
+			const { width, height, depth } = mesh.geometry.parameters;
+			if (width !== 1 || height !== 1 || depth !== 1) return;
+			if (mesh.material instanceof T.MeshLambertMaterial && mesh.material.map) {
+				mesh.material.normalMap = sharedRelief();
+			}
+			mesh.geometry = cube;
+			detail.push(mesh);
+		});
+	}
+	return { group, animated, detail, lights, x: a + CHUNK_SIZE / 2, z: b + CHUNK_SIZE / 2 };
 }
 
 export function disposeGroup(group: T.Object3D): void {
@@ -362,7 +192,7 @@ export function disposeGroup(group: T.Object3D): void {
 	const set = new Set<{ dispose: () => void }>();
 	group.traverse((o) => {
 		if (o instanceof T.Mesh || o instanceof T.Line || o instanceof T.Points) {
-			set.add(o.geometry);
+			if (!o.geometry.userData.pooled) set.add(o.geometry);
 			for (const mat of [o.material].flat()) set.add(mat);
 			if (o instanceof T.InstancedMesh) set.add(o);
 		}
@@ -372,6 +202,10 @@ export function disposeGroup(group: T.Object3D): void {
 }
 
 export class WorldChunkStreamer {
+	// Keep the shader light count constant while buildings mount and release.
+	private sources: T.PointLight[] = [];
+	private position = new T.Vector3();
+	private lamps = [new T.PointLight(0xffffff, 0), new T.PointLight(0xffffff, 0)];
 	private parent: T.Scene;
 	private chunks = new Map<string, ChunkEntry>();
 	private queue: string[] = [];
@@ -379,10 +213,105 @@ export class WorldChunkStreamer {
 	private clock = { value: 0 };
 	releasedCount = 0;
 	foliageDensity = 0.85;
+	// Stage at most one unmounted landmark when the next ring is ready.
+	private staged?: { key: string; entry: ChunkEntry };
+	private idle?: number;
+	private worker?: Worker;
+	private epoch = 0;
+	private busy = false;
+	private ahead: string[] = [];
+	private wanted = new Set<string>();
+	private prepared = new Map<string, Terrain>();
+	prefetchHits = 0;
 	private seed = 20261219;
 
-	constructor(parent: T.Scene) {
+	private warm: (group: T.Group) => void;
+
+	constructor(parent: T.Scene, warm: (group: T.Group) => void) {
+		this.warm = warm;
 		this.parent = parent;
+		parent.add(...this.lamps);
+		if (typeof Worker === "undefined") return;
+		try {
+			this.worker = new Worker(new URL("./rf_terrain_worker.ts", import.meta.url), { type: "module" });
+			this.worker.onmessage = ({ data }: MessageEvent<TerrainJob & { terrain: Terrain }>) => {
+				this.busy = false;
+				if (data.epoch === this.epoch && this.wanted.has(data.key) && !this.chunks.has(data.key))
+					this.prepared.set(data.key, data.terrain);
+				this.pump();
+				this.stageLandmark();
+			};
+			this.worker.onerror = () => {
+				this.worker?.terminate();
+				this.worker = undefined;
+			};
+		} catch {
+			// Workers can be blocked by browser policy. buildChunk has the same synchronous generator.
+		}
+	}
+
+	private stageLandmark() {
+		if (this.idle !== undefined || this.staged || typeof requestIdleCallback === "undefined") return;
+		this.idle = requestIdleCallback((deadline) => {
+			this.idle = undefined;
+			if (deadline.timeRemaining() < 4 || this.queue.length || !this.lastCell) return;
+			const [cx, cz] = this.lastCell.split(",").map(Number);
+			const nearest = (key: string) => {
+				const [a, b] = key.split(",").map(Number);
+				return Math.hypot(a - cx, b - cz);
+			};
+			for (const [key, terrain] of [...this.prepared].sort(([a], [b]) => nearest(a) - nearest(b))) {
+				const [a, b] = key.split(",").map(Number);
+				if (!LOCATIONS.some((loc) => Math.floor(loc.x / CHUNK_SIZE) === a && Math.floor(loc.z / CHUNK_SIZE) === b)) continue;
+				this.staged = { key, entry: buildChunk(a, b, terrain, this.clock) };
+				this.warm(this.staged.entry.group);
+				break;
+			}
+		});
+	}
+
+	private discardStaged() {
+		if (this.idle !== undefined) cancelIdleCallback(this.idle);
+		this.idle = undefined;
+		if (this.staged) disposeGroup(this.staged.entry.group);
+		this.staged = undefined;
+	}
+
+	private pump() {
+		if (!this.worker || this.busy) return;
+		while (this.ahead.length) {
+			const key = this.ahead.shift() as string;
+			if (this.chunks.has(key) || this.prepared.has(key)) continue;
+			this.busy = true;
+			this.worker.postMessage({ key, seed: this.seed, density: this.foliageDensity, epoch: this.epoch } satisfies TerrainJob);
+			break;
+		}
+	}
+
+	updateLighting(x: number, z: number) {
+		const sources = this.sources;
+		sources.length = 0;
+		for (const entry of this.chunks.values()) {
+			for (const source of entry.lights) sources.push(source);
+		}
+		const position = this.position;
+		const distance = (source: T.PointLight) => {
+			source.getWorldPosition(position);
+			return (position.x - x) ** 2 + (position.z - z) ** 2;
+		};
+		if (sources.length > this.lamps.length) sources.sort((a, b) => distance(a) - distance(b));
+		this.lamps.forEach((lamp, i) => {
+			const source = sources[i];
+			if (!source) {
+				lamp.intensity = 0;
+				return;
+			}
+			source.getWorldPosition(lamp.position);
+			lamp.intensity = source.intensity;
+			lamp.color.copy(source.color);
+			lamp.distance = source.distance;
+			lamp.decay = source.decay;
+		});
 	}
 
 	setSeed(seed: number): void {
@@ -393,8 +322,20 @@ export class WorldChunkStreamer {
 	}
 
 	setPreset(preset: GraphicsPreset): void {
-		this.foliageDensity =
+		const density =
 			preset === "low" ? 0.5 : preset === "medium" ? 0.85 : preset === "high" ? 1.05 : 1.25;
+		if (density === this.foliageDensity) return;
+		this.foliageDensity = density;
+		this.invalidate();
+	}
+
+	private invalidate() {
+		this.discardStaged();
+		this.epoch++;
+		this.prepared.clear();
+		this.wanted.clear();
+		this.ahead = [];
+		this.lastCell = "";
 	}
 
 	clearAll(): void {
@@ -404,7 +345,7 @@ export class WorldChunkStreamer {
 		}
 		this.chunks.clear();
 		this.queue = [];
-		this.lastCell = "";
+		this.invalidate();
 	}
 
 	update(
@@ -423,7 +364,16 @@ export class WorldChunkStreamer {
 		const cz = Math.floor(z / CHUNK_SIZE);
 		const cell = `${cx},${cz}`;
 		if (cell !== this.lastCell) {
+			const [prevX, prevZ] = (this.lastCell || cell).split(",").map(Number);
 			this.lastCell = cell;
+			this.wanted = chunkKeysAround(x, z, 3);
+			if (this.staged && !this.wanted.has(this.staged.key)) this.discardStaged();
+			for (const key of this.prepared.keys()) if (!this.wanted.has(key)) this.prepared.delete(key);
+			const distance = (key: string) => {
+				const [a, b] = key.split(",").map(Number);
+				return Math.hypot(a - cx - Math.sign(cx - prevX), b - cz - Math.sign(cz - prevZ));
+			};
+			this.ahead = [...this.wanted].sort((a, b) => distance(a) - distance(b));
 			const keep = chunkKeysAround(x, z, 2);
 			for (const [key, entry] of this.chunks) {
 				if (!keep.has(key)) {
@@ -440,19 +390,29 @@ export class WorldChunkStreamer {
 					return Math.hypot(ax - cx, az - cz) - Math.hypot(bx - cx, bz - cz);
 				});
 		}
-		const budget = instant || this.chunks.size < 9 ? this.queue.length : 2;
+		const budget = instant || this.chunks.size < 9 ? this.queue.length : 1;
 		let builtNow = 0;
 		while (builtNow < budget && this.queue.length) {
 			const key = this.queue.shift() as string;
 			if (this.chunks.has(key)) continue;
 			const [a, b] = key.split(",").map(Number);
-			const entry = buildChunk(a, b, this.seed, this.foliageDensity, this.clock);
+			const ready = this.prepared.get(key);
+			if (ready) this.prefetchHits++;
+			this.prepared.delete(key);
+			const entry = this.staged?.key === key
+				? this.staged.entry
+				: buildChunk(a, b, ready ?? generateTerrain(a, b, this.seed, this.foliageDensity), this.clock);
+			if (this.staged?.key === key) this.staged = undefined;
 			this.chunks.set(key, entry);
 			this.parent.add(entry.group);
 			builtNow++;
 		}
+		this.pump();
+		if (builtNow && !this.queue.length && !instant) this.stageLandmark();
 		const animated: AnimatedPart[] = [];
 		for (const entry of this.chunks.values()) {
+			const close = this.foliageDensity > 0.5 && Math.hypot(entry.x - x, entry.z - z) < 16;
+			for (const mesh of entry.detail) mesh.geometry = close ? bevel : cube;
 			if (entry.animated.length) animated.push(...entry.animated);
 		}
 		return {

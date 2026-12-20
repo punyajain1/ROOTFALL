@@ -4,6 +4,7 @@ export const defaultBindings = {
 	left: "a",
 	right: "d",
 	sprint: "shift",
+	crouch: "x",
 	orbitLeft: "q",
 	orbitRight: "e",
 	north: "n",
@@ -12,6 +13,9 @@ export const defaultBindings = {
 	journal: "j",
 	sight: "v",
 	menu: "p",
+	view: "c",
+	stars: "t",
+	mouseLook: "l",
 };
 
 export type BindingKey = keyof typeof defaultBindings;
@@ -23,6 +27,7 @@ export const bindingLabels: Record<BindingKey, string> = {
 	left: "Move west",
 	right: "Move east",
 	sprint: "Sprint",
+	crouch: "Crouch (hold)",
 	orbitLeft: "Orbit left",
 	orbitRight: "Orbit right",
 	north: "Face north",
@@ -31,6 +36,9 @@ export const bindingLabels: Record<BindingKey, string> = {
 	journal: "Journal",
 	sight: "True Sight",
 	menu: "Menu / Pause",
+	view: "First person / overhead",
+	stars: "Stargaze / return",
+	mouseLook: "Capture / release mouse",
 };
 
 export function loadBindings(): Bindings {

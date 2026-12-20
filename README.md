@@ -2,7 +2,7 @@
 
 **Who remembers the names the town erased?**
 
-ROOTFALL is a single-player dark medieval fantasy mystery RPG set in a handcrafted isometric voxel valley. You wake beside dying embers with two warm cups in the ash—while the village records insist you arrived alone. Cross the lantern-lit river into **Whispering Village**, question townspeople whose stories don't match, explore ruined towers and glowing caverns, and uncover what happened when the Clock Tower paused on its thirteenth beat.
+ROOTFALL is a single-player dark medieval fantasy mystery RPG set in a handcrafted voxel valley with overhead and first-person views. You wake beside dying embers with two warm cups in the ash—while the village records insist you arrived alone. Cross the lantern-lit river into **Whispering Village**, question townspeople whose stories don't match, explore ruined towers and glowing caverns, and uncover what happened when the Clock Tower paused on its thirteenth beat.
 
 ![ROOTFALL Title Screen](images/screenshots/title.png)
 
@@ -140,7 +140,13 @@ Your journey saves automatically across **3 story slots** plus an unlocked **San
 | :--- | :--- |
 | `W` `A` `S` `D` or Arrows | Move (`Shift` to sprint) |
 | `Q` / `E` | Rotate camera (`N` faces north, mouse wheel zooms) |
-| `F` | Talk, inspect clues, enter doors, exit waygates |
+| `C` | Switch between overhead and first-person views |
+| `T` | Stargaze outdoors or return to the previous view |
+| Drag or `L` | Look around in first person. L captures or releases the mouse |
+| `Page Up` / `Page Down` | Tilt your view up or down |
+| Hold right mouse | Focus in first person |
+| Hold `X` | Crouch and move slowly in either view. This leaves collision and interaction range unchanged. |
+| `F` | Talk, inspect clues, enter doors, exit waygates. In first person you can also click or tap when the diamond turns gold |
 | `J` | Open Journal & Pack |
 | `M` | Open Atlas Map & Fast Travel |
 | `B` | Open Investigation Board |
@@ -148,7 +154,9 @@ Your journey saves automatically across **3 story slots** plus an unlocked **San
 | `P` | Pause menu (Graphics, Controls, Save Slots, Replay Intro) |
 | `Esc` | Close open panels |
 
-Graphics adjust automatically (`Auto`) or can be switched anytime between **Low**, **Medium**, **High**, and **Ultra** in **Menu → Graphics & Display**.
+Stargazing pauses movement. Center a constellation to learn its name. The Lantern marks north. Use `T` to return to your original view.
+
+Graphics adjust automatically (`Auto`) or can be switched anytime between **Low**, **Medium**, **High**, and **Ultra** in **Menu → Graphics & Display**. Start with Auto. Medium uses FXAA and bloom. High adds contact shading and switches to SMAA. Ultra also requests multisampling. All presets cap the render buffer at about 3.8 million pixels. Use **Head motion** to disable the first-person walking bob and sprint field-of-view change. The game respects the system reduced-motion preference for those effects.
 
 ---
 

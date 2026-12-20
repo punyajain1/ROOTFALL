@@ -64,6 +64,9 @@ for (const path of [
 	"src/client/rf_character_select.ts",
 	"src/client/rf_intro.ts",
 	"src/client/rf_home.ts",
+	"src/client/rf_sky.ts",
+	"src/client/rf_terrain.ts",
+	"src/client/rf_terrain_worker.ts",
 	"src/client/rf_game.ts",
 	"three.module.js",
 	"three.core.js",
@@ -78,6 +81,9 @@ for (const path of [
 	]);
 }
 for (const rel of [
+	"geometries/RoundedBoxGeometry.js",
+	"postprocessing/SMAAPass.js",
+	"shaders/SMAAShader.js",
 	"postprocessing/EffectComposer.js",
 	"postprocessing/RenderPass.js",
 	"postprocessing/UnrealBloomPass.js",
@@ -86,6 +92,7 @@ for (const rel of [
 	"postprocessing/MaskPass.js",
 	"postprocessing/Pass.js",
 	"shaders/CopyShader.js",
+	"shaders/FXAAShader.js",
 	"shaders/LuminosityHighPassShader.js",
 	"shaders/OutputShader.js",
 ]) {
@@ -94,6 +101,8 @@ for (const rel of [
 		readFileSync(`node_modules/three/examples/jsm/${rel}`, "utf8"),
 	]);
 }
+files.set("/n8ao.js", ["text/javascript", readFileSync("node_modules/n8ao/dist/N8AO.js", "utf8")]);
+files.set("/postprocessing.js", ["text/javascript", readFileSync("node_modules/postprocessing/build/index.js", "utf8")]);
 const request = z.discriminatedUnion("op", [
 	z.object({
 		op: z.literal("walk"),
@@ -150,7 +159,7 @@ export const server = createServer(
 		res.setHeader("Cross-Origin-Resource-Policy", "same-origin");
 		res.setHeader(
 			"Content-Security-Policy",
-			"default-src 'self'; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; frame-ancestors 'none'",
+			"default-src 'self'; img-src 'self' data:; style-src 'self' 'unsafe-inline'; script-src 'self' 'unsafe-inline'; frame-ancestors 'none'",
 		);
 		const file = files.get(req.url || "");
 		if (file)

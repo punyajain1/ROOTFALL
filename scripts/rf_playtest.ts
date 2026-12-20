@@ -180,6 +180,36 @@ try {
 		await page.screenshot({ path: `${outDir}/03_camp_cups_evidence.png` });
 		await page.keyboard.press("Escape");
 
+		// First-person controls, constellations and return to the previous orientation.
+		const startPos = await page.locator("body").getAttribute("data-pos");
+		await page.keyboard.press("c");
+		await page.waitForSelector('body[data-view="first"]');
+		await page.waitForTimeout(400);
+		await page.screenshot({path:`${outDir}/03b_fpv.png`});
+		await page.keyboard.down("x");
+		await page.waitForSelector("body[data-crouched]");
+		await page.keyboard.up("x");
+		await page.waitForSelector("body:not([data-crouched])");
+		assert.equal(await page.locator("body").getAttribute("data-pos"), startPos);
+		const hitsAtCamp = Number(await page.locator("body").getAttribute("data-prefetched"));
+		await page.keyboard.press("t");
+		await page.getByText("The Lantern",{exact:true}).waitFor();
+		await page.waitForTimeout(300);
+		await page.screenshot({path:`${outDir}/03c_constellations.png`});
+		await page.mouse.move(500,350);
+		await page.mouse.down();
+		await page.mouse.move(735,410,{steps:5});
+		await page.mouse.up();
+		await page.locator("#star-label").getByText("The Crown").waitFor();
+		await page.keyboard.press("Escape");
+		await page.waitForSelector('body[data-view="first"]');
+		assert.equal(await page.locator("body").getAttribute("data-pos"),startPos);
+		await page.mouse.click(640,400);
+		await page.getByText("Two Warm Cups",{exact:true}).waitFor();
+		await page.keyboard.press("Escape");
+		await page.keyboard.press("c");
+		await page.waitForSelector('body[data-view="overhead"]');
+
 		// Measure steady rAF fps at Auto (Medium)
 		const fps = await page.evaluate(async () => {
 			const start = performance.now();
@@ -188,10 +218,28 @@ try {
 		});
 		console.log("Camp rAF fps (SwiftShader):", fps);
 
+		await page.locator("#watch-stars").click();
+		await page.waitForSelector('body[data-view="sky"]');
+		await page.keyboard.press("t");
+		await page.waitForSelector('body[data-view="overhead"]');
+		await page.locator("#view-mode").click();
+		await page.waitForSelector('body[data-view="first"]');
 		// Sidestep slightly east of fire pit then sprint straight north across Lantern Bridge into Village Market!
 		await page.keyboard.down("d");
 		await page.waitForTimeout(260);
 		await page.keyboard.up("d");
+		const frameSample = page.evaluate(async () => {
+			const durations: number[] = [];
+			let last = performance.now();
+			do {
+				await new Promise(requestAnimationFrame);
+				const now = performance.now();
+				durations.push(now - last);
+				last = now;
+			} while (Number(document.body.dataset.pos?.split(",")[1]) > 36 && durations.length < 600);
+			durations.sort((a, b) => a - b);
+			return { count: durations.length, p95: durations[Math.ceil(.95 * durations.length) - 1], max: durations.at(-1) };
+		});
 		await page.keyboard.down("Shift");
 		await page.keyboard.down("w");
 		await page.waitForFunction(() => {
@@ -203,18 +251,38 @@ try {
 		await page.waitForTimeout(600);
 		await page.screenshot({ path: `${outDir}/04_lantern_bridge.png` });
 
+		await page.waitForTimeout(400);
+		await page.screenshot({path:`${outDir}/04a_fpv_bridge.png`});
+		const hits = Number(await page.locator("body").getAttribute("data-prefetched"));
+		assert(hits > hitsAtCamp, "Bridge trip must consume terrain from the worker");
+		console.log("Worker hits during bridge trip:", hits - hitsAtCamp, "Frame times (ms)", await frameSample);
 		// Switch Graphics presets (Low, Medium, High, Ultra) & check dataset + visual parity!
 		for (const preset of ["LOW", "HIGH", "ULTRA", "MEDIUM"]) {
 			await page.keyboard.press("p");
 			await page.getByRole("button", { name: "Graphics & Display" }).click();
 			await page.getByRole("button", { name: new RegExp(`^◆?\\s*${preset}$`) }).click();
 			await page.waitForTimeout(200);
+			const mode = preset.toLowerCase();
+			assert.equal(await page.locator("body").getAttribute("data-graphics"), `${mode}:${mode}`);
+			if (preset === "HIGH") {
+				await page.getByRole("button", { name: "Head motion · On" }).click();
+				await page.getByRole("button", { name: "Head motion · Off" }).click();
+			}
 			if (preset === "LOW") await page.screenshot({ path: `${outDir}/04b_preset_low.png` });
 			if (preset === "ULTRA") await page.screenshot({ path: `${outDir}/04c_preset_ultra.png` });
 			await page.keyboard.press("Escape");
+			if (preset === "ULTRA") {
+				await page.keyboard.press("c");
+				await page.waitForSelector('body[data-view="overhead"]');
+				await page.screenshot({ path: `${outDir}/04e_ultra_overhead.png` });
+				await page.keyboard.press("c");
+				await page.waitForSelector('body[data-view="first"]');
+				await page.screenshot({ path: `${outDir}/04f_ultra_first.png` });
+			}
 		}
 		await page.keyboard.press("Escape");
 
+		await page.keyboard.press("c");
 		// Continue north to Village Market (real keyboard!)
 		await page.keyboard.down("w");
 		await page.waitForFunction(() => {
@@ -336,6 +404,24 @@ try {
 		await jumpTo("Ruined Observatory", "15_ruined_observatory");
 		await jumpTo("Echo Caverns", "16_echo_caverns", true);
 
+		await jumpTo("Town Hall", "17_town_return");
+		await page.keyboard.press("n");
+		await page.keyboard.press("c");
+		await page.locator("#prompt").getByText(/Enter Town Hall/).waitFor();
+		await page.keyboard.press("f");
+		await page.waitForSelector('body[data-floor="int_town_hall"]');
+		await page.waitForTimeout(350);
+		await page.screenshot({path:`${outDir}/17_fpv_hall.png`});
+		assert(await page.locator("#watch-stars").isHidden());
+		await page.mouse.move(150,350);
+		await page.mouse.down();
+		await page.mouse.move(935,350,{steps:6});
+		await page.mouse.up();
+		await page.locator("#prompt").getByText(/Exit to Town Hall/).waitFor();
+		await page.keyboard.press("f");
+		await page.waitForSelector('body[data-floor="surface"]');
+		await page.keyboard.press("t");
+		await page.getByText("The Lantern",{exact:true}).waitFor();
 		assert.deepEqual(errors, [], `Browser errors: ${errors.join(" | ")}`);
 		console.log("Chunk count & released:", await page.locator("body").getAttribute("data-chunks"), await page.locator("body").getAttribute("data-released"));
 		console.log("Playtest v2 PASSED with 0 browser errors!");

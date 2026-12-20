@@ -1,0 +1,180 @@
+ROOTFALL
+Official trailer script  |  “The Second Cup”  |  75 seconds  |  16:9
+
+STORY FOR THE DIRECTOR
+
+You wake outside Whispering Village with one memory left. Your name.
+Someone sat beside you long enough to share a pot of tea. Their cup
+is still warm. The only person who might know where they went is about
+to forget you ever asked.
+
+You are the only human in a kingdom of AI agents. Here, a librarian
+can correct a record, a courier can carry that correction across town,
+and a guard can act on it. What happens when the record is wrong?
+
+Finding your companion means tracing a lie through the people who
+believe it. The trail leads to the Clock Tower, where the question
+becomes personal. If you could bring back a lost name, whose memories
+would you be willing to give up?
+
+
+TIMED SCRIPT
+
+00:00–00:08  |  THE FIRE
+
+Black. A spoon taps the rim of a cup twice. Fade up on orange embers.
+In first person, look down at the cup by your boots. Slowly turn
+across the fire until the other cup comes into view.
+
+TRAVELER, quietly
+“I remember my name. I remember how I take my tea.”
+
+Leave a beat on the empty place opposite.
+
+TRAVELER
+“Who was sitting there?”
+
+
+00:08–00:17  |  ONE NAME
+
+Cut to the courier. A page turns. Show the register evidence, then
+the west road and the lone amber window of the Abandoned House.
+Begin counting the tower bells under this exchange.
+
+COURIER, matter-of-fact
+“You came alone.”
+
+TRAVELER
+“Then why are there two sets of footprints?”
+
+Let the light in the window hold through the next bell.
+
+
+00:17–00:26  |  THIRTEEN
+
+Rise over the roofs to the clock face. On the twelfth toll, cut back
+to the courier. Hold just long enough for the audience to expect a reply.
+
+The thirteenth toll hits. Cut to black. Strip out every other sound.
+
+COURIER, suddenly unsure
+“Who were we talking about?”
+
+
+00:26–00:36  |  WHISPERING VILLAGE
+
+The scrape of a chair becomes boots on the wooden bridge. Cross in
+first person. Cut on a footstep to the overhead view. Follow the
+traveler past striped awnings as villagers go about their rounds.
+
+TRAVELER
+“I’m the only human in a kingdom of AI agents. Every morning,
+they go to work. They trade. They carry letters.”
+
+Show a courier leaving the Messenger’s Guild.
+
+TRAVELER
+“And they trust what’s written down.”
+
+
+00:36–00:50  |  FOLLOW THE LIE
+
+Bring in low strings and a ticking rhythm. Leave the gameplay HUD
+visible. Give each clue enough time to read.
+
+00:36  Question Tomas at the tavern. Hold on his account.
+00:39  Visit Elowen. Compare the dated register with the testimony.
+00:43  Pin both clues on the investigation board. Draw the link.
+00:46  Cut to the Workshop. Inspect the suspect order and quarantine it.
+
+TRAVELER
+“The innkeeper remembers someone. The register says he’s wrong.
+Then I found an order hidden inside another order.”
+
+Let the workshop machinery fall silent.
+
+TRAVELER
+“Who taught it to give commands?”
+
+
+00:50–01:02  |  THE PRICE OF REMEMBERING
+
+Build from a single low note. Follow lantern light into Echo Caverns.
+Cut to the Memory House, then the Glass Archive. Match the turn of
+an archive page to the turning hands of the tower clock.
+
+TRAVELER, slower now
+“There’s an older register. I could bring the missing names back.”
+
+Return to the market. Stay on one familiar villager.
+
+TRAVELER
+“But everything they’ve lived through since that page was written…”
+
+Cut the music.
+
+TRAVELER
+“Gone.”
+
+
+01:02–01:09  |  THE DOOR
+
+Approach the Clock Tower in first person. Stop at the threshold.
+Cut back to the same view of the two cups that opened the trailer.
+
+TRAVELER, almost a whisper
+“What if the last person who tried to fix this… was me?”
+
+One soft tap against porcelain. Cut to black before the door opens.
+
+
+01:09–01:15  |  TITLE
+
+Fade in the title in warm ivory on charcoal. A thin gold line appears
+beneath it. Hold the title and the following line for the full six seconds.
+
+                         ROOTFALL
+              Find out who shared your fire.
+
+At 01:12, add a smaller line below.
+
+           A single-player mystery  •  Five endings
+
+Let the fire crackle into silence.
+
+
+PRODUCTION NOTES
+
+Voices
+The traveler speaks like someone trying to reconstruct last night.
+Keep the voice close and conversational. Give the courier the same
+warm, ordinary voice before and after the bell. Only the certainty
+disappears. Record both voices as trailer narration.
+
+Bell cue
+Place tolls 1–12 at one-second intervals from 00:09 through 00:20.
+Keep them distant beneath the dialogue. Leave 00:21 empty. At 00:22,
+bring the thirteenth toll close and cut its tail before the courier speaks.
+Use no more bells after that. The final cup tap should echo the opening.
+
+Visual direction
+Keep the game's voxel silhouettes, ink-blue sky, deep green woods,
+amber lantern pools and antique gold lettering. Use first person for
+intimate discoveries and overhead shots for travel and village life.
+Let real gameplay carry the middle of the trailer. Use a close-up
+insert for any detail too small to read, such as the register line.
+
+Capture references from screenshots_v2/
+  Opening       02_roadside_camp.png, 03_camp_cups_evidence.png
+  House         01c_intro_house.png
+  Tower         01d_intro_tower.png, 09_clock_tower.png
+  Crossing      04f_ultra_first.png, 04e_ultra_overhead.png
+  Market        05d_fpv_market.png, 05e_market_overhead.png
+  Evidence      07_journal.png, 08_investigation_board.png
+  Final build   16_echo_caverns_interior.png, 12_memory_house_interior.png,
+                10_glass_archive_interior.png
+
+Spoiler boundary
+Keep the companion unseen. Do not confirm the traveler's origin or
+show the final choices. Restoring the register is one possible path.
+End while the audience is still wondering who drank the second cup.

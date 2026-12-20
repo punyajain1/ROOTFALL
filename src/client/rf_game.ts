@@ -32,6 +32,7 @@ import {
 	type AnimatedPart,
 } from "./rf_buildings.ts";
 import { openTravelerSelect, type TravelerSelection } from "./rf_character_select.ts";
+import { makeNightSky, starName } from "./rf_sky.ts";
 import { homeMenu, titleReel } from "./rf_home.ts";
 import { startIntroMontage, type IntroController } from "./rf_intro.ts";
 import { WorldChunkStreamer, disposeGroup } from "./rf_chunks_v2.ts";
@@ -52,6 +53,8 @@ import {
 	WALK_SPEED,
 	movePlayerV2,
 	nearestInteractive,
+	nearbyInteractions,
+	WORLD_PROPS,
 } from "../shared/rf_movement.ts";
 import { courierPosition, scheduledActorPose } from "../shared/rf_npc_sim.ts";
 import {
@@ -98,7 +101,8 @@ const sideQuestEl = reqEl<HTMLElement>("#sidequest");
 const captionEl = reqEl<HTMLElement>("#caption");
 const miniCtx = reqEl<HTMLCanvasElement>("#map").getContext("2d");
 
-const renderer = new T.WebGLRenderer({ canvas, antialias: false });
+// Direct rendering on Low uses the canvas antialiaser. Medium uses FXAA and detailed presets use SMAA.
+const renderer = new T.WebGLRenderer({ canvas, antialias: true });
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = T.PCFShadowMap;
 
@@ -107,6 +111,9 @@ scene.background = new T.Color(0x0a1414);
 scene.fog = new T.Fog(0x0a1414, 34, 68);
 const camera = new T.OrthographicCamera(-12, 12, 8, -8, 0.1, 140);
 
+const eyes = new T.PerspectiveCamera(72, innerWidth / innerHeight, 0.045, 150);
+const skyTime = { value: 0 };
+let sky: ReturnType<typeof makeNightSky> | undefined;
 const sun = new T.DirectionalLight(0xc2d4e8, 0.92);
 sun.position.set(-16, 26, 12);
 sun.castShadow = true;
@@ -118,7 +125,8 @@ Object.assign(sun.shadow.camera, {
 	far: 85,
 });
 sun.shadow.mapSize.set(1024, 1024);
-sun.shadow.normalBias = 0.04;
+sun.shadow.normalBias = 0.025;
+sun.shadow.radius = 2.2;
 const hemi = new T.HemisphereLight(0x7d9bb5, 0x2c2822, 1.0);
 const lanternLight = new T.PointLight(0xffb861, 11, 11);
 const doorGlow = new T.PointLight(0xf3b860, 15, 11);
@@ -127,7 +135,10 @@ scene.add(sun, hemi, lanternLight, doorGlow);
 const pipeline = createPipeline(renderer, scene, camera);
 const audio = createAudio();
 const graphics = new AdaptiveGraphics(loadGraphicsPreference(), "medium");
-const streamer = new WorldChunkStreamer(scene);
+const streamer = new WorldChunkStreamer(scene, (group) => {
+	// Warm building shaders during idle time in the same lighting environment.
+	void renderer.compileAsync(group, firstPerson ? eyes : camera, scene);
+});
 const distantTower = buildDistantTower();
 scene.add(distantTower);
 
@@ -181,11 +192,35 @@ const moteMat = new T.PointsMaterial({
 	transparent: true,
 	opacity: 0.72,
 });
+// A firefly crossing the near plane must not turn into a screen-sized square.
+moteMat.depthWrite = false;
+moteMat.onBeforeCompile = (shader) => {
+	shader.vertexShader = shader.vertexShader.replace(
+		"#include <logdepthbuf_vertex>",
+		`gl_PointSize = min(gl_PointSize, 5.0);
+		#include <logdepthbuf_vertex>`,
+	);
+	shader.fragmentShader = shader.fragmentShader.replace(
+		"#include <map_particle_fragment>",
+		`#include <map_particle_fragment>
+		diffuseColor.a *= 1.0 - smoothstep(0.15, 0.5, length(gl_PointCoord - 0.5));`,
+	);
+};
 const motes = new T.Points(moteGeo, moteMat);
 scene.add(motes);
 
 let angle = 0.42;
 let zoom = 14.5;
+let zoomGoal: number | undefined;
+let orbitSpeed = 0;
+let stride = 0;
+let walkWeight = 0;
+let crouch = 0;
+let cameraHeight = 0;
+let lastFloor = "";
+let crossingDoor = false;
+let headMotion = true;
+try { headMotion = localStorage.getItem("rootfall.headMotion") !== "off"; } catch { /* private browsing */ }
 let bindings: Bindings = loadBindings();
 let captureBinding: BindingKey | "" = "";
 let activeTool: ToolAbility | "" = "";
@@ -224,7 +259,153 @@ function showCaption(text: string): void {
 	captionTimer = 6;
 }
 
+const viewTools = reqEl("#view-tools");
+const viewBtn = reqEl<HTMLButtonElement>("#view-mode");
+const starsBtn = reqEl<HTMLButtonElement>("#watch-stars");
+const starLabel = reqEl("#star-label");
+const reticle = reqEl("#reticle");
+let firstPerson = false;
+let pitch = -0.05;
+let stargazing: { firstPerson: boolean; angle: number; pitch: number } | undefined;
+let focused = false;
+const reduceMotion = matchMedia("(prefers-reduced-motion: reduce)");
+let turnX = 0;
+let turnY = 0;
+let fieldOfView = 72;
+let drag: { x: number; y: number; moved: boolean; id: number } | undefined;
+function canLook() {
+	return firstPerson && !coverOpen && !activeIntro?.active && panel.hidden;
+}
+function releaseLook() {
+	turnX = turnY = 0;
+	if (document.pointerLockElement === canvas) document.exitPointerLock();
+	drag = undefined;
+	focused = false;
+}
+function toggleView() {
+	releaseLook();
+	stargazing = undefined;
+	firstPerson = !firstPerson;
+	pitch = -0.05;
+	if (firstPerson)
+		showCaption(
+			`Drag to look · Click to interact · Hold right click to focus · ${bindings.mouseLook.toUpperCase()} mouse lock`,
+		);
+	else captionEl.hidden = true;
+}
+function toggleStars() {
+	turnX = turnY = 0;
+	if (s.floorId !== "surface") return showCaption("Step outside to see the stars.");
+	if (stargazing) {
+		({ firstPerson, angle, pitch } = stargazing);
+		stargazing = undefined;
+		if (!firstPerson) releaseLook();
+	} else {
+		stargazing = { firstPerson, angle, pitch };
+		firstPerson = true;
+		focused = false;
+		angle = 0;
+		pitch = 0.78;
+		keys.clear();
+		captionEl.hidden = true;
+	}
+}
+viewBtn.onclick = toggleView;
+starsBtn.onclick = toggleStars;
+function look(dx: number, dy: number) {
+	const sensitivity = (0.004 * eyes.fov) / 72;
+	turnX -= dx * sensitivity;
+	turnY -= dy * sensitivity;
+}
+canvas.addEventListener("contextmenu", (e) => {
+	if (canLook()) e.preventDefault();
+});
+canvas.addEventListener("pointerdown", (e) => {
+	if (!canLook() || !e.isPrimary) return;
+	if (e.button === 2) {
+		focused = true;
+		return;
+	}
+	if (e.button !== 0) return;
+	if (document.pointerLockElement === canvas) return triggerInteract();
+	canvas.setPointerCapture(e.pointerId);
+	drag = { x: e.clientX, y: e.clientY, moved: false, id: e.pointerId };
+});
+canvas.addEventListener("pointermove", (e) => {
+	if (!canLook() || !drag || drag.id !== e.pointerId) return;
+	const dx = e.clientX - drag.x,
+		dy = e.clientY - drag.y;
+	if (!drag.moved && Math.hypot(dx, dy) < 4) return;
+	drag = { x: e.clientX, y: e.clientY, moved: true, id: e.pointerId };
+	look(dx, dy);
+});
+document.addEventListener("mousemove", (e) => {
+	if (canLook() && document.pointerLockElement === canvas) look(e.movementX, e.movementY);
+});
+window.addEventListener("pointerup", (e) => {
+	if (e.button === 2) focused = false;
+	if (drag?.id !== e.pointerId) return;
+	const tap = !drag.moved;
+	drag = undefined;
+	if (tap && canLook()) triggerInteract();
+});
+window.addEventListener("pointercancel", releaseLook);
+document.addEventListener("pointerlockerror", () =>
+	showCaption("Mouse capture unavailable. Drag to look around."),
+);
+function toggleMouse() {
+	if (!canLook()) return;
+	if (document.pointerLockElement === canvas) return releaseLook();
+	if (!canvas.requestPointerLock) return showCaption("Drag to look around.");
+	canvas.requestPointerLock()?.catch(() => showCaption("Drag to look around."));
+}
+function interactionTarget() {
+	if (!firstPerson) return nearestInteractive(s);
+	if (stargazing || pitch > 0.85) return;
+	let best: ReturnType<typeof nearestInteractive>;
+	let score = -Infinity;
+	for (const t of nearbyInteractions(s)) {
+		const point =
+			t.kind === "npc"
+				? s.actors[t.id]
+				: t.kind === "prop"
+					? WORLD_PROPS.find((p) => p.id === t.id)
+					: t.kind === "door"
+						? s.floorId === "surface"
+							? t.loc
+							: { x: 0, z: 5 }
+						: t.kind === "find"
+							? t.find
+							: t.enc;
+		if (!point) continue;
+		const dx = point.x - s.x,
+			dz = point.z - s.z;
+		const distance = Math.hypot(dx, dz);
+		const alignment = distance < 0.6 ? 1 : -(dx * Math.sin(angle) + dz * Math.cos(angle)) / distance;
+		// Compare the horizontal sight line to the visible field, with extra room for nearby objects.
+		const halfWidth = Math.atan(Math.tan(eyes.fov * Math.PI / 360) * eyes.aspect);
+		if (alignment < Math.cos(Math.min(0.95, halfWidth + 0.1))) continue;
+		const weight = alignment - 0.08 * t.dist;
+		if (weight > score) {
+			best = t;
+			score = weight;
+		}
+	}
+	return best;
+}
+
+function renderScale() {
+	const cfg = graphics.config();
+	// Keep supersampling bounded on Retina displays, especially while on battery.
+	const ceiling = {low: 0.8, medium: 1, high: 1.25, ultra: 1.5}[cfg.id];
+	const pixels = Math.sqrt(3800000 / Math.max(1, innerWidth * innerHeight));
+	const ideal = cfg.id === "low" ? 0.8 : cfg.id === "medium" ? 1 : Math.max(1.1, devicePixelRatio);
+	return Math.min(ideal, ceiling, pixels);
+}
+
 function applyGraphicsConfig(): void {
+	eyes.aspect = innerWidth / innerHeight;
+	eyes.updateProjectionMatrix();
 	const cfg = graphics.config();
 	renderer.shadowMap.enabled = cfg.shadows;
 	if (sun.shadow.mapSize.x !== cfg.shadowSize) {
@@ -234,13 +415,20 @@ function applyGraphicsConfig(): void {
 			sun.shadow.map = null;
 		}
 	}
+	const scale = renderScale();
 	renderer.setSize(
-		Math.max(1, Math.round(innerWidth * cfg.resolution)),
-		Math.max(1, Math.round(innerHeight * cfg.resolution)),
+		Math.max(1, Math.round(innerWidth * scale)),
+		Math.max(1, Math.round(innerHeight * scale)),
 		false,
 	);
-	pipeline.resize(innerWidth, innerHeight, cfg.resolution, cfg.bloomStrength, cfg.bloom);
+	pipeline.resize(innerWidth, innerHeight, scale, cfg.bloomStrength, cfg.bloom, cfg.id);
 	streamer.setPreset(cfg.id);
+	updateOrtho();
+	document.body.dataset.graphics = `${graphics.mode}:${graphics.effective}`;
+	document.body.dataset.resolution = String(scale);
+}
+
+function updateOrtho() {
 	const w = Math.max((zoom * innerWidth) / innerHeight, 12);
 	Object.assign(camera, {
 		left: -w / 2,
@@ -249,15 +437,16 @@ function applyGraphicsConfig(): void {
 		bottom: (-w * innerHeight) / innerWidth / 2,
 	});
 	camera.updateProjectionMatrix();
-	document.body.dataset.graphics = `${graphics.mode}:${graphics.effective}`;
-	document.body.dataset.resolution = String(cfg.resolution);
 }
 
 window.addEventListener("resize", applyGraphicsConfig);
 window.addEventListener("wheel", (e) => {
 	if (panel.hidden && !coverOpen && !activeIntro?.active) {
-		zoom = T.MathUtils.clamp(zoom + e.deltaY * 0.01, 9, 22);
-		applyGraphicsConfig();
+		if(firstPerson){
+			fieldOfView=T.MathUtils.clamp(fieldOfView+e.deltaY*0.04,42,88);
+			return;
+		}
+		zoomGoal = T.MathUtils.clamp((zoomGoal ?? zoom) + e.deltaY * 0.01, 9, 22);
 	}
 });
 
@@ -302,6 +491,7 @@ async function apiV2(
 }
 
 function showPanel(role: string, title: string, body: string): void {
+	releaseLook();
 	panel.hidden = false;
 	panel.classList.remove("wide");
 	panel.scrollTop = 0;
@@ -397,6 +587,12 @@ function rebuildFloorScene(): void {
 		refreshQuestBadges();
 		return;
 	}
+	zoomGoal = undefined;
+	if (stargazing) {
+		firstPerson=stargazing.firstPerson;
+		stargazing=undefined;
+	}
+	pitch=-0.05;
 	currentFloorRendered = s.floorId;
 	if (interiorGroup) {
 		disposeGroup(interiorGroup);
@@ -424,10 +620,11 @@ function rebuildFloorScene(): void {
 		interiorRegionId = built.regionId;
 		scene.add(interiorGroup);
 		zoom = 13.8;
-		angle = 0.25;
+		angle = firstPerson ? 0 : 0.25;
 	} else {
 		streamer.update(s.x, s.z, elapsed, true, true);
 		zoom = 14.5;
+		if (firstPerson) angle = Math.PI;
 	}
 	npcRigs = populateFloorNpcs(npcGroup, s);
 	refreshQuestBadges();
@@ -470,6 +667,29 @@ async function runOp(
 	try {
 		await apiChain;
 		const res = await apiV2({ ...payload, expectedRev: s.rev });
+		if (payload.op === "door" && res.s.floorId !== s.floorId && !document.hidden && !reduceMotion.matches) {
+			// Only animate after permission. Freeze local walking until the new floor is mounted.
+			crossingDoor = true;
+			keys.clear();
+			let hinge: T.Object3D | undefined;
+			scene.traverse((obj) => {
+				if (obj.name !== "doorHinge" || !obj.parent) return;
+				const { x, z } = obj.parent.position;
+				if (Math.hypot(x - s.x, z - s.z) < 3.5) hinge = obj;
+			});
+			const duration = hinge ? 280 : 150;
+			canvas.animate([{ opacity: 1 }, { opacity: 0.08 }], { duration, easing: "ease-in" });
+			const start = performance.now();
+			const animateDoor = () => {
+				if (!crossingDoor || !hinge) return;
+				const delta = performance.now() - start;
+				hinge.rotation.y = -1.16 * T.MathUtils.smoothstep(delta, 0, duration);
+				if (delta < duration) requestAnimationFrame(animateDoor);
+			};
+			animateDoor();
+			await new Promise((resolve) => setTimeout(resolve, duration));
+			canvas.animate([{ opacity: 0.08 }, { opacity: 1 }], { duration: 220, easing: "ease-out" });
+		}
 		syncResponse(res);
 		if (res.line?.startsWith("Denied")) audio.sfx("deny");
 		else if (res.soundCue) audio.sfx("allow");
@@ -478,6 +698,7 @@ async function runOp(
 		showPanel("Notice", "Action paused", e instanceof Error ? e.message : "Error");
 		addBtn("Close", closePanel);
 	} finally {
+		crossingDoor = false;
 		waiting = false;
 	}
 }
@@ -492,11 +713,12 @@ function renderReplyDialog(res: ActionReplyV2, repeatFn: (choiceId: string) => v
 }
 
 function triggerInteract(): void {
-	if (waiting || !panel.hidden || coverOpen) return;
-	const target = nearestInteractive(s);
+	if (waiting || !panel.hidden || coverOpen || activeIntro?.active) return;
+	const target = interactionTarget();
 	if (!target) return;
 	if (target.kind === "door") {
-		void runOp({ op: "door" }, () => {
+		void runOp({ op: "door" }, (res) => {
+			if(res.role === "Sealed Threshold") return renderReplyDialog(res,()=>undefined);
 			audio.sfx("travel");
 			closePanel();
 		});
@@ -719,8 +941,13 @@ function openGraphicsMenu(): void {
 	showPanel(
 		"Adaptive Graphics",
 		`Mode: ${graphics.mode.toUpperCase()} (Active: ${cfg.label})`,
-		`Render scale: ${cfg.resolution}× · Shadows: ${cfg.shadows ? `${cfg.shadowSize}px` : "Off"} · Bloom: ${cfg.bloom ? "On" : "Off"}\nMeasured p95 frame: ${graphics.lastP95Ms || "warming up"} ms · Travel stalls logged separately: ${graphics.travelStalls}\n\nClues, characters, collisions, and story outcomes stay identical across every preset.`,
+		`Render scale: ${renderScale().toFixed(2)}× · Shadows: ${cfg.shadows ? `${cfg.shadowSize}px` : "Off"} · Bloom: ${cfg.bloom ? "On" : "Off"}\n${cfg.id === "ultra" ? "SMAA + MSAA · N8AO" : cfg.id === "high" ? "SMAA · N8AO" : cfg.id === "medium" ? "FXAA" : "Canvas AA"} · Prefetched chunks used: ${streamer.prefetchHits}\nMeasured p95 frame: ${graphics.lastP95Ms || "warming up"} ms · Travel stalls logged separately: ${graphics.travelStalls}\n\nClues, characters, collisions, and story outcomes stay identical across every preset.`,
 	);
+	addBtn(`Head motion · ${headMotion ? "On" : "Off"}`, () => {
+		headMotion = !headMotion;
+		try { localStorage.setItem("rootfall.headMotion", headMotion ? "on" : "off"); } catch { /* private browsing */ }
+		openGraphicsMenu();
+	});
 	for (const mode of ["auto", "low", "medium", "high", "ultra"] as GraphicsMode[]) {
 		addBtn(
 			`${graphics.mode === mode ? "◆ " : ""}${mode.toUpperCase()}${mode === "auto" ? ` (${GRAPHICS_PRESETS[graphics.effective].label})` : ""}`,
@@ -851,6 +1078,9 @@ function launchIntro(name: string, persistSeen = true): void {
 
 // Title Screen overlay with restored brass tree crest, rising embers, and Traveler Select!
 function showTitleCover(): void {
+	releaseLook();
+	firstPerson=false;
+	stargazing=undefined;
 	coverOpen = true;
 	const cover = document.createElement("div");
 	cover.id = "cover";
@@ -965,6 +1195,8 @@ function showTitleCover(): void {
 
 function syncHudKeys(): void {
 	hotbar();
+	viewBtn.dataset.key=bindings.view.toUpperCase();
+	starsBtn.dataset.key=bindings.stars.toUpperCase();
 	reqEl("#mapbox").title = `World map [${bindings.map.toUpperCase()}]`;
 }
 
@@ -974,7 +1206,7 @@ function openControlsMenu(): void {
 	showPanel(
 		"Controls & Key Bindings",
 		"Field Guide",
-		"Click any key button below to remap it. The tool tray and prompt update immediately.",
+		"First person • Drag to look, click to interact, hold right click to focus. Scroll to zoom. Page Up / Down tilt the camera. Escape releases the mouse. Click any key below to remap it.",
 	);
 	const grid = document.createElement("div");
 	grid.className = "rf-bind-grid";
@@ -1019,8 +1251,10 @@ window.addEventListener("keydown", (e) => {
 		openControlsMenu();
 		return;
 	}
-	if (coverOpen) return;
+	if (coverOpen || crossingDoor) return;
 	if (k === "escape") {
+		if(panel.hidden && document.pointerLockElement===canvas) return releaseLook();
+		if(panel.hidden && stargazing) return toggleStars();
 		panel.classList.remove("wide");
 		closePanel();
 		return;
@@ -1036,12 +1270,19 @@ window.addEventListener("keydown", (e) => {
 	if (k === "3") return toggleAbility("whisperglass");
 	if (k === "4") return toggleAbility("memory_lantern");
 	if (!panel.hidden) return;
-	if (k === bindings.north) angle = 0;
+	if (k === bindings.view) return toggleView();
+	if (k === bindings.stars) return toggleStars();
+	if (k === bindings.mouseLook) return toggleMouse();
+	if (k === bindings.north) {
+		orbitSpeed = turnX = turnY = 0;
+		angle = 0;
+		pitch = stargazing ? 0.78 : -0.05;
+	}
 	else if (k === bindings.interact) triggerInteract();
 	else keys.add(k);
 });
 window.addEventListener("keyup", (e) => keys.delete(e.key.toLowerCase()));
-window.addEventListener("blur", () => keys.clear());
+window.addEventListener("blur", () => {keys.clear(); releaseLook();});
 
 reqEl("#journal").onclick = () => openJournal();
 reqEl("#roads").onclick = openMap;
@@ -1132,6 +1373,16 @@ function drawMinimap(): void {
 	miniCtx.fill();
 }
 
+function gait(rig: T.Group, phase: number, weight: number) {
+	const swing = Math.sin(phase) * weight * 0.48;
+	const left = rig.getObjectByName("leftLeg");
+	const right = rig.getObjectByName("rightLeg");
+	if (left && right) {
+		left.rotation.x = swing;
+		right.rotation.x = -swing;
+	}
+}
+
 function animate(now: number): void {
 	const rawDtMs = now - lastFrameMs;
 	lastFrameMs = now;
@@ -1144,15 +1395,36 @@ function animate(now: number): void {
 	}
 
 	const key = (k: string) => Number(keys.has(k));
-	if (!coverOpen && !activeIntro?.active && panel.hidden) {
-		angle += (key(bindings.orbitRight) - key(bindings.orbitLeft)) * dt * 1.9;
+	const canMove = !coverOpen && !activeIntro?.active && panel.hidden && !crossingDoor;
+	let distance = 0;
+	if (canMove) {
+		if (zoomGoal !== undefined && !firstPerson) {
+			zoom = reduceMotion.matches ? zoomGoal : T.MathUtils.damp(zoom, zoomGoal, 16, dt);
+			if (Math.abs(zoomGoal - zoom) < 0.005) {
+				zoom = zoomGoal;
+				zoomGoal = undefined;
+			}
+			updateOrtho();
+		}
+		if (firstPerson) {
+			// Integrate every pointer delta, independent of browser event frequency.
+			const blend = reduceMotion.matches ? 1 : 1 - Math.exp(-47 * dt);
+			angle += turnX * blend;
+			pitch = T.MathUtils.clamp(pitch + turnY * blend, -1.48, 1.52);
+			turnX *= 1 - blend;
+			turnY *= 1 - blend;
+		}
+		const orbit = (key(bindings.orbitRight) - key(bindings.orbitLeft)) * (firstPerson ? -1.9 : 1.9);
+		orbitSpeed = reduceMotion.matches ? orbit : T.MathUtils.damp(orbitSpeed, orbit, 22, dt);
+		angle += orbitSpeed * dt;
+		if(firstPerson) pitch=T.MathUtils.clamp(pitch+(key("pageup")-key("pagedown"))*dt*1.5,-1.48,1.52);
 		const a = Math.sin(angle);
 		const b = Math.cos(angle);
 		const u = key(bindings.right) - key(bindings.left) + key("arrowright") - key("arrowleft");
 		const v = key(bindings.down) - key(bindings.up) + key("arrowdown") - key("arrowup");
 		const len = Math.hypot(u, v);
-		if (len > 0) {
-			const sp = key(bindings.sprint) ? SPRINT_SPEED : WALK_SPEED;
+		if (len > 0 && !stargazing) {
+			const sp = key(bindings.crouch) ? WALK_SPEED * 0.52 : key(bindings.sprint) ? SPRINT_SPEED : WALK_SPEED;
 			const dx = ((b * u + a * v) * dt * sp) / Math.max(1, len);
 			const dz = ((b * v - a * u) * dt * sp) / Math.max(1, len);
 			const prevX = s.x;
@@ -1160,20 +1432,30 @@ function animate(now: number): void {
 			if (movePlayerV2(s, dx, dz)) {
 				pendingSteps.push([s.x - prevX, s.z - prevZ]);
 				if (pendingSteps.length >= 16) flushSteps();
-				hero.rotation.y = Math.atan2(dx, dz);
+				distance = Math.hypot(s.x - prevX, s.z - prevZ);
+				const delta = Math.atan2(dx, dz) - hero.rotation.y;
+				hero.rotation.y += Math.atan2(Math.sin(delta), Math.cos(delta)) * (1 - Math.exp(-20 * dt));
 			}
 		}
 		audio.setVolumes(soundVolume, musicVolume);
-		audio.tick(elapsed, 0, len > 0, Boolean(key(bindings.sprint)), s.weather === "rain" && s.floorId === "surface");
+		audio.tick(elapsed, 0, len > 0 && !stargazing, Boolean(key(bindings.sprint)), s.weather === "rain" && s.floorId === "surface");
 	}
 
 	const titleCam = reel?.(dt);
 	if (titleCam && !document.hidden) audio.forest(elapsed);
 	const introCam = titleCam ?? activeIntro?.sampleCamera(dt);
+	const fp = firstPerson && !coverOpen && !introCam;
+	if (fp && s.floorId === "surface" && !sky) {
+		sky = makeNightSky(skyTime);
+		scene.add(sky);
+	}
+	if (!reduceMotion.matches) skyTime.value = elapsed;
+	if (sky) sky.visible = fp && s.floorId === "surface";
 	const isSurface = !!introCam || s.floorId === "surface";
 	// Replaying from indoors borrows exterior scenery without moving the player.
 	if (interiorGroup) interiorGroup.visible = !introCam;
 	hero.visible = titleCam ? titleCam.index === 0 : !introCam || (s.floorId === "surface" && activeIntro?.beatIndex !== 2 && activeIntro?.beatIndex !== 3);
+	if(fp) hero.visible=false;
 	npcGroup.visible = titleCam ? false : !introCam || s.floorId === "surface";
 	propBeaconGroup.visible = questBadgeGroup.visible = overlayGroup.visible = !introCam;
 	const camFocusX = introCam ? introCam.x : s.x;
@@ -1198,6 +1480,7 @@ function animate(now: number): void {
 		else if (part.kind === "hand_m") part.obj.rotation.z = titleCam && s.towerAuditComplete ? -1.2 : titleCam?.tolls ? 0 : -elapsed * 0.08;
 		else if (part.kind === "hand_h") part.obj.rotation.z = titleCam && s.towerAuditComplete ? 2.8 : titleCam?.tolls ? -titleCam.tolls * Math.PI / 6 : -elapsed * 0.015;
 		else if (part.kind === "ring") part.obj.rotation.y = elapsed * 0.35;
+		else if (part.kind === "embers") part.update?.(reduceMotion.matches ? 0 : elapsed);
 		else if (part.kind === "flame") {
 			if (part.obj instanceof T.PointLight) {
 				part.obj.intensity = 17 + Math.sin(elapsed * 9) * 3;
@@ -1216,6 +1499,9 @@ function animate(now: number): void {
 				part.obj.position.y = Math.sin(elapsed * 6) * 0.08;
 			}
 		} else if (part.kind === "smoke" && part.baseX !== undefined && part.baseY !== undefined && part.baseZ !== undefined) {
+			if (part.obj instanceof T.Mesh) {
+				part.obj.material.opacity = fp ? stargazing ? 0 : 0.09 : 0.42;
+			}
 			const life = (elapsed * 0.38 + (part.phase || 0)) % 1;
 			part.obj.position.set(
 				part.baseX + Math.sin(elapsed * 0.9 + (part.phase || 0)) * 0.25 + life * 0.55,
@@ -1231,8 +1517,20 @@ function animate(now: number): void {
 		}
 	}
 
+	streamer.updateLighting(camFocusX, camFocusZ);
+
 	// Hero pose & smooth elevation tracking
-	hero.position.set(s.x, s.y + (pendingSteps.length ? Math.abs(Math.sin(elapsed * 12)) * 0.06 : 0), s.z);
+	stride += distance * 2.55;
+	walkWeight = T.MathUtils.damp(walkWeight, distance > 0 ? 1 : 0, 16, dt);
+	const squat = canMove && !stargazing ? key(bindings.crouch) : 0;
+	crouch = reduceMotion.matches ? squat : T.MathUtils.damp(crouch, squat, 18, dt);
+	cameraHeight = lastFloor !== s.floorId || reduceMotion.matches || Math.abs(cameraHeight - s.y) > 0.8
+		? s.y : T.MathUtils.damp(cameraHeight, s.y, 22, dt);
+	lastFloor = s.floorId;
+	hero.position.set(s.x, s.y + Math.abs(Math.sin(stride)) * 0.055 * walkWeight, s.z);
+	hero.scale.y = 1 - crouch * 0.23;
+	document.body.toggleAttribute("data-crouched", crouch > 0.5);
+	gait(hero, stride, walkWeight);
 	if (titleCam) {
 		hero.position.set(-1.95, heightAt(-1.95, 57.8), 57.8);
 		stranger.visible = titleCam.index === 2 || (titleCam.index === 1 && !s.crossingOpen && titleCam.time > 2 && titleCam.time < 8);
@@ -1246,12 +1544,6 @@ function animate(now: number): void {
 			stranger.children[4].position.z = -stranger.children[3].position.z;
 		}
 	}
-	if (hero.children[2] && hero.children[3]) {
-		const swing = pendingSteps.length ? Math.sin(elapsed * 12) * 0.15 : 0;
-		hero.children[2].position.z = swing;
-		hero.children[3].position.z = -swing;
-	}
-
 	// Smoothly interpolate resident NPC rigs to authoritative scheduled positions
 	for (const [id, rig] of npcRigs) {
 		const a = s.actors[id as NpcId];
@@ -1260,10 +1552,17 @@ function animate(now: number): void {
 		const tz = isSurface ? scheduledActorPose(id as NpcId, s.simTime + (elapsed % 10)).z : a.z;
 		const targetX = Math.hypot(tx - a.x, tz - a.z) < 8 ? tx : a.x;
 		const targetZ = Math.hypot(tx - a.x, tz - a.z) < 8 ? tz : a.z;
+		const dx = targetX - rig.position.x, dz = targetZ - rig.position.z;
+		const travel = Math.hypot(dx, dz);
 		rig.position.x = T.MathUtils.damp(rig.position.x, targetX, 3.5, dt);
 		rig.position.z = T.MathUtils.damp(rig.position.z, targetZ, 3.5, dt);
 		rig.position.y = heightAt(rig.position.x, rig.position.z, s.floorId);
-		rig.rotation.y = Math.atan2(s.x - rig.position.x, s.z - rig.position.z);
+		const velocity = Math.max(0, travel - Math.hypot(targetX - rig.position.x, targetZ - rig.position.z));
+		rig.userData.phase = (rig.userData.phase ?? 0) + velocity * 3.2;
+		gait(rig, rig.userData.phase, Math.min(1, velocity / dt));
+		const facing = travel > 0.25 ? Math.atan2(dx, dz) : Math.atan2(s.x - rig.position.x, s.z - rig.position.z);
+		const delta = facing - rig.rotation.y;
+		rig.rotation.y += Math.atan2(Math.sin(delta), Math.cos(delta)) * (1 - Math.exp(-8 * dt));
 	}
 
 	// Gently bob beacons & floating quest badges
@@ -1289,7 +1588,7 @@ function animate(now: number): void {
 
 	// Lighting, fog & time of day — warm tabletop-diorama balance for regions.ts interiors!
 	const cfg = graphics.config();
-	const night = titleCam ? 0.88 : isSurface ? (1 - Math.cos((s.clockHour / 24) * Math.PI * 2)) * 0.45 : 0.28;
+	const night = fp && isSurface ? 0.94 : titleCam ? 0.88 : isSurface ? (1 - Math.cos((s.clockHour / 24) * Math.PI * 2)) * 0.45 : 0.28;
 	lanternLight.position.set(s.x + 0.8, s.y + 2.4, s.z + 1.1);
 	lanternLight.intensity = isSurface ? 9.5 + Math.sin(elapsed * 7) * 0.8 : 7.5;
 	if (titleCam) {
@@ -1314,9 +1613,9 @@ function animate(now: number): void {
 		}
 		doorGlow.position.set(best.x, heightAt(best.x, best.z, "surface") + 2.6, best.z + 1.2);
 		doorGlow.intensity = best.style === "camp" ? 11 + Math.sin(elapsed * 8) * 1.4 : 15;
-		doorGlow.visible = bestD < 26;
+		doorGlow.intensity *= 1 - T.MathUtils.smoothstep(bestD, 19, 26);
 	} else {
-		doorGlow.visible = false;
+		doorGlow.intensity = 0;
 	}
 	sun.position.set(camFocusX - 16, s.y + 26, camFocusZ + 12);
 	sun.target.position.set(camFocusX, s.y, camFocusZ);
@@ -1326,11 +1625,11 @@ function animate(now: number): void {
 	sun.intensity = isSurface ? 1.05 - night * 0.45 : interiorIsOutside ? 1.12 : isWarmHall ? 1.26 : 1.05;
 	hemi.color.setHex(isWarmHall ? 0xb4c2d8 : 0x8eaac4);
 	hemi.groundColor.setHex(isWarmHall ? 0x5c4a3c : 0x2f2d2c);
-	hemi.intensity = isSurface ? 1.15 - night * 0.25 : interiorIsOutside ? 1.05 : isWarmHall ? 1.16 : 0.96;
+	hemi.intensity = isSurface ? 1.18 - night * 0.13 : interiorIsOutside ? 1.05 : isWarmHall ? 1.16 : 0.96;
 	if (scene.fog instanceof T.Fog) {
-		scene.fog.near = isSurface ? cfg.fogNear : interiorIsOutside ? 28 : 34;
-		scene.fog.far = isSurface ? cfg.fogFar : interiorIsOutside ? 56 : 62;
-		const bgHex = isSurface
+		scene.fog.near = isSurface && fp ? 10 : isSurface ? cfg.fogNear : interiorIsOutside ? 28 : 34;
+		scene.fog.far = isSurface && fp ? 29 : isSurface ? cfg.fogFar : interiorIsOutside ? 56 : 62;
+		const bgHex = fp && isSurface ? 0x132437 : isSurface
 			? 0x0c1918
 			: interiorIsOutside
 				? interiorRegionId === 5
@@ -1339,9 +1638,10 @@ function animate(now: number): void {
 				: 0x070814;
 		scene.fog.color
 			.setHex(bgHex)
-			.lerp(new T.Color(0x060e16), isSurface ? night : 0);
+			.lerp(new T.Color(0x060e16), isSurface && !fp ? night : 0);
 		if (scene.background instanceof T.Color) scene.background.copy(scene.fog.color);
 	}
+	motes.visible = !fp || !stargazing;
 	motes.position.set(camFocusX, (titleCam?.height ?? s.y) + Math.sin(elapsed * 0.7) * 0.35, camFocusZ);
 	moteMat.opacity = isSurface ? cfg.particleRatio * 0.65 : interiorRegionId === 7 ? 0.34 : 0.24;
 
@@ -1371,18 +1671,46 @@ function animate(now: number): void {
 		const offP = innerWidth > 860 ? camera.right * 0.34 : 0;
 		camera.position.set(s.x - pb * offP + pa * 17, s.y + 13, s.z + pa * offP + pb * 17);
 		camera.lookAt(s.x - pb * offP, s.y + 1.0, s.z + pa * offP);
-	} else {
+	} else if (!fp) {
 		const off = coverOpen && innerWidth > 860 ? camera.right * 0.32 : 0;
 		const a = Math.sin(angle);
 		const b = Math.cos(angle);
 		// Frame interiors centered on the theater-set room so altar, ritual ring, and waygate exit ALL read at once!
 		const cx = isSurface ? s.x - b * off : s.x * 0.25;
 		const cz = isSurface ? s.z + a * off : s.z * 0.2 - 0.8;
-		camera.position.set(cx + a * 24, s.y + 21, cz + b * 24);
-		camera.lookAt(cx, s.y + (isSurface ? 1.2 : 1.0), cz);
+		camera.position.set(cx + a * 24, cameraHeight + 21, cz + b * 24);
+		camera.lookAt(cx, cameraHeight + (isSurface ? 1.2 : 1.0), cz);
 	}
-	camera.updateMatrixWorld();
-
+	const view = fp ? eyes : camera;
+	if (fp) {
+		const motion = headMotion && !reduceMotion.matches && !focused && !stargazing ? walkWeight : 0;
+		const bob = motion * Math.sin(stride * 2) * 0.017;
+		eyes.position.set(s.x, cameraHeight + 1.73 - 0.49 * crouch + bob, s.z);
+		eyes.rotation.set(pitch, angle, 0, "YXZ");
+		const targetFov = focused ? 32 : stargazing ? 74 : fieldOfView + motion * key(bindings.sprint) * (1 - crouch) * 3;
+		const fov = Math.abs(targetFov - eyes.fov) < 0.05 || reduceMotion.matches
+			? targetFov
+			: T.MathUtils.damp(eyes.fov, targetFov, 18, dt);
+		if (eyes.fov !== fov) {
+			eyes.fov = fov;
+			eyes.updateProjectionMatrix();
+		}
+		sky?.position.copy(eyes.position);
+	}
+	view.updateMatrixWorld();
+	const playing = !coverOpen && !activeIntro?.active && panel.hidden;
+	const mode = fp ? (stargazing ? "sky" : "first") : "overhead";
+	if (document.body.dataset.view !== mode) {
+		document.body.dataset.view = mode;
+		viewBtn.textContent = fp ? "Overhead" : "First person";
+		starsBtn.textContent = stargazing ? "Return" : "Stargaze";
+	}
+	viewTools.hidden = !playing;
+	starsBtn.hidden = !isSurface;
+	reticle.hidden = !fp || !playing;
+	const constellation = fp && isSurface && playing ? starName(angle, pitch) : "";
+	if (starLabel.textContent !== constellation) starLabel.textContent = constellation;
+	starLabel.hidden = !constellation;
 	// HUD labels (update only on change!)
 	const zLabel = zoneLabel(s.x, s.z, s.floorId);
 	if (zoneEl.textContent !== zLabel) zoneEl.textContent = zLabel;
@@ -1404,7 +1732,8 @@ function animate(now: number): void {
 	if (kickerEl.textContent !== kick) kickerEl.textContent = kick;
 
 	// Interactive prompt & floating marker (live key binding!)
-	const target = !coverOpen && !activeIntro?.active && panel.hidden ? nearestInteractive(s) : undefined;
+	const target = playing ? interactionTarget() : undefined;
+	reticle.classList.toggle("ready",Boolean(target));
 	promptEl.hidden = !target;
 	if (target) {
 		const key = bindings.interact.toUpperCase();
@@ -1419,15 +1748,17 @@ function animate(now: number): void {
 	markEl.hidden = target?.kind !== "npc";
 	if (target?.kind === "npc") {
 		const npc = s.actors[target.id];
-		const pt = new T.Vector3(npc.x, heightAt(npc.x, npc.z, s.floorId) + 2.55, npc.z).project(camera);
+		const pt = new T.Vector3(npc.x, heightAt(npc.x, npc.z, s.floorId) + (fp?2.18:2.55), npc.z).project(view);
+		markEl.hidden=pt.z>1 || pt.z < -1;
 		markEl.textContent = NPC_BY_ID[target.id].name;
 		markEl.style.left = `${T.MathUtils.clamp((pt.x + 1) * 50, 8, 92)}%`;
 		markEl.style.top = `${T.MathUtils.clamp((1 - pt.y) * 50, 14, 88)}%`;
 	}
 
 	drawMinimap();
-	pipeline.render(cfg.resolution, cfg.bloom);
+	pipeline.render(cfg.resolution, cfg.bloom, view);
 	document.body.dataset.chunks = String(streamState.activeCount);
+	document.body.dataset.prefetched = String(streamer.prefetchHits);
 	document.body.dataset.released = String(streamer.releasedCount);
 	document.body.dataset.floor = s.floorId;
 	document.body.dataset.pos = `${Math.round(s.x)},${Math.round(s.z)}`;

@@ -212,7 +212,7 @@ export const WORLD_PROPS: readonly {
 	},
 ];
 
-export function nearestInteractive(s: WorldSlotV2): InteractiveTarget | undefined {
+export function nearbyInteractions(s: WorldSlotV2): InteractiveTarget[] {
 	const candidates: InteractiveTarget[] = [];
 	for (const npc of NPC_DEFS) {
 		const a = s.actors[npc.id];
@@ -278,5 +278,9 @@ export function nearestInteractive(s: WorldSlotV2): InteractiveTarget | undefine
 		});
 	}
 	candidates.sort((a, b) => a.dist - b.dist);
-	return candidates[0];
+	return candidates;
+}
+
+export function nearestInteractive(s: WorldSlotV2): InteractiveTarget | undefined {
+	return nearbyInteractions(s)[0];
 }
