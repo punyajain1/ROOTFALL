@@ -25,7 +25,8 @@ export function createAudio() {
 	let master: GainNode | undefined;
 	let musicGain: GainNode | undefined;
 	let rainGain: GainNode | undefined;
-	let noiseBuf: AudioBuffer | undefined;
+	let stream:GainNode|undefined,bed:GainNode|undefined,pan:StereoPannerNode|undefined;
+    let noiseBuf: AudioBuffer | undefined;
 	let noteAt = 0;
 	let stepAt = 0;
 	let crackleAt = 0;
@@ -123,7 +124,7 @@ export function createAudio() {
 	}
 
 	function crackle() {
-		if (!ctx || !master || !noiseBuf) return;
+		if (!ctx || !bed || !noiseBuf) return;
 		const src = ctx.createBufferSource();
 		src.buffer = noiseBuf;
 		const filter = ctx.createBiquadFilter();
@@ -132,13 +133,28 @@ export function createAudio() {
 		const g = ctx.createGain();
 		g.gain.setValueAtTime(0.04, ctx.currentTime);
 		g.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + 0.035);
-		src.connect(filter).connect(g).connect(master);
+		src.connect(filter).connect(g).connect(bed);
 		src.start(ctx.currentTime, Math.random() * 1.5, 0.04);
 	}
 
 	let activeRegion = -1;
 	return {
 		isOn: () => Boolean(ctx),
+        pause(hidden:boolean){
+            if(ctx)void (hidden?ctx.suspend():ctx.resume());
+        },
+        contact(id:string){
+            if(!ctx||!master)return;
+            const pitch=id.includes("cup")?880:id.includes("press")?115:id.includes("register")?196:440;
+            tone(pitch,.085,.09,"triangle",master);
+            tone(pitch*1.51,.14,.04,"sine",master);
+        },
+        environment(level:number,river:number,side:number){
+            if(!ctx||!stream||!pan||!bed)return;
+            bed.gain.setTargetAtTime(level*.4,ctx.currentTime,.2);
+            stream.gain.setTargetAtTime(.28*river,ctx.currentTime,.35);
+            pan.pan.setTargetAtTime(side*.65,ctx.currentTime,.25);
+        },
 		titleBell(final: boolean) {
 			if (!master) return;
 			const root = final ? 146.83 : 196;
@@ -176,11 +192,18 @@ export function createAudio() {
 			master.gain.value = volume;
 			master.connect(ctx.destination);
 			musicGain = ctx.createGain();
-			musicGain.gain.value = music;
-			musicGain.connect(master);
+			musicGain.gain.value = music*.4;
+			musicGain.connect(ctx.destination);
+            bed=ctx.createGain();
+            bed.gain.value=.24;
+            bed.connect(ctx.destination);
+            stream=ctx.createGain();
+            stream.gain.value=0;
+            pan=ctx.createStereoPanner();
+            stream.connect(pan).connect(bed);
 			rainGain = ctx.createGain();
 			rainGain.gain.value = 0;
-			rainGain.connect(master);
+			rainGain.connect(bed);
 			const rainSrc = ctx.createBufferSource();
 			rainSrc.buffer = noiseBuf;
 			rainSrc.loop = true;
@@ -189,7 +212,10 @@ export function createAudio() {
 			rainFilter.frequency.value = 1200;
 			rainFilter.Q.value = 0.6;
 			rainSrc.connect(rainFilter).connect(rainGain);
-			rainSrc.start();
+			const water=ctx.createBiquadFilter();
+            water.type="lowpass";water.frequency.value=540;
+            rainSrc.connect(water).connect(stream);
+            rainSrc.start();
 			activeRegion = region;
 			startPads(ctx, musicGain, region);
 			return true;
@@ -197,7 +223,7 @@ export function createAudio() {
 		setVolumes(volume: number, music: number) {
 			if (master && ctx) master.gain.setTargetAtTime(volume, ctx.currentTime, 0.05);
 			if (musicGain && ctx)
-				musicGain.gain.setTargetAtTime(music, ctx.currentTime, 0.05);
+				musicGain.gain.setTargetAtTime(music*.4, ctx.currentTime, 0.05);
 		},
 		tick(
 			t: number,
@@ -205,6 +231,7 @@ export function createAudio() {
 			moving: boolean,
 			sprinting: boolean,
 			raining: boolean,
+			world?: { hearth:boolean; stride:boolean },
 		) {
 			if (!ctx || !master || !musicGain || !rainGain) return;
 			if (region !== activeRegion) {
@@ -212,11 +239,11 @@ export function createAudio() {
 				startPads(ctx, musicGain, region);
 			}
 			rainGain.gain.setTargetAtTime(raining ? 0.18 : 0, ctx.currentTime, 0.35);
-			if (moving && t >= stepAt) {
+			if (moving && (world?.stride ?? (t >= stepAt))) {
 				footstep(region, sprinting);
 				stepAt = t + (sprinting ? 0.23 : 0.34);
 			}
-			if ((region === 1 || region === 3) && t >= crackleAt) {
+			if (world?.hearth!==false && (region === 1 || region === 3) && t >= crackleAt) {
 				crackle();
 				crackleAt = t + 0.18 + Math.random() * 0.55;
 			}

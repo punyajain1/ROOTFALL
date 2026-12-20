@@ -132,3 +132,11 @@ Moved portable campaign logic into `src/campaign`. Added browser execution and I
 - Clean install with scripts disabled, strict TypeScript, Biome and 54/54 tests passed. Isolated Node playtest on 4197 preserved the seeded legacy row byte for byte. Inspected the market capture.
 - Local Wrangler preview and Chrome passed offline start, movement, Continue, door travel, backup round trip, invalid import, stale tabs, recovery, profile isolation and chat fallback.
 - Local workerd and D1 with intercepted fetches caught a redirect mode incompatibility. Switching to manual redirect handling passed simulated Groq throttling, Gemini fallback and counter exhaustion. No public deployment or live provider calls.
+
+## Interactive exploration and audio
+The existing Three.js batch helper draws the first-person glove. The inspection layer in src/client/rf_inspect.ts uses original inline illustrations, pointer dragging and accessible shortcuts. The animated press follows the campaign reply. Its practice stroke never invokes a tool. Added stride contacts, localized river noise, weather particles and cloth motion. No asset downloads.
+
+Node 24.13, clean install, TypeScript, Biome and 54/54 tests passed. Isolated 4197 Chrome run passed with zero browser errors, 510 chunks released and unchanged seeded legacy data. Inspected the market and glove captures. SwiftShader bridge p95 was 17.6 ms in one run. The other prop controls were exercised directly in the browser and the camp interaction was played in both cameras. Pages offline checks included the sound mix and backup journey. Local workerd used mock providers only. Physical GPU performance and subjective audio balance remain unverified.
+
+## High-priority control fixes
+Reproduced a delayed interaction moving the player from (0,58) to (4,58) and back. Paused movement while actions are pending and guarded idle refreshes with a movement counter. Fixed focus loss, Space and binding collisions, including recovery of older conflicting preferences. Node 24.13 clean install and check passed with 56 tests. The isolated 4197 journey passed with a delayed camp response, zero browser errors and unchanged legacy data. Offline Chrome verified cancellation via the close button, Journal conflict feedback, Space interaction, backup recovery and profile isolation. Both deployment ZIPs were rebuilt and verified.

@@ -64,6 +64,7 @@ for (const path of [
 	"src/client/rf_character_select.ts",
 	"src/client/rf_intro.ts",
 	"src/client/rf_home.ts",
+	"src/client/rf_inspect.ts",
 	"src/client/rf_sky.ts",
 	"src/client/rf_terrain.ts",
 	"src/client/rf_terrain_worker.ts",

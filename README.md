@@ -138,7 +138,15 @@ See the [Cloudflare Pages guide](docs/CLOUDFLARE_PAGES.md) to build and publish.
 
 For the separate Node and SQLite edition run `npm start` and open [the game](http://127.0.0.1:4173). Its existing saves remain separate.
 
+### Object inspection
+
+At camp, face the cups and press **F**. Drag the illustration, use **← / →**, or choose **Show detail**. Try the second cup in the abandoned house, compare the Archive register, balance the market board scale, align the Observatory ring or test the Workshop lever. These are optional close-ups. Workshop authorization still uses the separate seal action.
+
+Press **C** for first person. A gloved hand rises near physical targets. Enable the speaker on the toolbar and open **P → Sound mix** to adjust effects, ambience and music for this session.
+
 ### Controls *(customizable under `P → Controls & Keys`)*
+
+Choose an action and press a free key, including Space. Escape or leaving the button cancels the change. The guide identifies conflicts. If an older setup has duplicate keys, the default owner keeps the key when possible. Other conflicting actions fall back to their defaults.
 
 | Key | Action |
 | :--- | :--- |

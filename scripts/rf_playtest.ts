@@ -171,12 +171,39 @@ try {
 		await page.keyboard.press("Escape");
 		await page.setViewportSize({ width: 1280, height: 800 });
 
-		// Verify keyboard north + inspect warm camp cups
+		// Isolate the optional artwork from gameplay. None of these actions can send an operation.
+        const panels=await page.evaluate(async()=>{
+            const modulePath="/src/client/rf_inspect.ts";
+            const {inspect}=await import(modulePath);
+            return ["abandoned_cup","archive_register","market_board","observatory_log","workshop_press"].map(id=>{
+                const box=inspect(id,true,"",()=>{});
+                box.querySelectorAll("button")[2].click();
+                return box.querySelector("[aria-live]").textContent;
+            });
+        });
+        assert.deepEqual(panels.map((line:string)=>line.split(" ")[0]),["Three","Both","Equal","North","Practice"]);
+        // Verify keyboard north + inspect warm camp cups
 		await page.keyboard.press("n");
 		await page.waitForTimeout(250);
-		await page.keyboard.press("f");
-		await page.getByText("Two Warm Cups", {exact:true}).waitFor();
-		assert.equal(await page.locator("article").getByText(/Unlocked ability/).count(), 0);
+		const beforeInspect = await page.locator("body").getAttribute("data-pos");
+        let delayed = false;
+        await page.route("**/api/v2", async route => {
+            if (route.request().postDataJSON()?.op !== "interact_prop") return route.continue();
+            delayed = true;
+            const response = await route.fetch();
+            await page.waitForTimeout(900);
+            await route.fulfill({ response });
+        });
+        await page.keyboard.press("f");
+        await page.keyboard.down("d");
+        await page.waitForTimeout(550);
+        await page.keyboard.up("d");
+        assert.equal(await page.locator("body").getAttribute("data-pos"), beforeInspect, "No walking during a pending interaction");
+        await page.getByText("Two Warm Cups", {exact:true}).waitFor();
+		assert(delayed);
+        await page.unroute("**/api/v2");
+        assert.equal(await page.locator("body").getAttribute("data-pos"), beforeInspect);
+        assert.equal(await page.locator("article").getByText(/Unlocked ability/).count(), 0);
 		await page.screenshot({ path: `${outDir}/03_camp_cups_evidence.png` });
 		await page.keyboard.press("Escape");
 

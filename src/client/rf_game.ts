@@ -1,3 +1,4 @@
+import { inspect } from "./rf_inspect.ts";
 // Main ROOTFALL v2 browser client.
 // Orchestrates Three.js open-world streaming, adaptive laptop graphics, interiors,
 // NPC rigs, True Sight / Whisperglass / Memory Lantern / Knowledge Lens overlays,
@@ -8,6 +9,8 @@ import { device, leave, request } from "./rf_transport.ts";
 import { createAudio } from "../legacy/audio.ts";
 import {
 	bindingLabels,
+	bindingError,
+	keyName,
 	defaultBindings,
 	loadBindings,
 	saveBindings,
@@ -27,6 +30,7 @@ import {
 	buildEncounterVignette,
 	buildFindBeacon,
 	buildHeroRig,
+	buildGlove,
 	buildInteriorScene,
 	buildQuestBadge,
 	populateFloorNpcs,
@@ -143,6 +147,11 @@ const streamer = new WorldChunkStreamer(scene, (group) => {
 const distantTower = buildDistantTower();
 scene.add(distantTower);
 
+const glove=buildGlove();
+glove.hand.visible=false;
+scene.add(eyes);
+eyes.add(glove.hand);
+let reach=0;
 let hero = buildHeroRig("oxblood_wayfarer");
 let heroAppearance = "oxblood_wayfarer";
 scene.add(hero);
@@ -150,6 +159,7 @@ scene.add(hero);
 function setHeroAppearance(id: WorldSlotV2["appearanceId"]): void {
 	if (heroAppearance === id) return;
 	heroAppearance = id;
+	glove.dress(id);
 	const pos = hero.position.clone();
 	const rotY = hero.rotation.y;
 	scene.remove(hero);
@@ -225,14 +235,18 @@ try { headMotion = localStorage.getItem("rootfall.headMotion") !== "off"; } catc
 let bindings: Bindings = loadBindings();
 let captureBinding: BindingKey | "" = "";
 let activeTool: ToolAbility | "" = "";
-const soundVolume = 0.4;
-const musicVolume = 0.55;
+let soundVolume = 0.4;
+let ambience = 0.6;
+let stepDistance=0;
+document.addEventListener("visibilitychange",()=>audio.pause(document.hidden));
+let musicVolume = 0.55;
 let activeNpcTalk: NpcId | "" = "";
 let hasLegacySaves = false;
 let hasV2Saves = false;
 let lastSlots: ActionReplyV2["slots"] = [];
 let s: WorldSlotV2;
 let waiting = false;
+let movementVersion = 0;
 let pendingSteps: [number, number][] = [];
 let apiChain = Promise.resolve();
 let abortTalk: AbortController | undefined;
@@ -456,7 +470,9 @@ function apiV2(body: Record<string, unknown>, signal?: AbortSignal): Promise<Act
 }
 
 function showPanel(role: string, title: string, body: string): void {
+	captureBinding = "";
 	releaseLook();
+	panel.querySelector(".rf-examine")?.remove();
 	panel.hidden = false;
 	panel.classList.remove("wide");
 	panel.scrollTop = 0;
@@ -477,9 +493,11 @@ function addBtn(label: string, onClick: () => void, primary = false): void {
 }
 
 function closePanel(): void {
+	captureBinding = "";
 	abortTalk?.abort();
 	abortTalk = undefined;
 	activeNpcTalk = "";
+	panel.querySelector(".rf-examine")?.remove();
 	panel.hidden = true;
 	panel.classList.remove("wide");
 	inputEl.blur();
@@ -517,8 +535,9 @@ setInterval(() => {
 	if (waiting || coverOpen || previewOpen || activeIntro?.active || document.hidden || keys.size || pendingSteps.length) return;
 	apiChain = apiChain
 		.then(async () => {
-			const res = await apiV2({ op: "load" });
-			if (!waiting && res.s && res.hasV2Saves) {
+			const motionAtRequest = movementVersion;
+            const res = await apiV2({ op: "load" });
+            if (!waiting && movementVersion === motionAtRequest && !pendingSteps.length && res.s && res.hasV2Saves) {
 				const prevOpen = s.archivePassageOpen;
 				s = res.s;
 				if (!prevOpen && s.archivePassageOpen) {
@@ -712,7 +731,14 @@ function triggerInteract(): void {
 		const openProp = (sub = "") =>
 			void runOp(
 				{ op: "interact_prop", propId: target.id, sub: sub || undefined },
-				(res) => renderReplyDialog(res, (c) => openProp(c)),
+				(res) => {
+                    renderReplyDialog(res, (c) => openProp(c));
+                    const detail=inspect(target.id,firstPerson,res.role||"",()=>audio.contact(target.id));
+                    if(detail){
+                        bodyEl.before(detail);
+                        audio.contact(target.id);
+                    }
+                },
 			);
 		openProp();
 		return;
@@ -873,6 +899,27 @@ function openMenu(): void {
 	showPanel("ROOTFALL · Single Player", "Menu & Settings", hasLegacySaves ? "Original saves are preserved separately." : "Adaptive graphics, saves, audio, and controls.");
 	addBtn("Resume", closePanel, true);
 	addBtn("Graphics & Display", openGraphicsMenu);
+    addBtn("Sound mix",()=>{
+        showPanel("Settings","Sound mix","Use the speaker on the toolbar to enable audio.");
+        for(const name of ["Effects","Ambience","Music"]){
+            const label=document.createElement("label");
+            label.textContent=name;
+            label.style.display="grid";
+            const input=document.createElement("input");
+            input.type="range";input.max="100";
+            input.value=String(100*(name==="Effects"?soundVolume:name==="Ambience"?ambience:musicVolume));
+            input.oninput=()=>{
+                const level=Number(input.value)/100;
+                if(name==="Effects") soundVolume=level;
+                else if(name==="Music")musicVolume=level;
+                else ambience=level;
+                audio.setVolumes(soundVolume,musicVolume);
+                audio.environment(ambience,0,0);
+            };
+            label.append(input);bodyEl.append(label);
+        }
+        addBtn("Back",openMenu);
+    });
 	addBtn("Controls & Keys", openControlsMenu);
 	addBtn("Save Slots", openSlotsMenu);
 	const local = device;
@@ -1193,10 +1240,15 @@ function openControlsMenu(): void {
 		const btn = document.createElement("button");
 		btn.type = "button";
 		btn.textContent = bindings[k].toUpperCase();
-		btn.onclick = () => {
-			captureBinding = k;
+		btn.onblur = () => {
+            if (captureBinding !== k) return;
+            captureBinding = "";
+            btn.textContent = bindings[k].toUpperCase();
+        };
+        btn.onclick = () => {
+            btn.focus();
+            captureBinding = k;
 			btn.textContent = "…";
-			btn.focus();
 		};
 		row.append(lbl, btn);
 		grid.append(row);
@@ -1214,11 +1266,21 @@ function openControlsMenu(): void {
 // Keyboard & toolbar wiring
 const keys = new Set<string>();
 window.addEventListener("keydown", (e) => {
-	const k = e.key.toLowerCase();
+	const k = keyName(e.key);
 	if (captureBinding) {
 		e.preventDefault();
-		if (k !== "escape") {
-			bindings[captureBinding] = k === " " ? "space" : k;
+		if (e.repeat) return;
+        if (k !== "escape") {
+            const issue = bindingError(bindings, captureBinding, k);
+            if (issue) {
+                const warning = bodyEl.querySelector("[role=alert]") ?? document.createElement("div");
+                warning.setAttribute("role","alert");
+                warning.textContent = issue;
+                bodyEl.prepend(warning);
+                panel.scrollTop = 0;
+                return;
+            }
+            bindings[captureBinding] = k;
 			saveBindings(bindings);
 			syncHudKeys();
 		}
@@ -1235,7 +1297,12 @@ window.addEventListener("keydown", (e) => {
 		return;
 	}
 	if (e.target instanceof HTMLElement && e.target.matches("input,textarea,select")) return;
-	if (e.repeat) return;
+	if (k === "space" && panel.hidden && Object.values(bindings).includes(k)) e.preventDefault();
+    if (!panel.hidden && (k==="arrowleft"||k==="arrowright")) {
+        const control=panel.querySelectorAll<HTMLButtonElement>(".rf-examine button")[k==="arrowleft"?0:1];
+        if(control){e.preventDefault();control.click();return;}
+    }
+    if (e.repeat) return;
 	if (k === bindings.map) return openMap();
 	if (k === bindings.journal) return openJournal();
 	if (k === "b") return openBoard();
@@ -1256,8 +1323,12 @@ window.addEventListener("keydown", (e) => {
 	else if (k === bindings.interact) triggerInteract();
 	else keys.add(k);
 });
-window.addEventListener("keyup", (e) => keys.delete(e.key.toLowerCase()));
-window.addEventListener("blur", () => {keys.clear(); releaseLook();});
+window.addEventListener("keyup", (e) => keys.delete(keyName(e.key)));
+window.addEventListener("blur", () => {
+    keys.clear();
+    releaseLook();
+    if (captureBinding) openControlsMenu();
+});
 
 reqEl("#journal").onclick = () => openJournal();
 reqEl("#roads").onclick = openMap;
@@ -1370,7 +1441,7 @@ function animate(now: number): void {
 	}
 
 	const key = (k: string) => Number(keys.has(k));
-	const canMove = !coverOpen && !activeIntro?.active && panel.hidden && !crossingDoor;
+	const canMove = !waiting && !coverOpen && !activeIntro?.active && panel.hidden && !crossingDoor;
 	let distance = 0;
 	if (canMove) {
 		if (zoomGoal !== undefined && !firstPerson) {
@@ -1405,6 +1476,7 @@ function animate(now: number): void {
 			const prevX = s.x;
 			const prevZ = s.z;
 			if (movePlayerV2(s, dx, dz)) {
+				movementVersion++;
 				pendingSteps.push([s.x - prevX, s.z - prevZ]);
 				if (pendingSteps.length >= 16) flushSteps();
 				distance = Math.hypot(s.x - prevX, s.z - prevZ);
@@ -1413,7 +1485,17 @@ function animate(now: number): void {
 			}
 		}
 		audio.setVolumes(soundVolume, musicVolume);
-		audio.tick(elapsed, 0, len > 0 && !stargazing, Boolean(key(bindings.sprint)), s.weather === "rain" && s.floorId === "surface");
+		const outside=s.floorId==="surface";
+        const bank=riverCenterZ(s.x)-s.z;
+        const river=outside?Math.max(0,1-Math.abs(bank)/11):0;
+        const camp=outside && Math.hypot(s.x,s.z-58)<7;
+        const market=outside && Math.hypot(s.x,s.z-4)<9;
+        const region=outside?(camp||river>0.64?1:market?4:5):interiorRegionId;
+        audio.environment(ambience,river,-Math.sin(angle)*Math.sign(bank));
+        stepDistance+=distance;
+        const contact=stepDistance>=0.94;
+        if(contact)stepDistance%=0.94;
+        audio.tick(elapsed,region,distance>0,Boolean(key(bindings.sprint)),s.weather==="rain"&&outside,{hearth:camp||!outside,stride:contact});
 	}
 
 	const titleCam = reel?.(dt);
@@ -1455,6 +1537,7 @@ function animate(now: number): void {
 		else if (part.kind === "hand_m") part.obj.rotation.z = titleCam && s.towerAuditComplete ? -1.2 : titleCam?.tolls ? 0 : -elapsed * 0.08;
 		else if (part.kind === "hand_h") part.obj.rotation.z = titleCam && s.towerAuditComplete ? 2.8 : titleCam?.tolls ? -titleCam.tolls * Math.PI / 6 : -elapsed * 0.015;
 		else if (part.kind === "ring") part.obj.rotation.y = elapsed * 0.35;
+		else if (part.kind === "cloth") part.update?.(reduceMotion.matches || graphics.config().id==="low" ? 0 : elapsed);
 		else if (part.kind === "embers") part.update?.(reduceMotion.matches ? 0 : elapsed);
 		else if (part.kind === "flame") {
 			if (part.obj instanceof T.PointLight) {
@@ -1535,7 +1618,12 @@ function animate(now: number): void {
 		const velocity = Math.max(0, travel - Math.hypot(targetX - rig.position.x, targetZ - rig.position.z));
 		rig.userData.phase = (rig.userData.phase ?? 0) + velocity * 3.2;
 		gait(rig, rig.userData.phase, Math.min(1, velocity / dt));
-		const facing = travel > 0.25 ? Math.atan2(dx, dz) : Math.atan2(s.x - rig.position.x, s.z - rig.position.z);
+		const nearby=Math.hypot(s.x-rig.position.x,s.z-rig.position.z)<7;
+        const gesture=nearby&&!reduceMotion.matches&&travel<0.2;
+        const rhythm=elapsed*2.1+id.charCodeAt(0);
+        rig.rotation.z=T.MathUtils.damp(rig.rotation.z,gesture?Math.sin(rhythm)*0.016:0,6,dt);
+        rig.rotation.x=T.MathUtils.damp(rig.rotation.x,gesture&&activeNpcTalk===id?0.06+Math.sin(rhythm*2)*0.04:0,7,dt);
+        const facing = travel > 0.25 ? Math.atan2(dx, dz) : Math.atan2(s.x - rig.position.x, s.z - rig.position.z);
 		const delta = facing - rig.rotation.y;
 		rig.rotation.y += Math.atan2(Math.sin(delta), Math.cos(delta)) * (1 - Math.exp(-8 * dt));
 	}
@@ -1616,7 +1704,20 @@ function animate(now: number): void {
 			.lerp(new T.Color(0x060e16), isSurface && !fp ? night : 0);
 		if (scene.background instanceof T.Color) scene.background.copy(scene.fog.color);
 	}
-	motes.visible = !fp || !stargazing;
+	const wet=isSurface&&s.weather==="rain";
+    moteMat.color.setHex(wet?0xb0dce9:0xffdf8c);
+    const dust=moteGeo.getAttribute("position");
+    const count=Math.round(240*cfg.particleRatio);
+    moteGeo.setDrawRange(0,count);
+    if(!reduceMotion.matches){
+        for(let i=0;i<count;i++){
+            const y=dust.getY(i)+dt*(wet?-7:0.12+0.07*Math.sin(elapsed+i));
+            dust.setY(i,(y+6)%6);
+            dust.setX(i,dust.getX(i)+dt*(wet?0.5:0.18)*Math.sin(elapsed*0.75+i%5));
+        }
+        dust.needsUpdate=true;
+    }
+    motes.visible = !fp || !stargazing;
 	motes.position.set(camFocusX, (titleCam?.height ?? s.y) + Math.sin(elapsed * 0.7) * 0.35, camFocusZ);
 	moteMat.opacity = isSurface ? cfg.particleRatio * 0.65 : interiorRegionId === 7 ? 0.34 : 0.24;
 
@@ -1708,7 +1809,17 @@ function animate(now: number): void {
 
 	// Interactive prompt & floating marker (live key binding!)
 	const target = playing ? interactionTarget() : undefined;
-	reticle.classList.toggle("ready",Boolean(target));
+	const reaching=fp && target && target.kind!=="npc" ? 1:0;
+    reach=reduceMotion.matches?reaching:T.MathUtils.damp(reach,reaching,12,dt);
+    glove.hand.visible=fp&&playing&&!stargazing&&reach>.01;
+    if(glove.hand.visible){
+        const span=.32*Math.tan(eyes.fov*Math.PI/360);
+        const sway=reduceMotion.matches?0:Math.sin(stride)*walkWeight*.008;
+        glove.hand.scale.setScalar(Math.min(1,eyes.aspect)*span/.232);
+        glove.hand.position.set(span*Math.min(1.14,eyes.aspect*.64),span*(-1.56+.84*reach)+sway,-.32);
+        glove.hand.rotation.set(.32,.57,.14,"YXZ");
+    }
+    reticle.classList.toggle("ready",Boolean(target));
 	promptEl.hidden = !target;
 	if (target) {
 		const key = bindings.interact.toUpperCase();

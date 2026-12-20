@@ -38,12 +38,52 @@ try {
 	await page.getByText("Skip Intro").click();
 	await page.waitForTimeout(500);
 	console.log("Started offline");
+	await page.locator("#sound").click();
+	await page.keyboard.press("p");
+	await page.getByText("Sound mix", { exact: true }).click();
+	assert.equal(await page.locator("#body input[type=range]").count(), 3);
+	await page.keyboard.press("Escape");
 	await page.keyboard.press("n");
-	await page.keyboard.press("f");
+	const interact = page
+		.locator(".rf-bind-row")
+		.filter({ hasText: "Interact" })
+		.locator("button");
+	const remap = async () => {
+		await page.keyboard.press("p");
+		await page.getByText("Controls & Keys", { exact: true }).click();
+		await interact.click();
+	};
+	await remap();
+	await page.locator("#close").click();
+	await page.keyboard.press("j");
+	await page.locator("article h2").getByText("Field Notes").waitFor();
+	await page.keyboard.press("Escape");
+	await remap();
+	await page.keyboard.press("j");
+	await page.getByText(/Already used by Journal/).waitFor();
+	await page.keyboard.press("Space");
+	assert.equal(await interact.innerText(), "SPACE");
+	await page.keyboard.press("Escape");
+	await page.keyboard.press("Space");
 	await page.getByText("Two Warm Cups", { exact: true }).waitFor();
+	await page.getByText("Show detail", { exact: true }).click();
+	await page.getByText(/stamp catches/).waitFor();
+	await page.keyboard.press("Escape");
+	await remap();
+	await page.keyboard.press("f");
 	await page.keyboard.press("Escape");
 	await page.keyboard.press("c");
 	await page.waitForSelector('body[data-view="first"]');
+	await page.waitForTimeout(500);
+	await page.screenshot({ path: "/tmp/rf-reach.png" });
+	await page.keyboard.press("f");
+	await page.waitForSelector(".rf-examine");
+	for (let i = 0; i < 4; i++) await page.keyboard.press("ArrowRight");
+	await page.getByText(/stamp catches/).waitFor();
+	await page.waitForTimeout(400);
+	await page.screenshot({ path: "/tmp/rf-hands.png" });
+	await page.keyboard.press("Escape");
+	assert.equal(await page.locator(".rf-examine").count(), 0);
 	await page.keyboard.down("d");
 	await page.waitForTimeout(250);
 	await page.keyboard.up("d");

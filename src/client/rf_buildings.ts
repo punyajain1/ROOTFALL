@@ -88,7 +88,7 @@ diffuseColor.a *= .085 * falloff * falloff;`)}`;
 	return beam;
 }
 
-function dressMarket(group: T.Group, solid: Block[], lit: Block[], random: () => number) {
+function dressMarket(animated: AnimatedPart[], group: T.Group, solid: Block[], lit: Block[], random: () => number) {
 	const positions: number[] = [];
 	const colors: number[] = [];
 	const fruit: Block[] = [];
@@ -207,6 +207,18 @@ function dressMarket(group: T.Group, solid: Block[], lit: Block[], random: () =>
 	const awnings = new T.Mesh(clothGeo, new T.MeshLambertMaterial({ vertexColors: true, side: T.DoubleSide }));
 	awnings.castShadow = awnings.receiveShadow = true;
 	group.add(awnings);
+    const hem=clothGeo.getAttribute("position");
+    let last=-1;
+    animated.push({obj:awnings,kind:"cloth",update(t){
+        const frame=Math.floor(t*24);
+        if(last===frame)return;
+        last=frame;
+        for(let i=0;i<hem.count;i++){
+            const y=positions[3*i+1], edge=Math.max(0,2.56-y);
+            hem.setZ(i,positions[3*i+2]+(t?edge*0.22*Math.sin(t*2.7+positions[i*3]*1.3):0));
+        }
+        hem.needsUpdate=true;
+    }});
 	const produce = new T.InstancedMesh(
 		new T.IcosahedronGeometry(1, 0),
 		new T.MeshLambertMaterial(),
@@ -264,6 +276,7 @@ function makeBatch(solid: Block[], lit: Block[], parent: T.Group, shadow = true)
 export type AnimatedPart = {
 	obj: T.Object3D;
 	kind:
+		| "cloth"
 		| "wheel"
 		| "windmill"
 		| "hand_m"
@@ -526,7 +539,7 @@ export function buildLocationExterior(
 			animated.push({ obj: wellWater, kind: "well" });
 			for (const sx of [-1.25, 1.25]) b(sx, 1.55, 0, 0.18, 1.8, 0.18, TIMBER);
 			b(0, 2.45, 0, 2.85, 0.22, 0.28, OAK);
-			dressMarket(group, solid, lit, rand);
+			dressMarket(animated, group, solid, lit, rand);
 			// Notice board at (4.8, 2.5) relative to market (0,4)
 			b(4.3, 1.0, 2.5, 0.16, 2.0, 0.16, TIMBER);
 			b(5.3, 1.0, 2.5, 0.16, 2.0, 0.16, TIMBER);
@@ -781,6 +794,36 @@ export function buildInteriorScene(floorId: FloorId): InteriorBuild {
 }
 
 /** Build detailed 2u voxel hero tailored to the chosen Traveler archetype! */
+// A single batch in camera space. The wrist points toward the bottom right.
+export function buildGlove() {
+    const hand=new T.Group();
+    const pieces:Block[]=[
+        [0,0,.105,.102,.083,.155,0x882932],
+        [0,.038,.115,.028,.014,.135,0x562237],
+        [0,0,.037,.112,.09,.038,0x44252a],
+        [0,0,.025,.114,.092,.009,BRASS],
+        [0,0,.054,.114,.092,.006,BRASS],
+        [0,.049,.04,.025,.01,.023,0xf2b557,.0,.78],
+        [0,0,-.016,.094,.057,.081,0x844329],
+        [0,.028,-.016,.076,.009,.059,0x683728],
+        [-.053,-.008,-.039,.029,.037,.06,0x995333,0,.36],
+    ];
+    for(let i=0;i<4;i++){
+        const x=.023*(i-1.5),z=-.083+Math.abs(i-1)*.009;
+        pieces.push([x,.006,z+.014,.021,.031,.049,0x9b5734],
+            [x,-.002,z-.015,.02,.027,.024,0x78402a],
+            [x,.021,z+.02,.018,.006,.014,0xbd7945]);
+    }
+    const [mesh]=makeBatch(pieces,[],hand,false);
+    const tint=new T.Color();
+    return {hand, dress(id:TravelerAppearanceId){
+        const arch=TRAVELER_ARCHETYPES.find(a=>a.id===id)??TRAVELER_ARCHETYPES[0];
+        mesh.setColorAt(0,tint.setHex(arch.cloak));
+        mesh.setColorAt(1,tint.setHex(arch.trim));
+        if(mesh.instanceColor)mesh.instanceColor.needsUpdate=true;
+    }};
+}
+
 export function buildHeroRig(appearanceId: TravelerAppearanceId = "oxblood_wayfarer"): T.Group {
 	const arch =
 		TRAVELER_ARCHETYPES.find((a) => a.id === appearanceId) ||

@@ -49,3 +49,11 @@
 - [x] Static landing and game, offline cache, browser campaign worker, IndexedDB slots, backup, restore and stale-tab protection. Node compatibility and SQLite isolation retained.
 - [x] Optional chat-only Pages Function with D1 counters, provider fallback and offline replies. Tested locally in Chrome and workerd using simulated providers.
 - [ ] Publish to the chosen production hostname, verify offline updates in Safari and Firefox, and test opt-in live dialogue with production bindings. See [release guide](docs/CLOUDFLARE_PAGES.md).
+
+## Interactive exploration
+- [x] Contextual first-person hand, optional close-ups in both cameras for cups, register, scale, press and observatory. Wind at market awnings, moving rain and dust, conversational gestures, positional river audio and mix controls.
+- [ ] Evaluate physical laptop frame pacing, speaker balance and touch ergonomics. Additional exploration ideas include animated drawers, wind in trees and a persistent observatory discovery.
+
+## Controls and movement
+- [x] Cancel key capture on exit, reject duplicate and reserved bindings, repair existing conflicts and handle Space consistently.
+- [x] Prevent movement snapback under delayed interactions. Regression coverage includes the camp inspection with a delayed reply.
