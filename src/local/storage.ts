@@ -1,3 +1,5 @@
+import {validEconomy} from "../campaign/ledger.ts";
+import {validCourt,validEvent} from "../shared/rf_court.ts";
 import {
 	CAMPAIGN_ID,
 	SCHEMA_VERSION,
@@ -55,6 +57,26 @@ export function decodeBackup(raw: string): SaveBookV2 {
 					!LOCATIONS.some((l) => l.interiorFloor === s.floorId))
 			)
 				invalid();
+			if (s.trial) {
+				const t = s.trial;
+				if (
+					i !== 3 || !Number.isSafeInteger(s.coins)||s.coins<0||s.coins>1000000||(t.court?.economy!==undefined&&!validEconomy(t.court.economy))||
+					!t.parked ||
+					(t.court?.street?.cell && (s.floorId!=="int_guard_station"||s.coins!==0))||t.parked.trial || (t.court!==undefined&&!validCourt(t.court)) ||
+ (t.reign!==undefined && !["throne","regent","free"].includes(t.reign)) ||
+ (t.decree!==undefined && !["posts","assembly"].includes(t.decree)) ||
+					!Array.isArray(t.tokens) ||
+					t.tokens.length > 10 ||
+					!t.tokens.every((x) => typeof x === "string") ||
+					!Number.isFinite(t.next) ||
+					typeof t.report !== "string"
+				)
+					invalid();
+				const nested = createEmptyBookV2();
+				nested.active = 3;
+				nested.slots[3] = t.parked;
+				decodeBackup(JSON.stringify(nested));
+			}
 			const base = freshV2(i);
 			for (const key of Object.keys(base) as (keyof typeof base)[]) {
 				if (
@@ -98,7 +120,11 @@ export function decodeBackup(raw: string): SaveBookV2 {
 			}
 			for (const actor of Object.values(s.actors)) {
 				if (
-					!Array.isArray(actor.memories) ||
+					!Array.isArray(actor.memories) ||actor.memories.length>20||actor.memories.some(m=>!m||typeof m.text!=="string"||typeof m.source!=="string"||!Number.isFinite(m.at)||typeof m.reliable!=="boolean"||
+ (m.eventId!==undefined&&!validEvent(m.eventId))||(m.root!==undefined&&!validEvent(m.root))||
+ (m.importance!==undefined&&![0,1,2,3].includes(m.importance))||
+ (m.confidence!==undefined&&(!Number.isInteger(m.confidence)||m.confidence<0||m.confidence>100))||
+ (m.decision!==undefined&&(typeof m.decision!=="string"||m.decision.length>240)))||
 					!Array.isArray(actor.history) ||
 					!Array.isArray(actor.knownFacts)
 				)

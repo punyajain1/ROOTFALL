@@ -3,7 +3,8 @@ import type { ActionReplyV2 } from "../shared/rf_types.ts";
 export type Device = {
 	backups: (hasSave: boolean) => HTMLElement[];
 	live: () => boolean;
-	toggle: () => void;
+	mode:()=>string;
+ configure:(access:import("../local/personal.ts").Access|"shared"|null)=>void;
 };
 
 export const device: Device | undefined = undefined;

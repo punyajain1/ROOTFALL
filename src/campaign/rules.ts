@@ -1,7 +1,16 @@
+import {specialist,positionAt} from "../shared/rf_specialists.ts";
+import {fight} from "../shared/rf_court.ts";
+import {advanceCombat,advanceTrail,combat,work,contract} from "./contracts.ts";
+import {admitted,canRide,ties} from "../shared/rf_court.ts";
+import {sworn,records} from "../shared/rf_dominion.ts";
 // Shared single-player rules engine for ROOTFALL v2.
 // Validates proximity, floor, permissions, resources, costs, proof rules, and idempotency.
 // Never grants access from rumors, player theories, journal guesses, or model output.
 
+import {business} from "./business.ts";
+import {street,props,treasury,expose} from "./street.ts";
+import {updateKingdom} from "./dominion.ts";
+import {audience,updateTrial,startTrial} from "./crossing.ts";
 import {
 	ENCOUNTER_DEFS,
 	FIND_DEFS,
@@ -242,9 +251,10 @@ export function advanceSimulationV2(
 		deltaSec > 0
 			? Math.min(deltaSec, 300) // Bound catch-up after long inactivity!
 			: Math.max(0, Math.min(300, (nowMs - (s.lastTickMs || nowMs)) / 1000));
-	s.lastTickMs = nowMs;
-	const completedTasks: string[] = [];
-	if (rawDt < 0.25 && deltaSec <= 0) return { changed: false, completedTasks };
+	const encounter=fight(s);
+ const completedTasks: string[] = [];
+	if (!encounter&&rawDt < 0.25 && deltaSec <= 0) return { changed: false, completedTasks };
+ s.lastTickMs=nowMs;
 
 	s.simTime = Math.round((s.simTime + rawDt) * 100) / 100;
 	s.clockHour = (s.clockHour + rawDt / 120) % 24;
@@ -254,7 +264,7 @@ export function advanceSimulationV2(
 	// Move autonomous surface NPCs along their daily route graphs
 	for (const def of NPC_DEFS) {
 		const actor = s.actors[def.id];
-		if (!actor) continue;
+		if (!actor || (s.trial && ((def.id==="ash"&&s.trial.court?.street?.exposure===4&&actor.activity==="Following a warrant")||sworn(s,def.id)||(def.id==="isolde"&&s.trial.court?.inquiry)||actor.activity==="Guarding the bridge"||def.id==="bram"||def.id==="cedric"||def.id==="aldric"))) continue;
 		const pose = scheduledActorPose(def.id, s.simTime);
 		actor.activity = pose.label;
 		if (def.floorId === "surface") {
@@ -264,7 +274,8 @@ export function advanceSimulationV2(
 	}
 
 	// Process delayed scheduled tasks (idempotent via appliedEventIds!)
-	let changed = rawDt >= 15;
+	if(encounter)advanceCombat(s,encounter);
+ let changed = updateTrial(s) || !!encounter || rawDt >= 15;
 	for (const task of s.tasks) {
 		if (task.status !== "pending") continue;
 		if (s.simTime > task.expiresAt) {
@@ -487,7 +498,53 @@ export async function runAction(
 		);
 	};
 
-	if (op === "intro_seen") {
+	if(op==="crossing_trial"){
+        if(payload.expectedRev!==s.rev)throw Error("Reload this journey.");
+        startTrial(s,payload.mode==="exit");
+ if(s.trial&&typeof payload.scenario==="number")street(s).seed=payload.scenario;
+        return {s,line:s.lead};
+    }
+	if(s.trial?.court?.street?.cell&&!["walk","tick","interact_prop","intro_seen"].includes(op))throw Error("Use the guard register or wait for release.");
+ const enemy=fight(s);
+ if(!enemy&&op==="interact_prop"&&payload.propId==="skirmish"&&s.trial)return {s,line:"Encounter over."};
+ if(enemy&&op!=="tick"&&op!=="walk"){
+ if(op!=="interact_prop"||payload.propId!=="skirmish"||payload.expectedRev!==s.rev)throw Error("Resolve the encounter first.");
+ return combat(s,enemy,String(payload.sub));
+ }
+ if(s.trial && op==="interact_prop"){
+		const key=String(payload.propId);
+		const worker=specialist(key);
+ if(worker){
+ const point=positionAt(worker,s.clockHour);
+ if(payload.expectedRev!==s.rev||s.floorId!=="surface"||!(Math.hypot(s.x-point.x,s.z-point.z)<=3))throw Error("Move closer and review the offer.");
+ return contract(s,key,String(payload.sub||"q_board"));
+ }
+ if(!nearProp(key) || !Object.hasOwn(records,key))throw Error("Record out of reach.");
+		const record=records[key];
+		if(!record)throw Error("Unknown record.");
+		const [id,hint,label]=record;
+		const actor=s.actors[id];
+		const complete=actor.knownFacts.includes("proxy_seal")||sworn(s,id);
+		const title=`${NPC_BY_ID[id].name} · ${ties[id][0]}`;
+		const extra=props(s,key), detained=street(s).cell;
+ if(typeof payload.sub==="string"&&payload.sub.startsWith("q_")){
+ if(payload.expectedRev!==s.rev)throw Error("Review the current terms.");
+ return contract(s,key,payload.sub);
+ }
+ const options=[...detained?[]:work(s,key),...extra.map(({id,label})=>({id,label}))];
+ const match=extra.find(x=>x.id===payload.sub);
+ if(match&&payload.expectedRev===s.rev)return {s,title,line:match.run()};
+ if(complete||detained)return {s,title,line:detained?"Choose a release or wait for parole.":"This office already recognizes your papers.",choices:options};
+		if(!payload.sub)return {s,title,role:"Unattended record",line:hint,choices:[{id:"alter",label},...options]};
+		if(payload.sub!=="alter"||payload.expectedRev!==s.rev||s.trial.heat===2)throw Error("Amendment refused.");
+		expose(s,`paper_${key}`,`Amendment detected at ${title}`);
+ actor.knownFacts.push("proxy_seal","studied_duty","forged_record");
+		s.trial.report=`${NPC_BY_ID[id].name} now recognizes your papers. One endorsement waived.`;
+		updateKingdom(s);
+		return {s,title,line:s.trial.report,soundCue:"The ink dries."};
+	}
+    if(s.trial && !["walk","actor_action","tick","intro_seen","door","fast_travel"].includes(op))throw Error("Return to free exploration in the menu first.");
+    if (op === "intro_seen") {
 		s.introSeen = true;
 		return { s, line: "" };
 	}
@@ -543,16 +600,23 @@ export async function runAction(
 		const steps = payload.steps as [number, number][];
 		for (const [dx, dz] of steps) {
 			if (Math.hypot(dx, dz) > 0.62) throw Error("Step too large");
-			movePlayerV2(s, dx, dz);
+			if(fight(s))break;
+ const x=s.x,z=s.z;
+ if(movePlayerV2(s, dx, dz))advanceTrail(s,Math.hypot(x-s.x,z-s.z));
 		}
 		discoverChunks(s);
+ if(s.trial&&street(s).exposure>=4)updateKingdom(s);
 		return { s, line: "" };
 	}
 
 	if (op === "door") {
+ if(s.trial)street(s).hidden=0;
 		const loc = doorAt(s.x, s.z, s.floorId);
 		if (!loc) throw Error("No door in reach");
 		if (s.floorId === "surface") {
+            if(s.trial&&loc.id==="memory_house"&&!treasury(s))return {s,role:"Sealed Threshold",title:"Treasury · Memory House",line:"Use an Archive-backed inspector cloak, press a dispatch decree, change the market tax roll, divert Bram’s patrol or buy Vex’s testimony. Watch J for shift gaps."};
+ if(s.trial && loc.id==="clock_tower" && !admitted(s))
+                return {s,role:"Sealed Threshold",title:"The royal lock",line:"Secure three institutions and have Aldric draft the succession clause."};
 			if (
 				loc.id === "clock_tower" &&
 				!s.sandbox &&
@@ -603,9 +667,12 @@ export async function runAction(
 	}
 
 	if (op === "fast_travel") {
+ if(s.trial?.court?.economy?.active?.some(a=>a.key.startsWith("dorian")&&a.step===1))return {s,line:"Escort in progress. Walk to the next checkpoint or abandon at the board."};
+ if(s.trial){const v=street(s);v.hidden=0;if(v.exposure>=3&&!v.flags.includes("cloak"))return {s,line:"Denied · Wanted. Visit Lina or find an inspector cloak at the guard station."}}
 		const target = String(payload.locationId || "") as LocationId;
 		const loc = LOCATION_BY_ID[target];
 		if (!loc) throw Error("Unknown destination");
+		if(s.trial && (!loc.fastTravel || !canRide(s) || s.trial.heat===2))return {s,line:"Denied · Secure Lina’s healer route or Vale’s dispatch seal and wait for alarms to clear."};
 		if (!s.sandbox && !s.discoveredLocations.includes(target)) {
 			return {
 				s,
@@ -629,7 +696,7 @@ export async function runAction(
 		}
 		s.floorId = "surface";
 		s.x = loc.x;
-		s.z = loc.z + (loc.hasInterior ? 2.4 : 0);
+		s.z = loc.z + (s.trial && target==="market" ? 4 : loc.hasInterior ? 2.4 : 0);
 		s.y = heightAt(s.x, s.z, "surface");
 		discoverChunks(s);
 		return { s, line: `Traveled to ${loc.name}.` };
@@ -1309,7 +1376,29 @@ export async function runAction(
 		if (!def) throw Error("Unknown actor");
 		if (!nearActor(actorId)) throw Error(`${def.name} is out of reach`);
 
-		if (action === "warn") {
+		if(s.trial){
+ if(["settle_bond","pledge_bond","honor","shelter","contract","supply","diversion","witness_fee","ratify","clemency","repeal"].includes(action)||action.startsWith("vote_")){
+ if(payload.expectedRev!==s.rev)throw Error("Review the current terms.");
+ }
+ if(["listen_in","snatch","lift"].includes(action)){
+ const a=s.actors[actorId],dx=a.x-s.x,dz=a.z-s.z;
+ if(payload.expectedRev!==s.rev||typeof payload.facing!=="number"||!Number.isFinite(payload.facing)||Math.hypot(dx,dz)>.6&&dx*Math.sin(payload.facing)+dz*Math.cos(payload.facing)<0)throw Error("Face the agent and try again.");
+ }
+ if(action.startsWith("q_")){
+ if(payload.expectedRev!==s.rev)throw Error("Review the current terms.");
+ return contract(s,actorId,action);
+ }
+ if(action.startsWith("coin_")){
+ if(payload.expectedRev!==s.rev)throw Error("Review the current terms.");
+ return business(s,actorId,action);
+ }
+ const reply=audience(s,actorId,action||"greet");
+ if(!reply) return {s,line:"The watch is gathering at the Disputed Crossing."};
+ reply.choices.unshift(...work(s,actorId));
+ reply.choices.push({id:"coin_open",label:"Private business · crowns and favors"});
+ return reply;
+ }
+ if (action === "warn") {
 			if (!s.warnedActors.includes(actorId)) {
 				s.warnedActors.push(actorId);
 				s.actors[actorId].warned = true;

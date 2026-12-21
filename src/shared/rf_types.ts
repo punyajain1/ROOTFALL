@@ -184,7 +184,7 @@ export type ActorState = {
 	trust: number;
 	suspicion: number;
 	mood: "warm" | "watchful" | "guarded" | "troubled";
-	memories: { at: number; source: string; text: string; reliable: boolean }[];
+	memories: { eventId?:string; root?:string; importance?:number; confidence?:number; decision?:string; at: number; source: string; text: string; reliable: boolean }[];
 	history: string[];
 	warned: boolean;
 	disagreedWith?: NpcId;
@@ -250,6 +250,7 @@ export type InvestigationState = {
 };
 
 export type WorldSlotV2 = {
+ trial?:import("../campaign/crossing.ts").Trial;
 	campaign: "rootfall-v2";
 	schemaVersion: 2;
 	generatorVersion: 1;

@@ -1,6 +1,21 @@
 # ROOTFALL • Single player
 [x] verified • [ ] external/optional. See docs/BRIEF.md for the full acceptance criteria.
 
+- [x] [Field encounters](docs/CROWNS.md#hunting-and-ambushes) • Five contract routes, real-time attacks, shield blocks and dodges in both views, wagon protection, saved progress, failure and recovery.
+
+- [x] [Six specialists](docs/CROWNS.md#six-specialists) • 12 economy-dependent jobs, scripted schedules, reputation pay, proximity, journal directions, escort wagon and return markers.
+- [x] [Paid contracts](docs/CROWNS.md#paid-contracts) • Market board, patron offers, rush rates, daily rotation, two tracked jobs, hunt and seal choices, payroll robbery, competing tax buyers and reserved payments.
+- [x] Offline updates • Activate complete releases while a previous tab is open, refresh the landing page and preserve local saves.
+- [x] Opening • Crossing-first landing page, title, illustrated guide and interactive prologue. Clock Tower Mystery remains separately accessible.
+- [x] Crossing trial • validated dialogue proposals, status and fallback, four routes, two cargo orders, watch alarms, three local outcomes and Sandbox restoration
+- [x] Kingdom • All 18 agents, ten editable records, sponsorship, warnings, map travel, tower succession and council orders.
+- [x] Seven seats • Four independents, 18 roles, contact graph, delayed gossip, recoverable audits, treasury, quorum and council ledger. See [handoff](docs/KINGDOM_IMPLEMENTATION_PLAN.md).
+- [x] Ranked actor memory, source-linked reports, loyalty decisions, guild prices and ratification. Personal Groq and Gemini keys tested with browser mocks.
+- [x] [Crowns and corruption](docs/CROWNS.md) • Personal wallets, jobs, counteroffers, private markets, payroll, witnessed payments and ROOT fiscal policies.
+- [x] The missing key • Tavern lead, competing bargains, delayed watch report and J ledger follow-up.
+- [x] [Single-player sandbox](docs/SINGLE_PLAYER_SANDBOX.md) • Playable bonds, intelligence ledger, contracts, shift events, Treasury routes, stealth actions, custody, seeded variants and ROOT laws.
+- [ ] Extend individual negotiations, visible patrols, meeting routines, costume feedback and stealth perception. Run first-time player sessions.
+- [ ] Blind playtest each kingdom route, including navigation to roaming officers. Verify live providers and laptop GPU performance separately.
 - [x] Baseline • Village, Notice board, Secret cellar (`Lantern seal`), chimney smoke, well shimmer, first quest, saves, MCP, traces, automated tests
 - [x] P0 mock/offline • Multi-provider gateway routing, quotas, per-session cache, streaming, isolation, abort/timeout, SQLite budgets, optional `embedRemote()` hook and fallback
 - [ ] P0 external • Live verification of Groq, Gemini, OpenRouter (`:free`), Ollama, compatible endpoints, neural embeddings and Langfuse/OTLP collector (requires operator keys in `.env`)

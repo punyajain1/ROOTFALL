@@ -3,7 +3,7 @@
 <head><link rel="icon" href="/lantern.svg">
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<title>ROOTFALL · The Clock Tower Mystery</title>
+<title>ROOTFALL · The Unbound Kingdom</title>
 <style>
 *{box-sizing:border-box}
 :root{
@@ -389,6 +389,28 @@ body[data-view="sky"] #reticle{opacity:.5}
  body[data-view="sky"] #view-tools{right:18px}
  #star-label{bottom:7%}
 }
+.rf-network{max-height:52dvh;overflow:auto;padding-right:6px}
+.rf-network button{display:block;width:100%;text-align:left;margin:4px 0;padding:9px;font-size:14px}
+.rf-network button:disabled{opacity:1;cursor:default}
+.rf-network small{display:block;white-space:pre-line;line-height:1.45;color:#cfbc9a}
+.rf-network strong{display:block;margin-bottom:4px}
+.rf-council{white-space:normal}
+.rf-seats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:10px}
+.rf-seats section{background:#0a1515c9;border:1px solid #a37c425c;padding:0 14px 4px}
+.rf-seats h4{margin:12px 0;color:#f3ce87;letter-spacing:1px}
+.rf-seats summary{font-size:15px}
+.rf-council .rf-warning{color:#ffc08d}
+.rf-council h4.sworn{color:#88dfc3}
+.rf-council details{border-top:1px solid #84603e66;padding:8px 0}
+.rf-council summary{cursor:pointer}
+.rf-council p{white-space:pre-line;font-size:15px}
+.rf-network .sworn strong,.rf-council .sworn{color:#88dfc3}
+.rf-network .ready strong,.rf-council .ready{color:#ffd58b}
+#skirmish{position:fixed;bottom:12%;left:50%;transform:translateX(-50%);z-index:4;width:min(94vw,455px);padding:10px;text-align:center;background:#07100ff2;border:3px double var(--rf-map-rim);color:var(--rf-glint);font:16px var(--rf-font);box-shadow:0 8px 22px #0009}
+#skirmish div{margin:6px;color:#fff1cd;font-style:italic}
+#skirmish #combat-time{height:3px;background:#ecc478;transform-origin:left;margin:6px 2%}
+#skirmish button:disabled{opacity:.52}
+#skirmish button{width:31%;margin:1%;padding:7px 1px;text-transform:capitalize}
 </style>
 <script type="importmap">{"imports":{"n8ao":"/n8ao.js","postprocessing":"/postprocessing.js","three":"/three.module.js","three/examples/jsm/":"/three/"}}</script>
 </head>

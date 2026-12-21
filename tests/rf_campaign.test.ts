@@ -305,7 +305,7 @@ test("all 5 endings reachable offline, secret Break the Cycle hidden until earne
 	// Offline dialogue never spoils unset origin
 	const sTalk = freshV2(0, 7);
 	const res = await talkV2(sTalk, "elowen", "Who am I really?");
-	assert.equal(res.source, "Offline guide");
+	assert.equal(res.source, "Offline guide · Node provider off or unavailable");
 	assert.match(res.text, /cannot tell you/i);
 });
 

@@ -140,3 +140,45 @@ Node 24.13, clean install, TypeScript, Biome and 54/54 tests passed. Isolated 41
 
 ## High-priority control fixes
 Reproduced a delayed interaction moving the player from (0,58) to (4,58) and back. Paused movement while actions are pending and guarded idle refreshes with a movement counter. Fixed focus loss, Space and binding collisions, including recovery of older conflicting preferences. Node 24.13 clean install and check passed with 56 tests. The isolated 4197 journey passed with a delayed camp response, zero browser errors and unchanged legacy data. Offline Chrome verified cancellation via the close button, Journal conflict feedback, Space interaction, backup recovery and profile isolation. Both deployment ZIPs were rebuilt and verified.
+
+## Take the Crossing • first playable trial
+
+Added an optional slot 3 scenario with a parked Sandbox snapshot. Shared campaign rules validate requests, NPC proximity, credentials and timed deliveries. Browser and Node dialogue use bounded context and structured proposals. The Pages Function supports older clients. Live chat requires renewed consent. No new dependencies.
+
+Verified 59 tests, TypeScript and lint across 106 files, offline Pages browser journey including typed ordering and restoration, local workerd and D1 with simulated providers, and isolated Node browser journey with legacy save preservation. No production deployment, real provider calls or hardware GPU benchmarks. Authority is currently limited to the crossing.
+
+## Crossing-first opening
+
+Replaced the landing premise, app title, opening camera, crest and guide. The first title choice starts or resumes the crossing. Its three-shot introduction ends with a choice to talk directly to Bram or scout. Replay follows the active mode. The original campaign retains its own prologue under Clock Tower Mystery. Verified the new opening through the first convoy in offline Chrome and updated title assertions in both browser journeys.
+
+## Offline update and crossing guidance
+
+An older offline cache could keep the former title and campaign in use while clients stayed open. Activation now follows successful precaching and refreshes existing landing pages. The Chrome upgrade fixture checks an old cache with a sample IndexedDB record and an offline revisit. No owner profile or saves are touched. Moved original campaign creation into Saved Journeys. The watch ledger, map directions and prologue match Cedric’s seal and Aldric’s dispatch roll. The crossing hides detective beacons and quest badges.
+
+## The Unbound Kingdom
+
+Extended the existing crossing save to all 18 agents. Added role rules, trust chains, ten editable world records, one-use sponsorship, contact warnings, relocations, restricted travel, royal quorum and three reigns. The map and ledger track offices and show endorsements. Kept the original campaign separate. No new dependencies.
+
+Verified 64 tests, TypeScript and lint, offline arrival at the tower using a prepared 17-pledge save, crown and council persistence, local provider simulations, old cache upgrade and isolated Node browser journey. Automated rule tests position the player near agents. A full unaided human run and live cloud dialogue remain unverified.
+
+## Seven seats and four independent agents
+
+Kept 18 core NPCs. Implemented directional relationships, personal favors, bounded local gossip, review and recovery, a limited treasury, quorum-based succession and a grouped ledger. No new dependencies or live keys. See [the implementation plan](docs/KINGDOM_IMPLEMENTATION_PLAN.md) for scope and follow-up work.
+
+Verified 71 tests and lint on 114 files. Chrome covered the bridge, offline cache upgrade, restoration, prepared tower succession, assembly, reload, all eight ledger groups and Ash’s relationship detail. The isolated Node journey reported no browser errors and preserved legacy saves. Workerd and D1 used simulated providers. Human playtesting, personal provider authorization and semantic retrieval remain pending.
+
+Kingdom memory and personal AI • Added ranked actor events, source-aware gossip, testimony, loyalty decisions, fees and a council vote. Pages supports session-only Groq and Gemini keys, alongside optional shared chat. Types, 77 tests, mock Worker/D1, offline Chrome, simulated direct provider requests, backup recovery, upgrade, kingdom succession and isolated Node playtest passed. No live provider, deployment or blind playtest.
+
+The missing key • First negotiation in the single-player sandbox plan. Added two deterministic bargains, a 45-second report subject to recall and Bram’s loyalty, and a J ledger entry. The 79-test suite passed. Chrome verified an imported paid-route fixture through succession and reload. Browser JS measured 594,600 → 595,495 bytes with gzip -c dist/rootfall/*.js. No new dependencies.
+
+Single-player sandbox phases 2–5 • Added local street simulation, optional model negotiation proposals, contact discovery, seeded shifts, Treasury access, detention and charter votes. 87 tests passed, plus mock D1/provider, Pages journeys, upgrade, Chrome succession and Node isolation checks. JavaScript gzip total 601,726 bytes, up 6,231 from the missing key build. No new dependencies. See docs/SINGLE_PLAYER_SANDBOX.md for remaining work.
+
+Crowns and corruption • Implemented the seven economy systems in the kingdom, including wallet transfers, debt relief, finite jobs, a grain market, private deals, investigations and ROOT budget settings. The shared rules tests include conservation, bad backups, stale bids and zero-crown routes. 94 tests passed. Chrome verified Bram's counteroffer and confirmed payment, offline restoration, ROOT tax settings and reload. Isolated Node travel, legacy isolation, cache upgrade and mocked D1/provider checks passed. JavaScript gzip total 608,488 bytes, up 6,762 bytes. No dependencies added. Live providers and first-time player balance remain unverified.
+
+Paid contracts • Added seven local jobs for the existing cast, daily rotation, escrow, two journal slots, rush terms, timed clue choices, exposure and alternative tax settlement. No dependencies added. Pages JavaScript gzip total 612,898 bytes, up 4,410 bytes. Types, lint and 103 tests passed, including nine contract tests. Offline Chrome verified board acceptance, rush pay and journal reload from a prepared market save. The kingdom finale and mock Worker checks passed. Node travel, legacy isolation, offline recovery and upgrade checks passed before the final clue and journal refinements. Full on-foot timing for each route still needs playtesting.
+
+Six scripted specialists • Added 12 private routes, three daily stations per contact, personal ranks, economy triggers and a wagon escort in Seize the Kingdom. Kept all 18 AI roles and the original campaign separate. Typecheck, lint, 118 tests and local mock chat passed. Rules covered all 12 routes, all six schedules sampled every game minute, isolation, invalid claims, bonuses and expiry. Offline Chrome verified Mira in both views, acceptance and journal reload plus the public board. The kingdom finale, Pages recovery, cache upgrade and isolated Node journey passed before final marker and economy adjustments. Legacy bytes preserved. Final gzip JavaScript 618,955 bytes, up 6,057 bytes with no dependencies. Full manual traversal and balancing of all specialist routes remain unverified.
+
+Hunting and ambushes • Five contract routes now trigger one local turn-based fight after five metres of surface movement. Added instanced creatures, a brigand, keyboard and pointer actions, feedback, escrow failure and save validation. Reviewed the Awesome Gamedev Agent Skills README for its Game Loop replay and failure-check approach. No package installed. Final types, lint, 119 tests, mock Worker and offline Chrome wolf and escort victories across reload passed. Pages and isolated Node travel with legacy preservation passed before animation refinements. Compressed Pages JavaScript measured 621,821 bytes (+2,866). Browser tests use prepared saves. Other variants exercised through rules tests.
+
+Real-time field combat • Replaced turn selection with scheduled enemy impacts, timed defenses, strike contact, recovery and simulation-driven saves. Added independently animated sword and buckler, enemy windup and lunge, dodge movement, first-person camera motion and a timing bar. Combat keeps the encounter camera facing the opponent. No dependencies added. Final Pages JavaScript measured 623,306 bytes gzip (+1,485). Typecheck, lint, 120 tests, mocked chat and four offline Chrome wins passed using prepared wolf and escort saves in both views. The first FPV replay lost time capturing before striking. Moved the capture after input and added a 150 ms input buffer during state updates. Isolated travel, legacy save preservation and Pages regression passed before the buffer change. Physical device performance remains unmeasured.

@@ -6,6 +6,7 @@ import * as T from "three";
 import { lanternFrame } from "./rf_terrain.ts";
 import { estate } from "../legacy/estates.ts";
 import { regionScene } from "../legacy/regions.ts";
+import {specialists,positionAt,type Specialist} from "../shared/rf_specialists.ts";
 import { NPC_DEFS, TRAVELER_ARCHETYPES, type NpcDef } from "../shared/rf_catalog.ts";
 import { sharedRelief, sharedVoxelTexture } from "./rf_textures_ext.ts";
 import type { LocationDef } from "../shared/rf_world_map.ts";
@@ -864,7 +865,9 @@ export function buildHeroRig(appearanceId: TravelerAppearanceId = "oxblood_wayfa
 		b(0, 1.96, -0.14, 0.44, 0.2, 0.5, arch.cloak);
 		b(0, 1.96, -0.4, 0.3, 0.14, 0.24, arch.trim);
 	}
-	// Archetype carried gear
+	makeBatch(body,lit,g,true);
+ body.length=lit.length=0;
+ // Archetype carried gear
 	if (arch.prop === "sword") {
 		b(0.56, 0.88, 0, 0.11, 1.05, 0.13, 0xd5e9ed);
 		b(0.56, 0.6, 0, 0.43, 0.09, 0.18, BRASS);
@@ -881,9 +884,9 @@ export function buildHeroRig(appearanceId: TravelerAppearanceId = "oxblood_wayfa
 		b(0.56, 1.26, 0.18, 0.34, 0.08, 0.34, BRASS);
 		b(0.56, 0.74, 0.18, 0.34, 0.08, 0.34, BRASS);
 	}
-	makeBatch(body, lit, g, true);
-
-	// Iconic glowing golden relic crown halo arc above the traveler's cowl (matching reference shots!)
+	const carried=new T.Group();carried.name="carried";g.add(carried);
+ makeBatch(body,lit,carried,true);
+ // Iconic glowing golden relic crown halo arc above the traveler's cowl (matching reference shots!)
 	const halo = new T.Group();
 	halo.name = "relicHalo";
 	const dotGeo = new T.BoxGeometry(0.11, 0.11, 0.11);
@@ -907,7 +910,7 @@ export function buildHeroRig(appearanceId: TravelerAppearanceId = "oxblood_wayfa
 	return g;
 }
 
-export function buildNpcRig(def: NpcDef): T.Group {
+export function buildNpcRig(def: NpcDef|Specialist): T.Group {
 	const g = new T.Group();
 	const body: Block[] = [];
 	const lit: Block[] = [];
@@ -1032,6 +1035,13 @@ export function buildQuestBadge(status: "available" | "active"): T.Mesh {
 
 export function populateFloorNpcs(parent: T.Group, s: WorldSlotV2): Map<string, T.Group> {
 	const map = new Map<string, T.Group>();
+ if(s.trial&&s.floorId==="surface")for(const person of specialists){
+ const point=positionAt(person,s.clockHour),rig=buildNpcRig(person);
+ rig.position.set(point.x,0,point.z);
+ rig.userData.specialist=person;
+ parent.add(rig);
+ map.set(person.id,rig);
+ }
 	for (const def of NPC_DEFS) {
 		const a = s.actors[def.id];
 		if (!a || a.floorId !== s.floorId) continue;
@@ -1041,4 +1051,35 @@ export function populateFloorNpcs(parent: T.Group, s: WorldSlotV2): Map<string, 
 		map.set(def.id, rig);
 	}
 	return map;
+}
+
+export function buildOpponent(kind:string){
+ const g=new T.Group(),body:Block[]=[],lit:Block[]=[];
+ const wolf=kind==="wolf",coat=wolf?0x697486:0x673e32,ivory=0xffe6b1;
+ if(kind==="brigand"){
+ const axe=new T.Group();axe.name="axe";axe.position.set(.55,.83,.25);g.add(axe);
+ makeBatch([[0,.3,0,.13,1.45,.12,TIMBER],[0,.92,.1,.23,.37,.52,0xc3ccd6]],[],axe,true);
+ body.push([0,.91,0,.76,.86,.48,0x682536],[0,1.55,0,.86,.78,.72,0x28222d],[0,1.53,.38,.63,.23,.06,0x150e11],[0,.81,.26,.78,.13,.06,0xac7837],[-.48,.9,.31,.61,.83,.15,0x855434],[-.48,.9,.41,.31,.32,.08,0xc19c64]);
+ }else{
+ body.push([0,.78,0,.82,.78,1.42,coat],[0,1.03,.62,.76,.7,.68,coat],[0,.92,1,.52,.34,.42,wolf?0xc8bfb0:0x9c6051],[0,.99,1.24,.33,.17,.09,0x221b1c],[0,.92,-.91,.2,.24,.64,coat]);
+ }
+ for(const side of [-1,1]){
+ if(kind!=="brigand")body.push([side*.26,1.42,.52,.18,wolf?.46:.23,.23,coat,-side*.19],[side*.21,.78,1.17,.08,wolf?.17:.45,.11,ivory,-side*.24]);
+ lit.push([side*.17,kind==="brigand"?1.55:1.14,kind==="brigand"?.42:.98,.1,.08,.05,0xffb240]);
+ for(const z of kind==="brigand"?[0]:[-.48,.48])body.push([side*.25,.29,z,.22,.58,.25,0x352727]);
+ }
+ makeBatch(body,lit,g,true);
+ return g;
+}
+
+// Independent grip pivots let the same weapon and buckler animate in both views.
+export function combatKit(){
+ const blade=new T.Group(),shield=new T.Group();
+ makeBatch([
+ [0,0,0,.23,.28,.26,0x794329],[0,-.18,0,.12,.2,.12,TIMBER],[0,-.29,0,.16,.1,.16,BRASS],
+ [0,.18,0,.57,.1,.15,BRASS],[0,.86,0,.16,1.29,.085,0xa9c3d5],
+ [.064,.86,0,.035,1.28,.1,0xeffcff],[0,1.55,0,.1,.14,.08,0xdaebff],
+ ],[[0,.18,0,.086,.08,.18,0x82e5d7]],blade,true);
+ makeBatch([[0,0,0,.87,.84,.16,BRASS],[0,0,0,.68,1.03,.16,BRASS],[0,0,0,.77,.76,.19,0x682932],[0,0,0,.57,.92,.19,0x682932],[0,0,0,.1,.95,.22,BRASS],[0,0,0,.32,.32,.26,BRASS,.785],[0,0,0,.19,.19,.28,0x37434a,.785]],[],shield,true);
+ return {blade,shield};
 }

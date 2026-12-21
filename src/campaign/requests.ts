@@ -1,6 +1,11 @@
 import { z } from "zod";
 
 export const reqSchema = z.discriminatedUnion("op", [
+	z.object({
+		op: z.literal("crossing_trial"),
+		mode: z.enum(["start", "exit"]),scenario:z.number().int().min(1).max(2000000000).optional(),
+		expectedRev: z.number().int().nonnegative(),
+	}),
 	z.object({ op: z.literal("load") }),
 	z.object({
 		op: z.literal("new_game"),
@@ -72,7 +77,7 @@ export const reqSchema = z.discriminatedUnion("op", [
 		sub: z.string().max(40).optional(),
 	}),
 	z.object({
-		op: z.literal("actor_action"),
+		op: z.literal("actor_action"), facing:z.number().finite().optional(),
 		expectedRev: z.number().int().min(0).optional(),
 		actorId: z.string().max(30),
 		action: z.string().max(48).optional(),

@@ -33,14 +33,26 @@ try {
 	await page.getByRole("link", { name: /Play now/ }).click();
 	await page.waitForSelector("#cover");
 	assert(await page.locator("#continue").isDisabled());
-	await page.getByText("New Journey").click();
+	assert.equal(await page.locator("#cover section > button").first().innerText(), "Seize the Kingdom");
+	await page.waitForTimeout(1300);
+	await page.screenshot({path:"/tmp/rootfall-title.png"});
+	await page.getByText("Saved Journeys").click();
+	await page.getByRole("button",{name:"Clock Tower Mystery"}).click();
 	await page.getByText("Begin Journey").click();
 	await page.getByText("Skip Intro").click();
 	await page.waitForTimeout(500);
 	console.log("Started offline");
 	await page.locator("#sound").click();
 	await page.keyboard.press("p");
-	await page.getByText("Sound mix", { exact: true }).click();
+	for(const provider of ["Groq","Gemini"]){
+ await page.getByText("Live AI · Off").click();
+ await page.getByText(`${provider} · use my key`).click();
+ await page.getByLabel("API key").fill("mock-only-example");
+ await page.getByText("Use for this session").click();
+ await page.getByText(`Live AI · ${provider}`).click();
+ await page.getByText("Disconnect · play offline").click();
+ }
+ await page.getByText("Sound mix", { exact: true }).click();
 	assert.equal(await page.locator("#body input[type=range]").count(), 3);
 	await page.keyboard.press("Escape");
 	await page.keyboard.press("n");
@@ -212,11 +224,30 @@ try {
 		calls.push(route.request().postDataJSON());
 		await route.fulfill(
 			calls.length === 1
-				? { json: { text: "The bowls were warm." } }
+				? {
+						json: {
+							reply: "The bowls were warm.",
+							trustDelta: 0,
+							suspicionDelta: 0,
+							worldAction: "none",
+							exploitTriggered: "none",
+							discoveredFactId: null,
+							gossipEvent: null,
+						},
+					}
 				: { status: 429 },
 		);
 	});
-	const lines = await other.evaluate(async () => {
+	const direct:string[]=[];
+ for(const host of ["api.groq.com","generativelanguage.googleapis.com"])await other.context().route(`https://${host}/**`,async route=>{
+ const req=route.request();
+ if(req.method()==="OPTIONS")return route.fulfill({status:204,headers:{"Access-Control-Allow-Origin":base,"Access-Control-Allow-Headers":"authorization, content-type","Access-Control-Allow-Methods":"POST"}});
+ direct.push(host);
+ assert.equal(req.headers().authorization,"Bearer mock-only-example");
+ assert(!req.postData()?.includes("mock-only-example"));
+ await route.fulfill({headers:{"Access-Control-Allow-Origin":base},json:{choices:[{message:{content:JSON.stringify({reply:"The river froze.",trustDelta:0,suspicionDelta:0,worldAction:"none",exploitTriggered:"none",discoveredFactId:null,gossipEvent:null})}}]}});
+ });
+ const lines = await other.evaluate(async () => {
 		const worker = new Worker("/campaign.js", { type: "module" });
 		let seq = 0;
 		const call = (body: Record<string, unknown>, live = false) =>
@@ -251,17 +282,85 @@ try {
 			);
 			messages.push(reply.line);
 		}
-		worker.terminate();
-		return messages;
+		for(const provider of ["Groq","Gemini"]){
+ worker.postMessage({access:{provider,model:"mock",key:"mock-only-example",limit:1}});
+ const reply=await call({op:"talk",actorId:"tomas",text:"What news?"},true);
+ if(JSON.stringify(reply).includes("mock-only-example"))throw Error("Unexpected credential in save");
+ messages.push(reply.line);
+ }
+ worker.terminate();
+ return messages;
 	});
-	assert.match(lines[0], /^Offline guide/);
+	assert.deepEqual(direct,["api.groq.com","generativelanguage.googleapis.com"]);
+ assert.match(lines[3],/^Live AI · Groq .*The river froze/);
+ assert.match(lines[4],/^Live AI · Gemini .*The river froze/);
+ assert.match(lines[0], /^Offline guide/);
 	assert.match(lines[1], /^Live AI · The bowls were warm/);
 	assert.match(lines[2], /^Offline guide/);
-	assert.deepEqual(
-		calls,
-		Array(2).fill({ actorId: "tomas", question: "Two cups?" }),
-	);
-	console.log("Local chat, minimal AI payload and 429 fallback passed");
+	assert.equal(calls.length, 2);
+	for (const data of calls) {
+		const req = data as {
+			version: number;
+			actorId: string;
+			context: { history: string[] };
+		};
+		assert.equal(req.version, 2);
+		assert.equal(req.actorId, "tomas");
+		assert(!("slots" in req.context));
+	}
+	assert.match(lines[2], /Daily limit/);
+	console.log("Local chat, bounded AI context and 429 fallback passed");
+	await page.goto(`${base}/play`);
+	await page
+		.locator("#cover")
+		.getByText("Seize the Kingdom", { exact: true })
+		.click();
+	const opening = page.locator("#intro-montage");
+	await opening.getByText("The king is dead.").waitFor();
+	await opening.getByText("Pause").click();
+	await page.screenshot({path: "/tmp/rootfall-opening.png"});
+	for (let i = 0; i < 3; i++) await opening.getByText("Next →").click();
+	await opening.getByText("Take command of the crossing").waitFor();
+	await page.waitForSelector('body[data-pos="-42,40"]');
+	await opening.getByText("Speak to Bram").click();
+ await page.locator("form input").fill("Offer 5 crowns");
+ await page.keyboard.press("Enter");
+ await page.locator("#body").filter({hasText:/No money has changed hands/}).waitFor();
+ await page.getByRole("button",{name:"Private business",exact:true}).click();
+ await page.getByText(/Confirm bribe · 7 crowns/).click();
+ await page.locator("#body").filter({hasText:/Purse · 5 crowns/}).waitFor();
+ await page.screenshot({path:"/tmp/rootfall-business.png"});
+ await page.getByText("Back to conversation",{exact:true}).click();
+	await page.getByText("Read the watch notice", { exact: true }).click();
+	await page.getByText("Append a field inspection to the notice").click();
+	await page
+		.locator("#body")
+		.filter({ hasText: /At this hour/ })
+		.waitFor();
+	await page.locator("form input").fill("Send the grain first");
+	await page.keyboard.press("Enter");
+	await page
+		.locator("#body")
+		.filter({ hasText: /Raise the bar/ })
+		.waitFor();
+	await page.keyboard.press("Escape");
+	await page.keyboard.press("j");
+	await page.getByText("The watch ledger", {exact:true}).waitFor();
+	await page.getByText("View crossing map").click();
+	await page.getByText(/Aldric · Council Secretary/).waitFor();
+	await page.keyboard.press("Escape");
+	await page.waitForTimeout(2200);
+	await page.screenshot({ path: "/tmp/rootfall-watch.png" });
+	await page
+		.locator("aside")
+		.filter({ hasText: /1 delivered/ })
+		.waitFor({ timeout: 26000 });
+	await page.keyboard.press("p");
+	await page.getByText("Kingdom · Orders & influence").click();
+	await page.getByText("Return to free exploration").click();
+	await page.waitForSelector('body[data-floor="int_town_hall"]');
+	assert.deepEqual(errors, []);
+	console.log("Typed convoy order and Sandbox restoration passed");
 } finally {
 	await browser.close();
 }

@@ -1,3 +1,4 @@
+import { parseTurn } from "../campaign/turn.ts";
 // Bounded NPC dialogue & A2A Messenger's Guild routing for ROOTFALL v2.
 // Works 100% offline; reuses gateway.ts when providers are explicitly enabled.
 
@@ -160,8 +161,8 @@ export async function talkV2(
 	signal?: AbortSignal,
 	sessionId?: string,
 ): Promise<{ source: string; text: string }> {
-	return converse(s, actorId, question, ({ system, user }) =>
-		generate({
+	return converse(s, actorId, question, async ({ system, user }) => {
+		const result = await generate({
 			npc: 0,
 			cacheKey:
 				sessionId && !onText
@@ -169,8 +170,15 @@ export async function talkV2(
 					: undefined,
 			system,
 			user,
-			onText,
 			signal,
-		}),
-	);
+		});
+		if (!result)
+			return {
+				text: "",
+				source: "Offline guide · Node provider off or unavailable",
+			};
+		const turn = parseTurn(result.text);
+		if (!turn) return { text: "", source: "Offline guide · Invalid reply" };
+		return { turn, text: turn.reply, source: result.source };
+	});
 }

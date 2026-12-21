@@ -1,3 +1,6 @@
+import {specialists,specialist,positionAt,ranks,standing} from "../shared/rf_specialists.ts";
+import {recovery,fight,foe,intent,taskText,trail,commissions as postings,issuer,fee,shortages,patrons,authority,danger,laws,forgeLead,ties,rank,titles,houses,wildcards,seats,nameOf,clause,quorum} from "../shared/rf_court.ts";
+import {countSworn,sworn,offices,missing,people} from "../shared/rf_dominion.ts";
 import { inspect } from "./rf_inspect.ts";
 // Main ROOTFALL v2 browser client.
 // Orchestrates Three.js open-world streaming, adaptive laptop graphics, interiors,
@@ -26,7 +29,7 @@ import {
 	QUEST_DEFS,
 } from "../shared/rf_catalog.ts";
 import {
-	buildDistantTower,
+	combatKit,buildOpponent,buildDistantTower,
 	buildEncounterVignette,
 	buildFindBeacon,
 	buildHeroRig,
@@ -69,7 +72,7 @@ import {
 	ROAD_SEGMENTS,
 	WORLD_MAX_X,
 	WORLD_MIN_X,
-	heightAt,
+	heightAt,isWalkable,
 	riverCenterZ,
 	zoneLabel,
 } from "../shared/rf_world_map.ts";
@@ -172,6 +175,166 @@ function setHeroAppearance(id: WorldSlotV2["appearanceId"]): void {
 
 const npcGroup = new T.Group();
 scene.add(npcGroup);
+// Reuse the valley's block silhouette. The cart only exists during a shipment.
+const cart=new T.Group();
+const freight=new T.MeshLambertMaterial({color:0xdca144});
+function wagon(){
+ const wood=new T.MeshLambertMaterial({color:0x693e28});
+ const brass=new T.MeshLambertMaterial({color:0xdca456});
+ const box=(x:number,y:number,z:number,w:number,h:number,d:number,mat:T.Material)=>{
+ const block=new T.Mesh(new T.BoxGeometry(w,h,d),mat);block.position.set(x,y,z);cart.add(block);
+ };
+ box(0,.56,0,1.45,.22,2.2,wood);
+ for(const side of [-1,1]){
+ box(side*.68,.85,0,.11,.55,2.18,wood);
+ for(const end of [-1,1]){
+ const wheel=new T.Mesh(new T.CylinderGeometry(.44,.44,.18,10),wood);
+ wheel.rotation.z=Math.PI/2;wheel.position.set(side*.83,.44,end*.7);cart.add(wheel);
+ box(side*.94,.44,end*.7,.07,.2,.2,brass);
+ box(side*.31,1,end*.51,.57,.72,.94,freight);
+ box(side*.31,1.38,end*.51,.1,.05,.97,wood);
+ }
+ }
+ scene.add(cart);
+}
+const enemies=new Map<string,T.Group>();
+const duel=document.createElement("div");
+duel.id="skirmish";
+duel.hidden=true;
+const statusLine=document.createElement("strong"),tell=document.createElement("div");
+tell.setAttribute("aria-live","polite");
+duel.append(statusLine,tell);
+document.body.append(duel);
+const moves=["strike","block","dodge"];
+let bearing=0,buffered=-1,bufferUntil=0;
+const meter=document.createElement("div");
+meter.id="combat-time";
+duel.append(meter);
+const buttons=moves.map((move,i)=>{
+ const btn=document.createElement("button");
+ btn.textContent=`${i+1}  ${move}`;
+ btn.onclick=()=>respond(i);
+ duel.append(btn);
+ return btn;
+});
+const battleTime=()=>s.simTime+Math.max(0,Date.now()-s.lastTickMs)/1000;
+function respond(i:number){
+ const b=fight(s)?.battle;
+ if(!panel.hidden||coverOpen||!b)return;
+ if(waiting){
+ buffered=i;bufferUntil=performance.now()+150;
+ return;
+ }
+ if(b.started!==undefined&&b.move!==undefined&&battleTime()<b.started+recovery[b.move])return;
+ void runOp({op:"interact_prop",propId:"skirmish",sub:moves[i]});
+}
+let kit:ReturnType<typeof combatKit>|undefined;
+const ease=(v:number)=>{const t=Math.max(0,Math.min(1,v));return t*t*(3-2*t)};
+function drawFight(playing:boolean,fp:boolean){
+ const a=fight(s),b=a?.battle;
+ for(const rig of enemies.values())rig.visible=false;
+ if(kit)kit.blade.visible=kit.shield.visible=false;
+ const gear=hero.getObjectByName("carried");
+ if(gear)gear.visible=!a;
+ if(!a||!b||!playing){duel.hidden=true;buffered=-1;return;}
+ const escort=a.key.startsWith("dorian"),kind=escort?"brigand":a.key==="hunt"?"boar":"wolf";
+ let rig=enemies.get(kind);
+ if(!rig){rig=buildOpponent(kind);enemies.set(kind,rig);scene.add(rig);}
+ rig.visible=true;
+ if(duel.hidden){
+ keys.clear();duel.hidden=false;
+ bearing=angle;
+ for(let i=0;i<16;i++){
+ const candidate=angle+(i%2?-1:1)*Math.ceil(i/2)*Math.PI/8;
+ if([1,2,3,3.8].every(d=>isWalkable(s.x-d*Math.sin(candidate),s.z-d*Math.cos(candidate),"surface",s.gatesOpen))){
+ bearing=candidate;break;
+ }
+ }
+ }
+ angle=bearing;pitch=-.18;
+ const now=battleTime(),left=(b.hitAt??now)-now,after=now-(b.lastHit??-100),age=now-(b.started??-100);
+ // Local frames interpolate the action. Only contact deadlines need a simulation message.
+ if(!waiting&&!document.hidden&&(left<=0||now>=(b.contact??Infinity)||now>=a.due))void runOp({op:"tick"});
+ if(!waiting&&buffered>=0){
+ const next=buffered;buffered=-1;
+ if(performance.now()<=bufferUntil)respond(next);
+ }
+ const heavy=intent(a)===2;
+ const ready=left>0.08&&left<=(heavy?.56:.7);
+ const timing=ready?"now":"wait";
+ if(meter.dataset.timing!==timing)meter.dataset.timing=timing;
+ const wind=ease((1.18-left)/.84)*(1-ease((.34-left)/.26));
+ const rush=ease((.34-left)/.34)+1-ease(after/.54);
+ const exposed=after<=1.25;
+ const motion=reduceMotion.matches?.25:1;
+ const cut=b.move===0?ease((age-.09)/.22)*(1-ease((age-.33)/.34)):0;
+ const slash=b.move===0?ease(age/.24)*(1-ease((age-.24)/.35)):0;
+ const block=b.move===1?ease(age/.09)*(1-ease((age-.7)/.16)):0;
+ const dodge=b.move===2?ease(age/.21)*(1-ease((age-.48)/.55)):0;
+ const side=motion*dodge*1.23,forward=motion*slash*.76;
+ const x=Math.sin(angle),z=Math.cos(angle);
+ hero.rotation.y=angle+Math.PI+motion*(cut*.92-slash*.34-block*.38);
+ hero.position.x+=side*z-forward*x;
+ hero.position.z-=side*x+forward*z;
+ hero.position.y-=dodge*.32*motion;
+ const r=3.02+motion*(wind*.38-rush*(escort?1.72:1.05)-(exposed?.47:0));
+ rig.position.set(s.x-r*x,heightAt(s.x-r*x,s.z-r*z),s.z-r*z);
+ rig.rotation.set(motion*(rush*.17-wind*.15),angle+wind*.24,0);
+ rig.scale.setScalar((a.key.endsWith("1")?1.14:1)*(1+.013*Math.sin(now*5)));
+ const weapon=rig.getObjectByName("axe");
+ if(weapon)weapon.rotation.x=motion*(rush*1.32-wind*.95);
+ kit??=combatKit();
+ const {blade,shield}=kit,anchor=fp?eyes:hero;
+ if(blade.parent!==anchor)anchor.add(blade,shield);
+ blade.visible=shield.visible=true;
+ const reach=fp?Math.min(1,eyes.aspect)*Math.tan(eyes.fov*Math.PI/360)/.72:1;
+ blade.scale.setScalar(fp?.245*reach:1);
+ shield.scale.setScalar(fp?.3*reach:1);
+ if(fp){
+ eyes.translateX(side*.64);eyes.position.y-=motion*(.24*dodge+.06*block);
+ eyes.rotateZ(-motion*.12*dodge);
+ blade.position.set(reach*(.29-.43*cut),reach*(-.24+.14*slash-.13*dodge),-.49-.15*slash);
+ shield.position.set(reach*(-.3+.24*block),reach*(-.25+.24*block-.13*dodge),-.55-.08*block);
+ blade.rotation.set(-.37-.77*slash,0,-.36+2.4*cut,"ZXY");
+ }else{
+ blade.position.set(-.55+.91*cut,.95+.41*slash,.3+.54*slash);
+ shield.position.set(.59-.54*block,.95+.34*block,.33+.44*block);
+ blade.rotation.set(.34+1.04*slash,0,.4-2.42*cut,"ZXY");
+ }
+ shield.rotation.set(.15-.15*block,.52*(1-block),-.17*block);
+ const cooldown=b.move===undefined?0:recovery[b.move]-age;
+ for(const btn of buttons)btn.disabled=cooldown>0;
+ const line=`${foe(a.key)}  ${b.hp} HP   ◆   ${escort?"Wagon":"Hunter"}  ${b.guard}/5   ·   ${Math.max(0,Math.ceil(a.due-now))}s`;
+ const cue=exposed?"Exposed · Strike":left>1.2?"Watch their stance":heavy?(escort?"Heavy cleave · Dodge":"Charge · Dodge"):(escort?"Axe swing · Block":"Bite · Block");
+ meter.style.transform=`scaleX(${ease(exposed?1-after/1.25:1-left/1.2)})`;
+ meter.style.background=ready?"#fff2bd":exposed?"#8bcfb7":heavy?"#d96344":"#ecc478";
+ if(statusLine.textContent!==line)statusLine.textContent=line;
+ const hint=ready?`${cue} now`:cue;
+ if(tell.textContent!==hint)tell.textContent=hint;
+}
+const watchEvents=new EventTarget();
+watchEvents.addEventListener("delivery",()=>{audio.sfx("relic");showCaption(s.trial?.report??"");});
+function watchChanged(next:WorldSlotV2){
+ if(!s?.trial||!next.trial)return;
+ const before=fight(s),old=before?.battle;
+ if(before&&old){
+ const current=next.trial.court?.economy?.active?.find(a=>a.key===before.key)?.battle;
+ if(!current||current.guard<old.guard)audio.sfx("deny");
+ else if(current.hp<old.hp||current.turn!==old.turn)audio.sfx("relic");
+ if(!current)showCaption(next.simTime>=before.due?"Contract expired":before.key.startsWith("dorian")?"Wagon lost · Escort failed":"Wounded · Hunt lost");
+ else if(!current.hp)showCaption(`${foe(before.key)} defeated · ${taskText(before)}`);
+ }
+ const jobs=panel.hidden?null:panel.querySelector<HTMLDetailsElement>("#paid-work");
+ if(jobs)refreshWork(jobs,next);
+ const deadline=s.trial.court?.economy?.active?.find(a=>a.due>s.simTime+30&&a.due<=next.simTime+30&&next.trial?.court?.economy?.active?.some(n=>n.key===a.key));
+ if(deadline&&panel.hidden)showCaption(`${postings[deadline.key].title} · ${Math.ceil(deadline.due-next.simTime)}s left`);
+ const delivery=next.trial.shift>s.trial.shift;
+ const warning=next.trial.report!==s.trial.report;
+ s.clockHour=next.clockHour;s.trial=next.trial;s.lead=next.lead;s.simTime=next.simTime;s.lastTickMs=next.lastTickMs;
+ s.crossingOpen=next.crossingOpen;s.gatesOpen=next.gatesOpen;s.actors=next.actors;
+ if(delivery)watchEvents.dispatchEvent(new Event("delivery"));
+ else if(warning&&panel.hidden)showCaption(next.trial.report);
+}
 const propBeaconGroup = new T.Group();
 scene.add(propBeaconGroup);
 const overlayGroup = new T.Group();
@@ -309,6 +472,7 @@ function toggleView() {
 	else captionEl.hidden = true;
 }
 function toggleStars() {
+ if(fight(s))return;
 	turnX = turnY = 0;
 	if (s.floorId !== "surface") return showCaption("Step outside to see the stars.");
 	if (stargazing) {
@@ -384,7 +548,7 @@ function interactionTarget() {
 			t.kind === "npc"
 				? s.actors[t.id]
 				: t.kind === "prop"
-					? WORLD_PROPS.find((p) => p.id === t.id)
+					? t.person??WORLD_PROPS.find((p) => p.id === t.id)
 					: t.kind === "door"
 						? s.floorId === "surface"
 							? t.loc
@@ -493,6 +657,7 @@ function addBtn(label: string, onClick: () => void, primary = false): void {
 }
 
 function closePanel(): void {
+ if(bodyEl.querySelector('input[type="password"]')){bodyEl.replaceChildren();optionsEl.replaceChildren();}
 	captureBinding = "";
 	abortTalk?.abort();
 	abortTalk = undefined;
@@ -511,7 +676,11 @@ function flushSteps(): void {
 	apiChain = apiChain
 		.then(async () => {
 			const res = await apiV2({ op: "walk", steps: batch });
-			s.rev = res.s.rev;
+			if(s.floorId!==res.s.floorId){pendingSteps=[];syncResponse(res);showCaption(res.s.lead);return}
+ if(fight(res.s)){pendingSteps=[];s.x=res.s.x;s.z=res.s.z;s.y=res.s.y;}
+ if(s.trial&&res.s.trial)s.coins=res.s.coins;
+ watchChanged(res.s);
+ s.rev = res.s.rev;
 			s.discoveredLocations = res.s.discoveredLocations;
 			s.exploredChunks = res.s.exploredChunks;
 		})
@@ -530,15 +699,20 @@ window.addEventListener("pagehide", () => {
 	leave(batch);
 });
 
+let lastPoll=0;
 // Low-frequency simulation poll so delayed courier tasks resolve live even while idling!
 setInterval(() => {
+	if (!s || (!s.trial?.court?.street?.cell && !s.trial?.next && !s.trial?.court?.news.length && !s.trial?.court?.inquiry && performance.now()-lastPoll<9500))return;
 	if (waiting || coverOpen || previewOpen || activeIntro?.active || document.hidden || keys.size || pendingSteps.length) return;
 	apiChain = apiChain
 		.then(async () => {
+			lastPoll=performance.now();
 			const motionAtRequest = movementVersion;
             const res = await apiV2({ op: "load" });
             if (!waiting && movementVersion === motionAtRequest && !pendingSteps.length && res.s && res.hasV2Saves) {
-				const prevOpen = s.archivePassageOpen;
+				watchChanged(res.s);
+				if(s.floorId!==res.s.floorId){syncResponse(res);showCaption(s.lead);return}
+ const prevOpen = s.archivePassageOpen;
 				s = res.s;
 				if (!prevOpen && s.archivePassageOpen) {
 					showCaption("Iron bolts slide open along the Archive passage wall.");
@@ -546,7 +720,7 @@ setInterval(() => {
 			}
 		})
 		.catch(() => undefined);
-}, 10000);
+}, 1000);
 
 const questBadgeGroup = new T.Group();
 scene.add(questBadgeGroup);
@@ -630,6 +804,8 @@ function rebuildFloorScene(): void {
 }
 
 function syncResponse(res: ActionReplyV2): void {
+    if(Boolean(s?.trial)!==Boolean(res.s.trial)||s?.trial?.decree!==res.s.trial?.decree || (res.s.trial && NPC_DEFS.some(n=>s?.actors[n.id].floorId!==res.s.actors[n.id].floorId))) currentFloorRendered="";
+    watchChanged(res.s);
 	s = res.s;
 	setHeroAppearance(s.appearanceId);
 	hasLegacySaves = Boolean(res.hasLegacySaves);
@@ -645,11 +821,22 @@ async function runOp(
 ): Promise<void> {
 	if (waiting) return;
 	waiting = true;
+	inputEl.disabled=true;
 	flushSteps();
 	try {
 		await apiChain;
-		const res = await apiV2({ ...payload, expectedRev: s.rev });
-		if (payload.op === "door" && res.s.floorId !== s.floorId && !document.hidden && !reduceMotion.matches) {
+		if(payload.op==="actor_action"&&s.trial){
+ const actor=s.actors[payload.actorId as NpcId];
+ payload.facing=firstPerson?angle+Math.PI:Math.atan2(actor.x-s.x,actor.z-s.z);
+ }
+ const res = await apiV2({ ...payload, expectedRev: s.rev });
+		if(res.conflict){
+            syncResponse(res);
+            showPanel("Watch","State changed",res.line);
+            addBtn("Close",closePanel);
+            return;
+        }
+        if (payload.op === "door" && res.s.floorId !== s.floorId && !document.hidden && !reduceMotion.matches) {
 			// Only animate after permission. Freeze local walking until the new floor is mounted.
 			crossingDoor = true;
 			keys.clear();
@@ -681,6 +868,7 @@ async function runOp(
 		addBtn("Close", closePanel);
 	} finally {
 		crossingDoor = false;
+        inputEl.disabled=false;
 		waiting = false;
 	}
 }
@@ -690,13 +878,22 @@ function renderReplyDialog(res: ActionReplyV2, repeatFn: (choiceId: string) => v
 	for (const c of res.choices || []) {
 		addBtn(c.label, () => repeatFn(c.id));
 	}
-	if (activeNpcTalk) formEl.hidden = false;
+	if(activeNpcTalk && s.trial && s.actors[activeNpcTalk as NpcId].floorId!==s.floorId){
+		activeNpcTalk="";
+		optionsEl.replaceChildren();
+	}
+	if (activeNpcTalk) {
+        formEl.hidden=false;
+        roleEl.textContent+=` · ${device?(device.live()?"Live requested":"Offline"):"Local"}`;
+        inputEl.placeholder=s.trial?"Ask about a rule or give an order…":"Ask a question…";
+    }
 	addBtn("Close", closePanel);
 }
 
 function triggerInteract(): void {
 	if (waiting || !panel.hidden || coverOpen || activeIntro?.active) return;
-	const target = interactionTarget();
+	if(fight(s))return;
+ const target = interactionTarget();
 	if (!target) return;
 	if (target.kind === "door") {
 		void runOp({ op: "door" }, (res) => {
@@ -733,6 +930,7 @@ function triggerInteract(): void {
 				{ op: "interact_prop", propId: target.id, sub: sub || undefined },
 				(res) => {
                     renderReplyDialog(res, (c) => openProp(c));
+                    if(s.trial)return;
                     const detail=inspect(target.id,firstPerson,res.role||"",()=>audio.contact(target.id));
                     if(detail){
                         bodyEl.before(detail);
@@ -762,6 +960,7 @@ formEl.onsubmit = (e) => {
 	const speaker = activeNpcTalk;
 	abortTalk = new AbortController();
 	bodyEl.textContent = "Listening…";
+ roleEl.textContent=device?.live()?"Connecting…":"Listening…";
 	waiting = true;
 	void apiV2(
 		{ op: "talk", actorId: speaker, text, expectedRev: s.rev },
@@ -769,10 +968,23 @@ formEl.onsubmit = (e) => {
 	)
 		.then((res) => {
 			syncResponse(res);
-			bodyEl.textContent = res.line;
+			if(activeNpcTalk!==speaker)return;
+            const lines=s.actors[speaker as NpcId].history;
+            roleEl.textContent=res.conflict?"State changed":res.line.slice(0,res.line.length-(lines.at(-1)?.replace(/^[^:]+: /,"").length??0)).replace(/ · $/,"");
+            bodyEl.textContent=res.conflict?res.line:lines.slice(-4).join("\n");
+            if(s.trial){
+                optionsEl.replaceChildren();
+                addBtn("Private business",()=>void runOp({op:"actor_action",actorId:speaker,action:"coin_open"},function show(res){
+ renderReplyDialog(res,c=>void runOp({op:"actor_action",actorId:speaker,action:c},show));
+ }));
+ addBtn("Review orders",()=>void runOp({op:"actor_action",actorId:speaker,action:"greet"},function show(res){
+                    renderReplyDialog(res,c=>void runOp({op:"actor_action",actorId:speaker,action:c},show));
+                }));
+                addBtn("Close",closePanel);
+            }
 		})
 		.catch(() => {
-			bodyEl.textContent = "Conversation cancelled.";
+			if(activeNpcTalk===speaker){roleEl.textContent="Conversation interrupted";bodyEl.textContent="Check your distance and save, then try again.";inputEl.value=text;}
 		})
 		.finally(() => {
 			waiting = false;
@@ -811,7 +1023,133 @@ function openMap(): void {
 	});
 }
 
+function refreshWork(jobs:HTMLDetailsElement,s:WorldSlotV2){
+ const c=s.trial?.court,money=c?.economy;
+ if(!money)return;
+ const active=money.active??[],heading=document.createElement("summary"),lines=document.createElement("p");
+ heading.textContent=`Active contracts · ${active.length}/2 · Day ${money.day+1}`;
+
+ lines.textContent=[...active.map(a=>{
+ const job=postings[a.key],clue=a.battle?.hp?undefined:trail(a,c?.street?.seed??0);
+ return `${job.title} · ${issuer(job)} · ${fee(a)} crowns · ${Math.max(0,Math.ceil(a.due-s.simTime))}s left\n${a.step+1}/${job.steps.length} · ${taskText(a)}${clue?`\n${clue.hint} A false lead costs 40 seconds.`:""}`;
+ }),"Visit the Village Market bounty board to take or abandon work. New offers at payroll."].join("\n\n");
+ jobs.replaceChildren(heading,lines);
+}
 function openJournal(tab: JournalTab = currentJournalTab): void {
+	if (s.trial) {
+		const t = s.trial;
+		const held = (key: string) => t.tokens.includes(key);
+		reqEl<HTMLButtonElement>("#close").onclick = closePanel;
+		const total=countSworn(s);
+		const c=t.court, review=c?.inquiry;
+		showPanel(`${titles[rank(s)]} · ${seats(s).length}/7 seats · ${total}/18 sworn`,total?"Council of the Unbound":"The watch ledger","");
+		panel.classList.add("wide");
+		const list=document.createElement("div");
+		list.className="rf-council";
+		const briefing=document.createElement("p");
+		briefing.textContent=review?`Isolde is questioning ${nameOf(review.witness)}. Bring them and ${nameOf(ties[review.target][1])} to her side within ${Math.max(0,Math.ceil(review.due-s.simTime))}s to protect ${nameOf(review.target)}.`: t.reign? t.report:clause(s)?s.lead:quorum(s)>=3?"Three seats secured. Return to Aldric at the bridge and put succession on the agenda.":sworn(s,"bram")?"Win both agents to secure each seat. Three seats let Aldric slip a clause into law. Ask Tomas for rumors and Lina for private leads.":`Get both goods across. Grain ${held("grain")?"✓":"pending"} · Silver ${held("silver")?"✓":"pending"}. Bram reads the notice. Cedric carries a seal. Aldric keeps the roll.`;
+		if(review)briefing.className="rf-warning";
+		list.append(briefing);
+ const money=c?.economy;
+ if(money){
+ const jobs=document.createElement("details");
+ const active=money.active??[];
+ jobs.id="paid-work";
+ jobs.open=active.length>0;
+ refreshWork(jobs,s);
+ list.append(jobs);
+ const directory=document.createElement("details"),label=document.createElement("summary"),entries=document.createElement("p");
+ label.textContent="Find paid work · Six specialists";
+ const origin=s.floorId==="surface"?s:s.returnPortal??s;
+ entries.textContent=specialists.map(person=>{
+ const a=positionAt(person,s.clockHour),dx=Math.round(a.x-origin.x),dz=Math.round(a.z-origin.z);
+ return `${person.name} · ${person.role} · ${ranks[standing(money,person.id)]}\n${person.home} · ${Math.abs(dx)}${dx<0?"W":"E"} ${Math.abs(dz)}${dz<0?"N":"S"} · ${a.activity}`;
+ }).join("\n\n");
+ directory.append(label,entries);list.append(directory);
+ const d=document.createElement("details"),head=document.createElement("summary"),p=document.createElement("p");
+ const favors=Object.values(money.wallets).reduce((n,w)=>n+w.favor,0);
+ head.textContent=`Royal ledger · ${s.coins} crowns · ${favors} favors${money.demand?" · Hush money due":money.case?" · Under review":""}`;
+ const secs=(at:number)=>Math.max(0,Math.ceil(at-s.simTime));
+ p.textContent=[`Market ${money.market} · Vault ${c.funds} · Grain ${money.price} crowns · Carrying ${money.goods}/3`,
+ `Payroll in ${secs(money.next)}s · Tax ${["low","normal","high"][money.tax]} · Wages ${["low","normal","high"][money.raise]} · Relief ${money.relief?"on":"off"}`,
+ money.demand?`${nameOf(money.demand.id)} demands ${money.demand.amount} more crowns within ${secs(money.demand.due)}s.`:"",
+ money.case?`Isolde reviews ${nameOf(money.case.id)} in ${secs(money.case.due)}s. Declare the payment to her or call a favor from ${nameOf(money.case.witness)}.`:"",
+ money.job?`Letter · ${nameOf(money.job.from)} → ${nameOf(money.job.to)}`:"",
+ money.bid?`Offer · ${nameOf(money.bid.id)} wants ${money.bid.amount} crowns · ${secs(money.bid.due)}s`:"",
+ ...NPC_DEFS.filter(n=>money.wallets[n.id].favor).map(n=>`${n.name} owes ${money.wallets[n.id].favor} favors`),
+ "Ask for Private business to earn crowns, negotiate or trade. Type “Offer 5 crowns” to bargain.",
+ ...money.log.map(l=>`${l.amount>0?"+":""}${l.amount||"·"}  ${nameOf(l.id)} · ${l.title}${l.witness?` · Seen by ${nameOf(l.witness)}`:""}`)].filter(Boolean).join("\n");
+ d.append(head,p);list.append(d);
+ }
+ const v=c?.street;
+ if(v){
+ const intel=document.createElement("p");
+ const phase=(s.simTime+v.seed%20)%120;
+ const left=(time:number)=>Math.max(0,Math.ceil(time-s.simTime));
+ intel.textContent=[`${authority(s)} · Exposure · ${danger[v.exposure]} · ${v.cause}`,v.cell?`Guard register · parole in ${left(v.cell.due)}s`:v.exposure?"Seek sanctuary with Lina. At four reports avoid Bram and Ash.":"",
+ `Scenario ${v.seed} · ${phase>=60&&phase<80?"Treasury unguarded":(`Patrol gap in ${Math.ceil((180-phase)%120)}s`)}`,
+ !v.flags.includes("supplied")?`${nameOf(patrons[v.seed%3])} needs ${shortages[v.seed%3]} · ${v.flags.includes("collected")?"return goods":v.flags.includes("contract")?"collect at market board":"ask about a contract"}`:"",
+ "Listen for private leads. Keep promises or risk a report.",
+ v.hidden>s.simTime?`Concealed · ${left(v.hidden)}s`:"",
+ v.flags.filter(k=>["blank","key","cloak","decree","testimony","divert","admitted"].includes(k)).join(" · "),
+ v.promise?`Bond owed to ${nameOf(v.promise.id)} · ${left(v.promise.due)}s`:"",
+ v.vote?`${laws[v.vote.law]} · ${left(v.vote.due)}s`:v.law?laws[v.law]:"",
+ ...c.news.map(n=>`${nameOf(n.from)} → ${nameOf(n.to)} · ${n.kind} · ${left(n.due)}s`)].filter(Boolean).join("\n");
+ list.append(intel);
+ }
+ const lead=forgeLead(s);
+ if(lead){
+ const entry=document.createElement("p");
+ const warning=c?.news.find(n=>n.from==="flint"&&n.to==="bram");
+ entry.textContent=[`The missing key · ${lead}`,warning?`Flint → Bram · ${Math.ceil(warning.due-s.simTime)}s · Vale can recall this warning.`:""].filter(Boolean).join("\n");
+ list.append(entry);
+ }
+		const grid=document.createElement("div");grid.className="rf-seats";
+		function card(name:string,ids:readonly NpcId[]){
+		 const box=document.createElement("section");
+		 const head=document.createElement("h4");
+		 const held=ids.every(id=>sworn(s,id));
+		 head.textContent=`${held?"◆":"◇"} ${name}`;
+		 if(held)head.className="sworn";
+		 box.append(head);
+		 for(const id of ids){
+		  const a=s.actors[id],status=sworn(s,id),needs=missing(s,id);
+		  const row=document.createElement("details");
+		  const [role,trust,doubt,gossip,motive]=ties[id];
+		  const label=document.createElement("summary");
+		  label.textContent=`${nameOf(id)} · ${role}`;
+		  row.className=status?"sworn":needs.length?"":"ready";
+		  const detail=document.createElement("p");
+		  const known=status||a.knownFacts.includes("studied_duty")||v?.flags.includes(`heard_${id}`);
+ const link=known?`Trusts ${nameOf(trust)} · Doubts ${nameOf(doubt)} · Tells ${nameOf(gossip)}`:"Listen for a private lead to reveal contacts.";
+		  const rule=status?offices[id].effect:a.knownFacts.includes("studied_duty")?offices[id].rule:"Speak to learn the rule.";
+		  detail.textContent=[status?"Sworn":needs.length?`Needs ${people(needs)}`:"Available",`Trust ${a.trust} · Suspicion ${a.suspicion}/2`,link,rule,a.knownFacts.includes("debt_known")||sworn(s,"lina")?motive:"",a.knownFacts.includes("patched")&&!status?"The old route is closed. Bring the trusted contact.":""].filter(Boolean).join("\n");
+		  row.append(label,detail);
+ if(money&&(known||money.flags.includes("informant"))){
+ const w=money.wallets[id];detail.textContent+=`\nPurse ${w.cash} · Debt ${w.debt} · Missed wages ${w.late} · Favors ${w.favor}`;
+ }
+ if(known){
+ const focus=document.createElement("button");focus.textContent="Locate on map";
+ focus.onclick=()=>{openMap();const target=bodyEl.querySelector<HTMLElement>(`[data-agent="${id}"]`);target?.scrollIntoView({block:"center"});if(target)target.style.outline="2px solid var(--rf-glint)"};
+ const memory=a.memories.find(m=>m.decision);
+ if(memory)detail.textContent+=`\n${memory.source} · ${Math.floor(s.simTime-memory.at)}s ago · ${memory.text}`;
+ row.append(focus);
+ }
+ box.append(row);
+		 }
+		 grid.append(box);
+		}
+		for(const [name,chief,operator] of houses)card(name,[operator,chief]);
+		card("Independent voices",wildcards);
+		list.append(grid);
+		const log=document.createElement("p");
+		log.textContent=[`Treasury · ${c?.funds??60} crowns   /   Purse · ${s.coins}   /   Alarm · ${t.heat}/2`,...(c?.tariff?[`Guild price cap · ${c.tariff.result??(`Vote in ${Math.max(0,Math.ceil(c.tariff.due-s.simTime))}s · need four seats below full suspicion`)}`]:[]),...(c?.journal??[]).slice(0,4)].join("\n");
+		list.append(log);
+		bodyEl.append(list);
+		addBtn(total?"View kingdom map":"View crossing map", openMap);
+		addBtn("Close",closePanel);
+		return;
+	}
 	currentJournalTab = tab;
 	panel.classList.remove("wide");
 	reqEl<HTMLButtonElement>("#close").onclick = closePanel;
@@ -836,6 +1174,7 @@ function openJournal(tab: JournalTab = currentJournalTab): void {
 }
 
 function openBoard(): void {
+ if(s.trial){openJournal();return;}
 	showPanel("Investigation Board · B", "Threads of Evidence", "");
 	panel.classList.add("wide");
 	renderInvestigationBoard(bodyEl, s, {
@@ -876,6 +1215,7 @@ function openKnowledgeLens(): void {
 }
 
 function toggleAbility(ab: ToolAbility): void {
+	if (s.trial) { openJournal(); return; }
 	if (!s.unlockedAbilities.includes(ab)) {
 		showCaption(`${ABILITY_LABELS[ab].name} not yet discovered — inspect relevant village sites.`);
 		return;
@@ -898,6 +1238,21 @@ function openMenu(): void {
 	panel.classList.remove("wide");
 	showPanel("ROOTFALL · Single Player", "Menu & Settings", hasLegacySaves ? "Original saves are preserved separately." : "Adaptive graphics, saves, audio, and controls.");
 	addBtn("Resume", closePanel, true);
+    if(s.sandbox){
+        addBtn(s.trial?"Kingdom · Orders & influence":"Play · Seize the Kingdom",()=>{
+            const trial=s.trial;
+            showPanel("The Unbound Kingdom","Control the Kingdom",trial?
+                [trial.report,`Authority · ${trial.order?`Standing order for ${trial.cargo}`:"None"}  /  Alarm ${trial.heat} of 2`,`Held · ${trial.tokens.join(" · ")||"Nothing yet"}`,`Agents sworn · ${countSworn(s)}/18  /  Reign · ${trial.reign??"Undecided"}`,"Bram stands north. Cedric waits west, Aldric east. Deliver both goods to bind the watch. Secure three seats, return to Aldric and draft the law."].join("\n\n"):
+                "The watch stops every wagon. Make the next shift carry out your orders. Send both grain and silver across. Turn all eighteen agents and seize the throne.\n\nBram is ahead. Cedric waits west, Aldric east. Speak freely or use the choices. Two alarms close the road. Your free-roam journey will be kept separately.");
+            const play=(mode:string)=>void runOp({op:"crossing_trial",mode},()=>{angle=0;closePanel();showCaption(s.trial?.report??"Free exploration restored.");});
+            if(trial){
+                addBtn("Resume",closePanel,true);
+                addBtn("Return to free exploration",()=>play("exit"));
+                addBtn("Restart kingdom",()=>{if(confirm("Discard your kingdom campaign?"))play("start");});
+            }else addBtn("Begin campaign",()=>play("start"),true);
+            addBtn("Back",openMenu);
+        });
+    }
 	addBtn("Graphics & Display", openGraphicsMenu);
     addBtn("Sound mix",()=>{
         showPanel("Settings","Sound mix","Use the speaker on the toolbar to enable audio.");
@@ -923,18 +1278,29 @@ function openMenu(): void {
 	addBtn("Controls & Keys", openControlsMenu);
 	addBtn("Save Slots", openSlotsMenu);
 	const local = device;
-	if (local) addBtn(`Live AI · ${local.live() ? "On" : "Off"}`, () => {
-		if (local.live()) {
-			local.toggle();
-			openMenu();
-			return;
-		}
-		showPanel("Optional online feature", "Live AI dialogue", "When you type to a character, your message and the character ID go to this site's chat service and its AI provider. Avoid personal details. Your saves stay here. Offline replies work without this feature.");
-		addBtn("Enable live dialogue", () => { local.toggle(); openMenu(); });
-		addBtn("Cancel", openMenu);
-	});
-	addBtn("World Map", openMap);
-	addBtn("Journal & Pack", () => openJournal());
+	if (local) addBtn(`Live AI · ${local.mode()}`, () => {
+ showPanel("Optional dialogue", "Live AI dialogue", "Typed dialogue shares your question, three recent exchanges, up to five memories, character rules and selected game facts. Avoid personal details. Use your own key directly with one provider, or use the host’s shared chat service. Saves stay here.");
+ if(local.live()) addBtn("Disconnect · play offline",()=>{local.configure(null);openMenu()});
+ for(const provider of ["Groq","Gemini"] as const) addBtn(`${provider} · use my key`,()=>{
+ showPanel("Personal AI",provider,`Your key goes directly to ${provider}. It is forgotten on disconnect or reload. Attempts count even if they fail. Provider charges may apply. No automatic provider switching.`);
+ const field=(title:string,type:string,value="")=>{
+ const label=document.createElement("label"),input=document.createElement("input");
+ label.style.display="block";input.type=type;input.autocomplete="off";input.spellcheck=false;input.value=value;input.required=true;
+ label.append(`${title} `,input);bodyEl.append(label);return input;
+ };
+ const key=field("API key","password"),model=field("Model","text",provider==="Groq"?"openai/gpt-oss-20b":"gemini-3.5-flash-lite"),limit=field("Max requests (1–100)","number","20");
+ key.pattern="[!-~]{8,512}";model.pattern="[a-zA-Z0-9_.\\/:\\-]{1,100}";limit.min="1";limit.max="100";
+ addBtn("Use for this session",()=>{
+ if(![key,model,limit].every(x=>x.reportValidity()))return;
+ local.configure({provider,key:key.value,model:model.value,limit:limit.valueAsNumber});key.value="";openMenu();
+ },true);
+ addBtn("Cancel",openMenu);
+ });
+ addBtn("Enable shared dialogue",()=>{local.configure("shared");openMenu()});
+ addBtn("Back", openMenu);
+ });
+ addBtn("World Map", openMap);
+	addBtn(s.trial ? "Watch ledger" : "Journal & Pack", () => openJournal());
 	addBtn("Replay Prologue", () => {
 		closePanel();
 		launchIntro(s.travelerName || "Traveler", false);
@@ -945,7 +1311,7 @@ function openMenu(): void {
 			showTitleCover();
 		});
 	});
-	addBtn("Restart Journey", () => {
+	if(!s.trial)addBtn("Restart Journey", () => {
 		showPanel("Confirm Restart", "Start this slot fresh?", "This erases progress in the current slot. Your other journeys are safe.");
 		addBtn("Confirm Restart", () =>
 			void runOp({ op: "reset" }, () => {
@@ -1061,7 +1427,7 @@ function refreshOverlays(): void {
 	}
 }
 
-const CREST_SVG = `<svg class="crest" aria-hidden="true" viewBox="0 0 176 104" fill="none" stroke="currentColor"><defs><path id="twigs2" d="M88 81 Q80 66 72 64L52 54L43 39M52 54L39 53L31 45M63 59L62 45L47 28M62 45L67 34M87 62L72 48L71 37L66 27M87 48L78 39L77 23M85 75L75 69L60 68M88 75L77 83L62 86M88 74L80 91L71 98M82 63L68 54L67 47M78 83L71 78L56 77M68 54L62 54M78 30L83 22"/></defs><circle cx="88" cy="48" r="40" stroke-opacity=".38"/><circle cx="88" cy="48" r="43" stroke-dasharray="1 4"/><path d="M3 54H28L35 61H17M173 54H148L141 61H159M88 100V30"/><g stroke-width="2"><use href="#twigs2"/><use href="#twigs2" transform="translate(176) scale(-1 1)"/></g><path fill="currentColor" stroke="none" d="M88 0L91 14L98 18L91 21L88 34L85 21L78 18L85 14ZM88 58L93 81L88 96L83 81ZM46 40L38 34L36 22L45 30ZM130 40L138 34L140 22L131 30Z"/></svg>`;
+const CREST_SVG = `<svg class="crest" aria-hidden="true" viewBox="0 0 176 104" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"><path fill="#31191a" d="M39 28l25 20 24-34 24 34 25-20-14 52H53z"/><path d="M51 69h74M54 88h68M14 55h40m68 0h40"/><path fill="#86e6ce" d="M66 55q22-24 44 0-22 24-44 0Z"/><path fill="#102222" d="M88 43l7 12-7 12-7-12z"/></svg>`;
 
 function launchIntro(name: string, persistSeen = true): void {
 	activeIntro?.stop();
@@ -1091,9 +1457,10 @@ function launchIntro(name: string, persistSeen = true): void {
 			}
 			if (inspect) {
 				const target = nearestInteractive(s);
-				if (target?.kind === "prop" && target.id === "camp_cups") triggerInteract();
-			} else if (persistSeen) showCaption(s.lastSoundCue);
+				if (s.trial || (target?.kind === "prop" && target.id === "camp_cups")) triggerInteract();
+			} else if (persistSeen) showCaption(s.trial?.report ?? s.lastSoundCue);
 		},
+		Boolean(s.trial),
 	);
 }
 
@@ -1127,16 +1494,16 @@ function showTitleCover(): void {
 	h1.textContent = "ROOTFALL";
 	const sub = document.createElement("div");
 	sub.className = "caps";
-	sub.textContent = "The Clock Tower Mystery";
+	sub.textContent = "The Unbound Kingdom";
 	const premise = document.createElement("p");
 	premise.className = "rf-premise";
-	premise.textContent = "Everyone remembers a world you don’t.";
+	premise.textContent = "The king is dead. His orders still stand.";
 	const story = document.createElement("p");
 	story.className = "rf-story";
-	story.textContent = "You’re the only human in a kingdom of AI agents. Someone is rewriting their memories. Explore the kingdom, question witnesses and find out who shared your fire before you forget them, too.";
+	story.textContent = "You’re the only human in a kingdom run by AI agents. Take the bridge, bind the guilds and rewrite the royal charter. Someone left a blank line.";
 	const strip = document.createElement("div");
 	strip.className = "rf-features";
-	strip.textContent = "Open World   ✦   Living AI Kingdom   ✦   Four Origins   ✦   Five Endings";
+	strip.textContent = "18 agents   ✦   Seven seats   ✦   One throne";
 	sec.append(h1, sub, premise, story, strip);
 	function leaveTitle() {
 		cover.remove();
@@ -1186,7 +1553,20 @@ function showTitleCover(): void {
 	const playing = homeMenu(cover, sec, {
 		save:s, slots:lastSlots, hasSave:hasV2Saves, backups:device?.backups,
 		play:startJourney,
-		load:id=>{
+		trial:async()=>{
+            leaveTitle();
+            let loaded=Boolean(s.trial && s.slotId===3);
+            if(!loaded)await runOp({op:"slot",id:3},()=>{loaded=true;closePanel();});
+            if(!loaded)return;
+            const fresh = !s.trial;
+            if(fresh)await runOp({op:"crossing_trial",mode:"start",scenario:1+Math.floor(Math.random()*2000000000)},closePanel);
+            if(s.trial){
+                angle=0;
+                if(fresh) launchIntro(s.travelerName);
+                else showCaption(s.trial.report);
+            }
+        },
+        load:id=>{
 			leaveTitle();
 			void runOp({op:"slot",id},closePanel);
 		},
@@ -1303,7 +1683,8 @@ window.addEventListener("keydown", (e) => {
         if(control){e.preventDefault();control.click();return;}
     }
     if (e.repeat) return;
-	if (k === bindings.map) return openMap();
+	if(fight(s)&&panel.hidden&&["1","2","3"].includes(k)){respond(Number(k)-1);return;}
+ if (k === bindings.map) return openMap();
 	if (k === bindings.journal) return openJournal();
 	if (k === "b") return openBoard();
 	if (k === bindings.menu) return openMenu();
@@ -1393,7 +1774,13 @@ function drawMinimap(): void {
 			if (!s.sandbox && !s.discoveredLocations.includes(loc.id) && loc.id !== "clock_tower") continue;
 			miniCtx.fillStyle = loc.tint;
 			miniCtx.fillRect(loc.x - 1.5, loc.z - 1.5, 3, 3);
-		}
+ }
+ if(s.trial)for(const p of specialists){
+ const a=positionAt(p,s.clockHour);
+ if(Math.hypot(a.x-s.x,a.z-s.z)>31)continue;
+ miniCtx.fillStyle="#ffe6a1";
+ miniCtx.beginPath();miniCtx.arc(a.x,a.z,1.3,0,2*Math.PI);miniCtx.fill();
+ }
 	} else {
 		miniCtx.fillStyle = s.floorId === "echo_caverns" || s.floorId === "waterfall_cave" ? "#454252" : "#5e5042";
 		miniCtx.fillRect(-7.5, -6.5, 15, 13);
@@ -1460,7 +1847,8 @@ function animate(now: number): void {
 			turnX *= 1 - blend;
 			turnY *= 1 - blend;
 		}
-		const orbit = (key(bindings.orbitRight) - key(bindings.orbitLeft)) * (firstPerson ? -1.9 : 1.9);
+		if(!duel.hidden&&fight(s)){turnX=turnY=orbitSpeed=0;angle=bearing;pitch=-.18;}
+ const orbit = fight(s)?0:(key(bindings.orbitRight) - key(bindings.orbitLeft)) * (firstPerson ? -1.9 : 1.9);
 		orbitSpeed = reduceMotion.matches ? orbit : T.MathUtils.damp(orbitSpeed, orbit, 22, dt);
 		angle += orbitSpeed * dt;
 		if(firstPerson) pitch=T.MathUtils.clamp(pitch+(key("pageup")-key("pagedown"))*dt*1.5,-1.48,1.52);
@@ -1469,7 +1857,7 @@ function animate(now: number): void {
 		const u = key(bindings.right) - key(bindings.left) + key("arrowright") - key("arrowleft");
 		const v = key(bindings.down) - key(bindings.up) + key("arrowdown") - key("arrowup");
 		const len = Math.hypot(u, v);
-		if (len > 0 && !stargazing) {
+		if (len > 0 && !stargazing&&!fight(s)) {
 			const sp = key(bindings.crouch) ? WALK_SPEED * 0.52 : key(bindings.sprint) ? SPRINT_SPEED : WALK_SPEED;
 			const dx = ((b * u + a * v) * dt * sp) / Math.max(1, len);
 			const dz = ((b * v - a * u) * dt * sp) / Math.max(1, len);
@@ -1514,7 +1902,7 @@ function animate(now: number): void {
 	hero.visible = titleCam ? titleCam.index === 0 : !introCam || (s.floorId === "surface" && activeIntro?.beatIndex !== 2 && activeIntro?.beatIndex !== 3);
 	if(fp) hero.visible=false;
 	npcGroup.visible = titleCam ? false : !introCam || s.floorId === "surface";
-	propBeaconGroup.visible = questBadgeGroup.visible = overlayGroup.visible = !introCam;
+	propBeaconGroup.visible = questBadgeGroup.visible = overlayGroup.visible = !introCam && !s.trial;
 	const camFocusX = introCam ? introCam.x : s.x;
 	const camFocusZ = introCam ? introCam.z : s.z;
 	// Hide coarse distant tower silhouette when the real detailed Clock Tower chunk is resident!
@@ -1530,7 +1918,7 @@ function animate(now: number): void {
 	}
 	const allAnim = isSurface ? streamState.animated : interiorAnimated;
 	for (const part of allAnim) {
-		if (part.kind === "camp_cup") part.obj.visible = !titleCam || s.investigations.two_cups.status !== "resolved";
+		if (part.kind === "camp_cup") part.obj.visible = !s.trial && (!titleCam || s.investigations.two_cups.status !== "resolved");
 		else if (part.kind === "camp_lamp") part.obj.visible = !titleCam || !s.origin;
 		else if (part.kind === "wheel") part.obj.rotation.x = elapsed * 1.2;
 		else if (part.kind === "windmill") part.obj.rotation.z = elapsed * 0.55;
@@ -1548,7 +1936,11 @@ function animate(now: number): void {
 		} else if (part.kind === "lantern" && part.baseY !== undefined) {
 			part.obj.position.y = part.baseY + Math.sin(elapsed * 2 + (part.phase || 0)) * 0.12;
 		} else if (part.kind === "barrier") {
-			part.obj.rotation.z = s.crossingOpen ? 1.15 : 0;
+            const lift=s.crossingOpen?1.5:0;
+            part.obj.rotation.z=reduceMotion.matches?lift:T.MathUtils.damp(part.obj.rotation.z,lift,10,dt);
+            part.obj.position.x=2.8*(Math.cos(part.obj.rotation.z)-1);
+            part.obj.position.y=1.35+2.8*Math.sin(part.obj.rotation.z);
+            part.obj.position.z=riverCenterZ(-42)-42;
 		} else if (part.kind === "waterfall") {
 			if (part.obj instanceof T.Mesh) {
 				const mat = part.obj.material as T.MeshBasicMaterial;
@@ -1590,7 +1982,7 @@ function animate(now: number): void {
 	document.body.toggleAttribute("data-crouched", crouch > 0.5);
 	gait(hero, stride, walkWeight);
 	if (titleCam) {
-		hero.position.set(-1.95, heightAt(-1.95, 57.8), 57.8);
+		hero.position.set(-42, heightAt(-42, 39), 39);
 		stranger.visible = titleCam.index === 2 || (titleCam.index === 1 && !s.crossingOpen && titleCam.time > 2 && titleCam.time < 8);
 		if (stranger.visible) {
 			const bridge = titleCam.index === 2;
@@ -1604,10 +1996,15 @@ function animate(now: number): void {
 	}
 	// Smoothly interpolate resident NPC rigs to authoritative scheduled positions
 	for (const [id, rig] of npcRigs) {
-		const a = s.actors[id as NpcId];
-		if (!a) continue;
-		const tx = isSurface ? scheduledActorPose(id as NpcId, s.simTime + (elapsed % 10)).x : a.x;
-		const tz = isSurface ? scheduledActorPose(id as NpcId, s.simTime + (elapsed % 10)).z : a.z;
+		const person=rig.userData.specialist;
+ const a = person?positionAt(person,s.clockHour):s.actors[id as NpcId];
+ if (!a) continue;
+ if(person){
+ rig.visible=Math.hypot(a.x-s.x,a.z-s.z)<42;
+ if(!rig.visible){rig.position.set(a.x,0,a.z);continue;}
+ }
+		const tx = isSurface && !s.trial ? scheduledActorPose(id as NpcId, s.simTime + (elapsed % 10)).x : a.x;
+		const tz = isSurface && !s.trial ? scheduledActorPose(id as NpcId, s.simTime + (elapsed % 10)).z : a.z;
 		const targetX = Math.hypot(tx - a.x, tz - a.z) < 8 ? tx : a.x;
 		const targetZ = Math.hypot(tx - a.x, tz - a.z) < 8 ? tz : a.z;
 		const dx = targetX - rig.position.x, dz = targetZ - rig.position.z;
@@ -1773,8 +2170,9 @@ function animate(now: number): void {
 		}
 		sky?.position.copy(eyes.position);
 	}
-	view.updateMatrixWorld();
 	const playing = !coverOpen && !activeIntro?.active && panel.hidden;
+ drawFight(playing,fp);
+ view.updateMatrixWorld();
 	const mode = fp ? (stargazing ? "sky" : "first") : "overhead";
 	if (document.body.dataset.view !== mode) {
 		document.body.dataset.view = mode;
@@ -1795,21 +2193,45 @@ function animate(now: number): void {
 	const trackedQ = QUEST_DEFS.find(
 		(q) => q.id === s.trackedSideQuest && s.quests[q.id]?.status !== "completed",
 	);
-	const sideText = trackedQ
+	const watch=s.trial;
+    const seconds=watch?.next?Math.max(0,watch.next-s.simTime-Math.max(0,Date.now()-s.lastTickMs)/1000):0;
+    const escort=watch?.court?.economy?.active?.some(a=>a.key.startsWith("dorian")&&a.step===1);
+ cart.visible=!!(!coverOpen && isSurface && (escort||watch?.order && watch.next && s.crossingOpen));
+    if(cart.visible&&watch){
+        if(!cart.children.length)wagon();
+        freight.color.setHex(watch.cargo==="grain"?0xdca144:0xb5cad7);
+        const z=25+seconds*1.6;
+        if(escort){
+ const dx=s.x-cart.position.x,dz=s.z-cart.position.z,d=Math.hypot(dx,dz);
+ if(d>7)cart.position.set(s.x,0,s.z+2.4);
+ else if(d>2.4){
+ cart.rotation.y=Math.atan2(dx,dz);
+ cart.position.x+=dx*(1-2.4/d);
+ cart.position.z+=dz*(1-2.4/d);
+ }
+ cart.position.y=heightAt(cart.position.x,cart.position.z,"surface");
+ }else{
+ cart.rotation.y=0;
+ cart.position.set(-41,heightAt(-41,z,"surface"),z);
+ }
+    }
+    const tracking=watch?.court?.economy?.active?.find(a=>a.battle?.hp);
+ const sideText = tracking?taskText(tracking):watch?.court?.inquiry ? `Audit · ${Math.max(0,Math.ceil(watch.court.inquiry.due-s.simTime))}s · ${bindings.journal.toUpperCase()} Respond` : watch && sworn(s,"bram") && !watch.next ? `${bindings.journal.toUpperCase()} Ledger · ${bindings.map.toUpperCase()} Offices · ${bindings.menu.toUpperCase()} Orders` : watch?`Alarm ${watch.heat}/2 · ${watch.next?`${Math.ceil(seconds)}s · `:""}${watch.shift} delivered · ${bindings.menu.toUpperCase()} Orders`:trackedQ
 		? `${trackedQ.title} · ${NPC_BY_ID[trackedQ.giver].name}`
 		: "";
 	if (sideQuestEl.textContent !== sideText) {
 		sideQuestEl.textContent = sideText;
 		sideQuestEl.hidden = !sideText;
 	}
-	const kick = s.origin
+	const pursuit=watch?.court?.street;
+ const kick = watch?`Kingdom · ${countSworn(s)}/${NPC_DEFS.length} sworn · ${s.coins} crowns${pursuit?.exposure?` · ${danger[pursuit.exposure]}`:""}`:s.origin
 		? `Rootfall · ${s.origin.replace(/_/g, " ")}`
 		: `Rootfall · ${s.travelerName}`;
 	if (kickerEl.textContent !== kick) kickerEl.textContent = kick;
 
 	// Interactive prompt & floating marker (live key binding!)
-	const target = playing ? interactionTarget() : undefined;
-	const reaching=fp && target && target.kind!=="npc" ? 1:0;
+ const target = playing&&!fight(s) ? interactionTarget() : undefined;
+	const reaching=fp && target && target.kind!=="npc" && !(target.kind==="prop"&&target.person) ? 1:0;
     reach=reduceMotion.matches?reaching:T.MathUtils.damp(reach,reaching,12,dt);
     glove.hand.visible=fp&&playing&&!stargazing&&reach>.01;
     if(glove.hand.visible){
@@ -1817,7 +2239,7 @@ function animate(now: number): void {
         const sway=reduceMotion.matches?0:Math.sin(stride)*walkWeight*.008;
         glove.hand.scale.setScalar(Math.min(1,eyes.aspect)*span/.232);
         glove.hand.position.set(span*Math.min(1.14,eyes.aspect*.64),span*(-1.56+.84*reach)+sway,-.32);
-        glove.hand.rotation.set(.32,.57,.14,"YXZ");
+ glove.hand.rotation.set(.32,.57,.14,"YXZ");
     }
     reticle.classList.toggle("ready",Boolean(target));
 	promptEl.hidden = !target;
@@ -1831,12 +2253,12 @@ function animate(now: number): void {
 			promptEl.replaceChildren(badge, document.createTextNode(target.label));
 		}
 	}
-	markEl.hidden = target?.kind !== "npc";
-	if (target?.kind === "npc") {
-		const npc = s.actors[target.id];
+	const npc=target?.kind==="npc"?s.actors[target.id]:target?.kind==="prop"?target.person:undefined;
+ markEl.hidden=!npc;
+ if(npc&&target&&(target.kind==="npc"||target.kind==="prop")){
 		const pt = new T.Vector3(npc.x, heightAt(npc.x, npc.z, s.floorId) + (fp?2.18:2.55), npc.z).project(view);
 		markEl.hidden=pt.z>1 || pt.z < -1;
-		markEl.textContent = NPC_BY_ID[target.id].name;
+		markEl.textContent = target.kind==="npc"?NPC_BY_ID[target.id].name:specialist(target.id)?.name??"";
 		markEl.style.left = `${T.MathUtils.clamp((pt.x + 1) * 50, 8, 92)}%`;
 		markEl.style.top = `${T.MathUtils.clamp((1 - pt.y) * 50, 14, 88)}%`;
 	}

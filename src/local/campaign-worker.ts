@@ -1,3 +1,4 @@
+import { contextFor, proposal } from "../campaign/turn.ts";
 import { freshV2, slotSummariesV2 } from "../campaign/book.ts";
 import {
 	advanceSimulationV2,
@@ -23,27 +24,48 @@ const services: CampaignServices = {
 	},
 };
 
+import { personalSession, type Access } from "./personal.ts";
+let personal: ReturnType<typeof personalSession> | undefined;
 async function liveReply(
 	actorId: NpcId,
 	question: string,
+	context: ReturnType<typeof contextFor>,
 	signal: AbortSignal,
 ) {
-	if (!navigator.onLine) return;
+	const off = (reason: string) => ({
+		text: "",
+		source: `Offline guide · ${reason}`,
+	});
+	if (!navigator.onLine) return off("No network");
+	if (personal) return personal.ask(actorId, question, context, signal);
 	try {
 		const response = await fetch("/api/chat", {
 			method: "POST",
 			credentials: "omit",
 			redirect: "error",
 			headers: { "Content-Type": "application/json" },
-			body: JSON.stringify({ actorId, question }),
+			body: JSON.stringify({ actorId, question, context, version: 2 }),
 			signal: AbortSignal.any([signal, AbortSignal.timeout(13000)]),
 		});
-		if (!response.ok) return;
-		const { text } = await response.json();
-		if (typeof text === "string" && text.trim() && text.length <= 800)
-			return { text: text.trim(), source: "Live AI" };
-	} catch {
-		// Network, provider, timeout or missing binding. Use the authored guide.
+		if (!response.ok)
+			return off(
+				response.status === 429
+					? "Daily limit"
+					: response.status === 404
+						? "Chat route missing"
+						: response.headers.get("X-Rootfall-Reason") ||
+							"Service unavailable",
+			);
+		const turn = proposal(await response.json().catch(() => null));
+		return turn
+			? { turn, text: turn.reply, source: "Live AI" }
+			: off("Invalid reply");
+	} catch (e) {
+		return off(
+			e instanceof Error && e.name === "TimeoutError"
+				? "Timed out"
+				: "Connection failed",
+		);
 	}
 }
 
@@ -108,6 +130,8 @@ async function handle(
 			request.expectedRev !== s.rev
 		)
 			return { ...reply("State changed. Try again."), conflict: true };
+		if (s.trial && (request.op === "reset" || request.op === "rewind"))
+			throw Error("Leave the crossing before resetting Sandbox.");
 		if (request.op === "load") {
 			if (!advanceSimulationV2(s, 0).changed) return reply("");
 			response = reply("");
@@ -126,7 +150,7 @@ async function handle(
 		} else {
 			const before = [s.origin, s.ending, s.investigations.two_cups.status];
 			// Accumulate short movement batches until the simulation tick threshold.
-			if (Date.now() - s.lastTickMs >= 250) advanceSimulationV2(s, 0);
+			if (Date.now() - s.lastTickMs >= 250 || request.op==="tick" || (request.op==="interact_prop"&&request.propId==="skirmish")) advanceSimulationV2(s, 0);
 			if (request.op === "talk") {
 				const id = request.actorId as NpcId;
 				const actor = s.actors[id];
@@ -137,7 +161,14 @@ async function handle(
 				)
 					throw Error("Speaker out of reach.");
 				const answer = await converse(s, id, request.text, async () =>
-					live ? liveReply(id, request.text, signal) : undefined,
+					live
+						? liveReply(
+								id,
+								request.text,
+								contextFor(s, id, request.text),
+								signal,
+							)
+						: { text: "", source: "Offline guide · Live AI off" },
 				);
 				response = reply(`${answer.source} · ${answer.text}`);
 			} else {
@@ -169,8 +200,14 @@ self.onmessage = ({
 	id: number;
 	body: Record<string, unknown>;
 	cancel?: boolean;
+	access?: Access | null;
 	live: boolean;
 }>) => {
+	if (data.access !== undefined) {
+		personal?.disconnect();
+		personal = data.access ? personalSession(data.access) : undefined;
+		return;
+	}
 	const { id, body, cancel, live } = data;
 	if (cancel) return controllers.get(id)?.abort();
 	const controller = new AbortController();

@@ -65,8 +65,8 @@ try {
 
 		await page.goto("http://127.0.0.1:4197");
 		await page.waitForSelector("#cover");
-		await page.locator("#cover").getByText(/only human in a kingdom of AI agents/).waitFor();
-		await page.locator("#cover").getByText(/question witnesses/).waitFor();
+		await page.locator("#cover").getByText(/only human in a kingdom run by AI agents/).waitFor();
+		await page.locator("#cover").getByText(/Someone left a blank line/).waitFor();
 		await page.waitForTimeout(800);
 
 		// Verify Continue is disabled when ONLY legacy saves exist!
@@ -78,10 +78,10 @@ try {
 		const home = page.locator("#cover");
 		const book = home.locator("dialog");
 		await home.getByText("What is ROOTFALL?").click();
-		await book.getByText("The second cup").waitFor();
+		await book.getByText("The only human").waitFor();
 		await page.screenshot({path: `${outDir}/01_guide.png`});
 		for (let i=0;i<4;i++) await book.getByText("Next →").click();
-		await book.getByText("The thirteenth toll").waitFor();
+		await book.getByText("Who rules the kingdom?").waitFor();
 		await book.getByText("Finish").click();
 		await home.getByText("Settings").click();
 		await book.getByText("Sound off").click();
@@ -91,7 +91,7 @@ try {
 		await page.keyboard.press("Escape");
 		await home.getByText("Credits").click();
 		await book.getByText("Back to title").click();
-		await home.getByText("Saved Journeys").click();
+		await home.getByRole("button",{name:"Saved Journeys"}).click();
 		await book.getByText("Journey 1 · Empty").waitFor();
 		await page.keyboard.press("Escape");
 		await page.setViewportSize({ width: 390, height: 844 });
@@ -99,7 +99,8 @@ try {
 		await page.setViewportSize({ width: 1280, height: 800 });
 
 		// Start New Game -> Choose Your Traveler screen (live 3D hero preview!)
-		await page.getByRole("button", { name: "New Journey" }).click();
+		await home.getByRole("button",{name:"Saved Journeys"}).click();
+		await page.getByRole("button", { name: "Clock Tower Mystery" }).click();
 		await page.waitForSelector("#traveler-select");
 		await page.getByLabel("Traveler name").fill("Kael");
 		await page.getByRole("button", { name: /Moss Ranger/i }).click();
@@ -389,7 +390,7 @@ try {
 
 		await page.keyboard.press("p");
 		await page.getByText("Return to title").click();
-		await home.getByText("Saved Journeys").click();
+		await home.getByRole("button",{name:"Saved Journeys"}).click();
 		await book.getByText("Journey 2 · Empty").waitFor();
 		await book.getByText(/Journey 1 · .*sites/).click();
 		await home.waitFor({state:"detached"});

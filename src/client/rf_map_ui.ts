@@ -1,3 +1,8 @@
+import {specialist,positionAt} from "../shared/rf_specialists.ts";
+import {ties,canRide,commissions} from "../shared/rf_court.ts";
+import {NPC_DEFS} from "../shared/rf_catalog.ts";
+import {countSworn,missing,people,road,sworn} from "../shared/rf_dominion.ts";
+import {LOCATION_BY_ID} from "../shared/rf_world_map.ts";
 // Full-screen interactive fog-of-war map projected from rf_world_map.ts coordinates.
 // Supports persistent custom markers, route notes, tracked investigation, and server-verified fast travel.
 
@@ -195,7 +200,15 @@ export function renderFullMap(
 			label(discovered ? loc.name : "Clock Tower spire", lx, ly, discovered ? "#fce6bc" : "#caba99");
 		}
 
-		// Player custom markers (copper diamond pins matching minimap ornament!)
+		for(const a of s.trial?.court?.economy?.active??[]){
+ const contact=specialist(commissions[a.key].steps[a.step][0]);
+ if(!contact)continue;
+ const pos=positionAt(contact,s.clockHour),x=px(pos.x),y=pz(pos.z);
+ ctx.strokeStyle="#ffdb86";ctx.lineWidth=2;
+ ctx.beginPath();ctx.arc(x,y,7,0,Math.PI*2);ctx.stroke();
+ label(contact.name,x,y,"#ffdb86");
+ }
+ // Player custom markers (copper diamond pins matching minimap ornament!)
 		for (const mk of s.mapMarkers) {
 			const mx = px(mk.x);
 			const my = pz(mk.z);
@@ -214,8 +227,9 @@ export function renderFullMap(
 		}
 
 		// Player position oxblood-and-cream dot
-		const ux = px(s.x);
-		const uy = pz(s.z);
+		const position = s.floorId==="surface" ? s : (s.returnPortal??s);
+		const ux = px(position.x);
+		const uy = pz(position.z);
 		ctx.fillStyle = "#c34937";
 		ctx.strokeStyle = "#fce6bc";
 		ctx.lineWidth = 2;
@@ -248,6 +262,42 @@ export function renderFullMap(
 		ctx.restore();
 	}
 
+	if (s.trial) {
+		const posts = document.createElement("div");
+		posts.className = "rf-map-side rf-network";
+		const title=document.createElement("h4");
+		title.textContent=`Kingdom · ${countSworn(s)}/${NPC_DEFS.length} sworn`;
+		const help=document.createElement("p");
+		const travel=canRide(s) && s.trial.heat<2;
+		help.textContent=travel?"Choose an office to ride there.":"Lina or Vale unlocks travel. Distances are from your entrance when indoors.";
+		posts.append(title,help);
+		const origin=s.floorId==="surface"?s:(s.returnPortal??s);
+		const roster=NPC_DEFS.map(n=>{
+			const actor=s.actors[n.id];
+			const assembly=actor.activity==="Attending council";
+			const loc=LOCATION_BY_ID[assembly?"market":actor.activity==="Guarding the bridge"?"disputed_crossing":road(n.id)];
+			const point=actor.floorId==="surface"?actor:loc;
+			const x=Math.round(point.x-origin.x),z=Math.round(point.z-origin.z);
+			const need=missing(s,n.id);
+			const pledged=sworn(s,n.id);
+			const rank=pledged?2:need.length?1:0;
+			const b=document.createElement("button");
+			b.dataset.agent=n.id;b.disabled=!travel;
+			b.className=pledged?"sworn":rank===0?"ready":"";
+			const label=document.createElement("strong");
+			label.textContent=n.id==="aldric"?"Aldric · Council Secretary":`${n.name} · ${ties[n.id][0]}`;
+			const detail=document.createElement("small");
+			const bearing=[x&&Math.abs(x)+(x<0?"W":"E"),z&&Math.abs(z)+(z<0?"N":"S")].filter(Boolean).join(" ");
+			detail.textContent=`${loc.name} · ${bearing||"here"}\n${pledged?"◆ Sworn":need.length?`Needs ${people(need)}`:"◇ Available"}`;
+			b.append(label,detail);
+			b.onclick=()=>handlers.onFastTravel(loc.id);
+			return {b,rank};
+		});
+		for(const row of roster.sort((a,b)=>a.rank-b.rank))posts.append(row.b);
+		wrap.append(canvas,posts);
+		host.append(wrap);
+		return;
+	}
 	canvas.title = "Click anywhere on the map to pin a custom marker";
 	canvas.onclick = (e) => {
 		const rect = canvas.getBoundingClientRect();

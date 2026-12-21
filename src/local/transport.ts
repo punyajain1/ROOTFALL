@@ -9,12 +9,7 @@ const pending = new Map<
 >();
 let next = 0;
 let live = false;
-try {
-	live = localStorage.getItem("rootfall.liveChat") === "yes";
-} catch {
-	/* optional */
-}
-
+let mode = "Off";
 worker.onmessage = ({ data }) => {
 	const call = pending.get(data.id);
 	if (!call) return;
@@ -121,12 +116,10 @@ function backups(hasSave: boolean) {
 export const device: Device = {
 	backups,
 	live: () => live,
-	toggle() {
-		live = !live;
-		try {
-			localStorage.setItem("rootfall.liveChat", live ? "yes" : "no");
-		} catch {
-			/* keep this session */
-		}
+	mode: () => mode,
+	configure(access) {
+		mode = access === "shared" ? "Shared" : (access?.provider ?? "Off");
+		live = !!access;
+		worker.postMessage({ access: access === "shared" ? null : access });
 	},
 };

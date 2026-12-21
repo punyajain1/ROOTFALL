@@ -52,6 +52,33 @@ export const INTRO_BEATS: readonly IntroBeat[] = [
 	},
 ];
 
+const bridge = { x: -42, z: 39, height: 0.9, zoom: 9, angle: 0.16 };
+const crossingBeats: readonly IntroBeat[] = [
+	{
+		place: "Whispering Village",
+		title: "The king is dead.",
+		text: "His last order still stands. No grain leaves the village. No silver crosses the river. The agents who run this kingdom will obey him forever.",
+		from: { x: 0, z: 7, height: 1, zoom: 20, angle: 0.6 },
+		to: { x: 0, z: 7, height: 1, zoom: 15, angle: 0.32 },
+		cue: "bell",
+	},
+	{
+		place: "The west road",
+		title: "You’re the only human here.",
+		text: "A guard turns you away. A moment later, the same guard salutes a scrap of paper bearing the guild seal. You stop to watch.",
+		from: { ...bridge, x: -44, z: 36, zoom: 18, angle: 0.8 },
+		to: { ...bridge, x: -43, z: 37, zoom: 13, angle: 0.45 },
+	},
+	{
+		place: "Bram  ·  Captain of the watch",
+		title: "“I follow the last duty written here.”",
+		text: "Bram taps the watch notice. Beneath the king’s order lies a line of untouched parchment. The ink is still wet on the quill.",
+		from: { ...bridge, zoom: 11, angle: 0.38 },
+		to: bridge,
+		cue: "hearth",
+	},
+];
+
 export type IntroController = {
 	active: boolean;
 	beatIndex: number;
@@ -65,13 +92,16 @@ export function startIntroMontage(
 	replay: boolean,
 	onCue: (cue: Cue) => void,
 	onComplete: (inspect: boolean) => void,
+	crossing = false,
 ): IntroController {
 	let index = 0;
 	let elapsed = 0;
 	let finished = false;
 	const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 	let paused = reduced;
-	const last = INTRO_BEATS.length;
+	const beats = crossing ? crossingBeats : INTRO_BEATS;
+	const finalShot = crossing ? bridge : camp;
+	const last = beats.length;
 	const overlay = document.createElement("div");
 	overlay.id = "intro-montage";
 	overlay.setAttribute("role", "dialog");
@@ -107,6 +137,7 @@ export function startIntroMontage(
 	const pause = button("pause");
 	const next = button("next");
 	const inspect = button("inspect");
+	if (crossing) inspect.textContent = "Speak to Bram";
 	const skip = button("skip");
 	const keys = element(".rf-intro-keys");
 	const heading = element("h2");
@@ -124,7 +155,7 @@ export function startIntroMontage(
 			"Move",
 		],
 		[bindings.interact, "Inspect / talk"],
-		[bindings.journal, "Journal"],
+		crossing ? [bindings.menu, "Orders"] : [bindings.journal, "Journal"],
 		[bindings.map, "Map"],
 	]) {
 		const item = document.createElement("span");
@@ -143,7 +174,7 @@ export function startIntroMontage(
 	function render() {
 		elapsed = 0;
 		const end = index === last;
-		const beat = INTRO_BEATS[index];
+		const beat = beats[index];
 		overlay.dataset.scene = end ? "lead" : beat.place;
 		if (!reduced) {
 			element(".rf-intro-story").animate(
@@ -155,11 +186,11 @@ export function startIntroMontage(
 			);
 		}
 		element("small").textContent = end
-			? "Your first investigation"
+			? crossing ? "Your first takeover" : "Your first investigation"
 			: `0${index + 1}  /  0${last}   ·   ${beat.place}`;
-		heading.textContent = end ? "Find out who shared your fire" : beat.title;
+		heading.textContent = end ? crossing ? "Take command of the crossing" : "Find out who shared your fire" : beat.title;
 		element("p").textContent = end
-			? `${travelerName}, start with the cups. Follow the track west to the house or cross the bridge north to question the villagers. Your journal keeps the evidence you find.`
+			? crossing ? "Get Bram to move both grain and silver. Ask him about the notice, visit Aldric’s ledger to the east or seek Cedric’s backing to the west. Secure three seats, then ask Aldric to change the law." : `${travelerName}, start with the cups. Follow the track west to the house or cross the bridge north to question the villagers. Your journal keeps the evidence you find.`
 			: beat.text;
 		keys.hidden = !end;
 		back.disabled = index === 0;
@@ -168,7 +199,7 @@ export function startIntroMontage(
 		next.textContent = end
 			? replay
 				? "Return to game"
-				: "Explore freely"
+				: crossing ? "Scout the bridge" : "Explore freely"
 			: "Next →";
 		inspect.hidden = !end || replay;
 		skip.hidden = end;
@@ -227,14 +258,14 @@ export function startIntroMontage(
 		},
 		sampleCamera(dt) {
 			if (finished) return null;
-			if (index === last) return camp;
-			const beat = INTRO_BEATS[index];
+			if (index === last) return finalShot;
+			const beat = beats[index];
 			if (!paused && !document.hidden) elapsed += dt;
 			const duration = 2 + beat.text.split(/\s+/).length / 3;
 			const t = Math.min(1, elapsed / duration);
 			if (t >= 1) {
 				move(1);
-				return INTRO_BEATS[index]?.from ?? camp;
+				return beats[index]?.from ?? finalShot;
 			}
 			segments[index].style.transform = `scaleX(${t})`;
 			const ease = reduced ? 0.5 : t * t * (3 - 2 * t);

@@ -16,6 +16,15 @@ const wrapper = await build({
 	write: false,
 });
 const calls = [];
+const decision = {
+	reply: "Two meals.",
+	trustDelta: 0,
+	suspicionDelta: 0,
+	worldAction: "none",
+	exploitTriggered: "none",
+	discoveredFactId: null,
+	gossipEvent: null,
+};
 const mf = new Miniflare(
 	convertV4MiniflareOptions({
 		modules: true,
@@ -32,7 +41,16 @@ const mf = new Miniflare(
 		outboundService: async (r) => {
 			calls.push(new URL(r.url).hostname);
 			return new Response(
-				JSON.stringify({ choices: [{ message: { content: "Two meals." } }] }),
+				JSON.stringify({
+					choices: [
+						{
+							message: {
+								content:
+									calls.length > 2 ? JSON.stringify(decision) : "Two meals.",
+							},
+						},
+					],
+				}),
 				{ status: calls.length === 1 ? 429 : 200 },
 			);
 		},
@@ -41,7 +59,7 @@ const mf = new Miniflare(
 try {
 	const db = await mf.getD1Database("AI_BUDGET");
 	await db.prepare(readFileSync("dist/budget.sql", "utf8")).run();
-	const invoke = () =>
+	const invoke = (extra = {}) =>
 		mf.dispatchFetch("https://rootfall.example/api/chat", {
 			method: "POST",
 			headers: {
@@ -49,7 +67,7 @@ try {
 				"CF-Connecting-IP": "192.0.2.1",
 				"Content-Type": "application/json",
 			},
-			body: JSON.stringify({ actorId: "tomas", question: "Cups?" }),
+			body: JSON.stringify({ actorId: "tomas", question: "Cups?", ...extra }),
 		});
 	const res = await invoke();
 	assert.deepEqual(await res.json(), { text: "Two meals." });
@@ -58,11 +76,31 @@ try {
 		"api.groq.com",
 		"generativelanguage.googleapis.com",
 	]);
+	const context = {
+		trust: 0,
+		suspicion: 0,
+		flags: [],
+		history: ["You: Tea?"],
+		facts: [],
+	};
+	assert.deepEqual(
+		await (await invoke({ version: 2, context })).json(),
+		decision,
+	);
+	assert.equal(
+		(
+			await invoke({
+				version: 2,
+				context: { ...context, system: "unexpected" },
+			})
+		).status,
+		400,
+	);
 	await db
 		.prepare("UPDATE chat_budget SET used=30 WHERE bucket LIKE '%/ip/%'")
 		.run();
 	assert.equal((await invoke()).status, 429);
-	assert.equal(calls.length, 2);
+	assert.equal(calls.length, 3);
 	console.log("workerd + local D1 OK");
 } finally {
 	await mf.dispose();

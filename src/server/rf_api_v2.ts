@@ -171,7 +171,8 @@ export async function handleApiV2(
 			return;
 		}
 
-		if (parsed.op === "reset") {
+		if(s.trial && (parsed.op==="reset"||parsed.op==="rewind"))throw Error("Leave the crossing before resetting Sandbox.");
+        if (parsed.op === "reset") {
 			s = freshV2(book.active, s.seed);
 			book.slots[book.active] = s;
 			book.checkpoints[book.active] = structuredClone(s);

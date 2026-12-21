@@ -1,3 +1,5 @@
+import {specialists,positionAt} from "./rf_specialists.ts";
+import {records} from "./rf_dominion.ts";
 // Shared movement, swept whole-step collision, height & proximity target checks.
 // Identical on client prediction and server authority.
 
@@ -62,7 +64,7 @@ export function movePlayerV2(
 export type InteractiveTarget =
 	| { kind: "npc"; id: NpcId; label: string; dist: number }
 	| { kind: "door"; loc: LocationDef; label: string; dist: number }
-	| { kind: "prop"; id: string; label: string; dist: number }
+	| { kind: "prop"; person?:{x:number;z:number}; id: string; label: string; dist: number }
 	| { kind: "find"; find: FindDef; label: string; dist: number }
 	| { kind: "encounter"; enc: EncounterDef; label: string; dist: number };
 
@@ -227,14 +229,24 @@ export function nearbyInteractions(s: WorldSlotV2): InteractiveTarget[] {
 			});
 		}
 	}
-	for (const prop of WORLD_PROPS) {
+	if(s.trial&&s.floorId==="surface"&&!s.trial.court?.street?.cell){
+ for(const p of specialists){
+ const person=positionAt(p,s.clockHour);
+ const dist=Math.hypot(s.x-person.x,s.z-person.z);
+ if(dist<2.7)candidates.push({kind:"prop",id:p.id,person,label:`Talk to ${p.name} · ${p.role}`,dist});
+ }
+ }
+ for (const prop of WORLD_PROPS) {
+ if(s.trial&&!records[prop.id])continue;
 		if (prop.floorId !== s.floorId) continue;
 		const d = Math.hypot(s.x - prop.x, s.z - prop.z);
 		if (d < prop.radius) {
-			candidates.push({ kind: "prop", id: prop.id, label: prop.label, dist: d });
+			candidates.push({ kind: "prop", id: prop.id, label: s.trial&&prop.id==="market_board"?"Read bounty board":prop.label, dist: d });
 		}
 	}
-	for (const f of FIND_DEFS) {
+
+	if(!s.trial){
+ for (const f of FIND_DEFS) {
 		if (f.floorId !== s.floorId || s.discoveredFinds.includes(f.id)) continue;
 		const d = Math.hypot(s.x - f.x, s.z - f.z);
 		if (d < 2.6) {
@@ -261,7 +273,8 @@ export function nearbyInteractions(s: WorldSlotV2): InteractiveTarget[] {
 			}
 		}
 	}
-	const door = doorAt(s.x, s.z, s.floorId);
+	}
+ const door = doorAt(s.x, s.z, s.floorId);
 	if (door) {
 		const d =
 			s.floorId === "surface"

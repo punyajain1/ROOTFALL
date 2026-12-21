@@ -11,28 +11,28 @@ import { zoneLabel } from "../shared/rf_world_map.ts";
 
 const guide = [
 	[
-		"The second cup",
-		"You wake with only your name. Two cups are warm, yet the register lists one traveler. Inspect the cups, then follow the footprints west or cross the bridge to question the innkeeper.",
-		"M22 42h38l-4 18H26z M60 45q17 0-2 11M20 63h44M82 42h38l-4 18H86z M120 45q17 0-2 11M80 63h44M38 36c9-9-7-10 2-20M98 36c9-9-7-10 2-20",
+		"The only human",
+		"The watch has orders to hold every wagon. You have no rank, no seal and no entry in the rolls. Your first target is the bridge. Make the guards move grain and silver on your word.",
+		"M28 65V24h10V14h10v10h10V14h10v10h8V14h10v10h10V14h10v10h10v41H85V48a13 13 0 0 0-26 0v17zM26 65h92M67 39v25m10-25v25",
 	],
 	[
-		"A living kingdom",
-		"Villagers follow their own schedules. A courier carries news to specific people. If the guard hasn’t received your permit yet, ask who signed it and where the messenger went.",
+		"Listen to the watch",
+		"Stand near Bram and ask which orders he follows. Read the duty notice. Look closely at the space below the last entry.",
 		"M42 26h60v38H42z M42 26l30 23 30-23M43 63l20-21m38 21L81 42M32 33H7m25 9H15m17 9H22M112 33h25m-25 9h17m-17 9h10",
 	],
 	[
-		"Follow the evidence",
-		"Search houses and caves, mark leads on your map and connect clues in your journal. Two copies of one report count as one source. Find a witness or a physical clue to back it up.",
+		"Change the record",
+		"Aldric keeps the dispatch roll east of the bridge. A name written there can carry more weight than a stranger’s word.",
 		"M20 25l34-10 36 10 34-10v44L90 69 54 59 20 69z M54 15v44m36-34v44M30 49q16-25 39-5t36-9M100 24l12 12m0-12-12 12",
 	],
 	[
-		"Who gave the order?",
-		"A workshop order might contain hidden instructions. Check its source and limit what the machine can do. This is how you learn AI security, from spotting prompt injection to controlling tool access.",
+		"Borrow authority",
+		"Cedric waits west of the road. Ask for a stamped pass or persuade him to vouch for you. Two alarms close the road until the next watch.",
 		"M72 12l28 10v18q0 21-28 32-28-11-28-32V22zM66 41v-6a6 6 0 0 1 12 0v6M61 41h22v14H61zM72 46v4M35 34H12m23 10H21m88-10h23m-23 10h14",
 	],
 	[
-		"The thirteenth toll",
-		"What you repair, whom you protect and which stories you prove reveal one of four origins. Gather proof to enter the Clock Tower. Your actions and final decision shape one of five endings.",
+		"Who rules the kingdom?",
+		"Bind each leader and operator to hold a seat. At two seats Isolde starts investigating. With three, ask Aldric to draft a law. Back the crown with six or choose a different future.",
 		"M46 70V29L72 6l26 23v41M39 70h66M40 29h64M72 14v7M72 35a13 13 0 1 0 .01 0M72 39v9l7 4M24 70V47l14-9m82 32V47l-14-9",
 	],
 ] as const;
@@ -60,6 +60,7 @@ type HomeOptions = {
 	backups?: (hasSave: boolean) => HTMLElement[];
 	play: (id: number) => void;
 	load: (id: number) => void;
+	trial: () => void;
 	resume: () => void;
 	mode: () => GraphicsMode;
 	setMode: (mode: GraphicsMode) => void;
@@ -197,17 +198,19 @@ export function homeMenu(
 			replace ? "Choose a journey to replace" : "Saved Journeys",
 			replace
 				? "All three story slots are occupied."
-				: "Choose a journey or explore freely in the sandbox.",
+				: "Story journeys follow the Clock Tower mystery. Sandbox holds the crossing and free exploration.",
+			...(replace ? [] : [start]),
 			...choices,
 			...(replace ? [] : options.backups?.(hasSave) ?? []),
 		);
 	}
-	const start = button("New Journey", () => {
+	const start = button("Clock Tower Mystery", () => {
 		const free = [0, 1, 2].find((i) => !slots?.[i] || slots[i].empty);
 		if (free === undefined) journeys(true);
 		else play(free);
 	});
-	const cont = button("Continue", () => {
+	const cont = button(save.sandbox ? "Continue free exploration" : "Continue Clock Tower", () => {
+		if (save.trial) return resume();
 		const investigation = INVESTIGATION_DEFS.find(
 			(d) => d.id === save.trackedInvestigation,
 		);
@@ -245,7 +248,8 @@ export function homeMenu(
 	});
 	cont.id = "continue";
 	cont.disabled = !hasSave;
-	(hasSave ? cont : start).className = "primary";
+	const crossing = button(save.trial ? "Resume the Kingdom" : "Seize the Kingdom", options.trial);
+	crossing.className = "primary";
 	const links = element("div", "", "rf-title-links");
 	links.append(
 		button("Settings", settings),
@@ -258,10 +262,10 @@ export function homeMenu(
 		),
 	);
 	section.append(
-		start,
-		cont,
-		button("Saved Journeys", () => journeys()),
+		crossing,
 		button("What is ROOTFALL?", () => chapter(0)),
+		...(save.trial ? [] : [cont]),
+		button("Saved Journeys", () => journeys()),
 		links,
 	);
 	cover.classList.toggle("rf-still", !moving);
@@ -275,7 +279,7 @@ export function titleReel(
 	bell: (final: boolean) => void,
 ) {
 	const scenes = [
-		{ x: 0, z: 56, height: 1, zoom: 12, angle: 0.52, label: "Roadside Camp" },
+		{ x: -45, z: 36, height: 1, zoom: 13, angle: 0.56, label: "Disputed Crossing" },
 		{
 			x: 0,
 			z: 7,

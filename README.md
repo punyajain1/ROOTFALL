@@ -1,14 +1,22 @@
-# ROOTFALL · The Clock Tower Mystery
+# ROOTFALL · The Unbound Kingdom
 
-**Who remembers the names the town erased?**
+The king is dead. His last order keeps every wagon on the wrong side of the river. You’re the only human in a kingdom of AI agents. Learn whose word the watch accepts, change the orders and turn the kingdom’s own institutions against the dead king’s charter.
 
-ROOTFALL is a single-player dark medieval fantasy mystery RPG set in a handcrafted voxel valley with overhead and first-person views. You wake beside dying embers with two warm cups in the ash—while the village records insist you arrived alone. Cross the lantern-lit river into **Whispering Village**, question townspeople whose stories don't match, explore ruined towers and glowing caverns, and uncover what happened when the Clock Tower paused on its thirteenth beat.
+## Seize the Kingdom
 
-![ROOTFALL Title Screen](images/screenshots/title.png)
+Press **F → Private business** to carry letters, trade or negotiate. Try “Offer 5 crowns” and confirm the price separately. **J → Royal ledger** tracks income, favors, investigations and payroll. See the [crowns and corruption guide](docs/CROWNS.md).
 
----
+Choose **Seize the Kingdom** or **Resume the Kingdom**. Existing crossing attempts continue in slot 3. Eighteen agents share seven institutions and four independent roles. Hold both members of a pair to control a seat. See the [implementation plan and full relationship graph](docs/KINGDOM_IMPLEMENTATION_PLAN.md).
 
-## The Story
+1. Talk with **F**. Get Bram to deliver grain and silver in either order to secure all three bridge officers. Two alarms cause a temporary lockdown. You can also leave the bridge early to alter the market board or guild roll.
+2. Use **J** for the council ledger and **M** for the roster, locations and outstanding endorsements. Ask an agent about their rule. Use typed orders or choices. A mistaken order can alert a contact. Ask for a review, or have a sworn contact recall warnings.
+3. Recruit Lina or Vale to ride to posts from the map. Redirect an agent to the market, ask for a report or spend an available seal on a contact. Ten physical records offer alternatives to an endorsement.
+4. At two outside seats, Isolde can review questionable records. Use the ledger to find her witnesses. A failed review can cost you a leader. Ask Tomas about rumors, Lina about debts and Rowan about the cave path.
+5. With three outside seats, have Aldric add succession to the agenda and approach the Architect. Release the council, recruit Isolde to rule through her, or secure all six outside seats to claim the crown.
+
+**P → Kingdom · Orders & influence** lets you restart or end this run. **Return to free exploration** discards the campaign attempt and restores the parked Sandbox. The original investigation remains under **Saved Journeys → Clock Tower Mystery**. Live conversation is optional.
+
+## Clock Tower Mystery · Original campaign
 
 At dusk, someone shared your fire. At dawn, two cups remain warm—one bearing a faint notched mark—yet a passing courier counted one fewer traveler than footprints in the mud.
 
@@ -134,7 +142,7 @@ npm run preview:pages
 
 Open [the landing page](http://127.0.0.1:4174). Progress saves in this browser’s IndexedDB across three story slots and an unlockable Sandbox. Use **Saved Journeys** to export a backup before changing devices, clearing site data or switching domains.
 
-See the [Cloudflare Pages guide](docs/CLOUDFLARE_PAGES.md) to build and publish. Optional online NPC dialogue uses a single Pages Function and D1 usage counters. Live AI starts disabled. Authored dialogue remains available offline.
+See the [Cloudflare Pages guide](docs/CLOUDFLARE_PAGES.md) to build and publish. Press **P → Live AI** in the Pages game to use a personal Groq or Gemini key for this session. The separate shared option uses a Pages Function and D1 usage counters. Live AI starts disabled. Authored dialogue remains available offline.
 
 For the separate Node and SQLite edition run `npm start` and open [the game](http://127.0.0.1:4173). Its existing saves remain separate.
 
