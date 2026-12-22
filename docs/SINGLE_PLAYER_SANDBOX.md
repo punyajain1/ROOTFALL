@@ -2,7 +2,7 @@
 
 ## Design target
 
-A player should be able to explain which person they influenced, what changed in the world and who might retaliate. Keep the 18 named actors, seven institutions, slot 3, other campaigns, dark brass panels, typography, J ledger, M map and both cameras. Use small typed tables, the existing simulation clock, worker, storage and dialogue transport. No extra packages, engines, cloud simulation or background inference.
+A player should be able to explain which person they influenced, what changed in the world and who might retaliate. Keep the 18 named actors, seven institutions, slot 3 with parked free exploration, dark brass panels, typography, J ledger, M map and both cameras. Use small typed tables, the existing simulation clock, worker, storage and dialogue transport. No extra packages, engines, cloud simulation or background inference.
 
 ## 1. The missing key • first playable increment
 
@@ -35,7 +35,7 @@ At Tomas’s inn listen for debts. Learn that Flint left the forge key and that 
 
 ## Release gates for every increment
 
-Use npm run check, mock provider tests, isolated Node and Pages journeys, kingdom succession and cache upgrade checks. Verify a fresh run, backup round trip, parked Sandbox and untouched legacy saves. Compare gzip bytes for the same built JS files with the same tool. Review any increment above 10 KiB and remove unused assets before accepting it. Do not add a graph library, model SDK, texture pack or per-frame AI work. Observe three first-time players separately, recording time to first self-directed choice, confusion, failed attempts and recovery. Scripted passes cannot replace this playtest.
+Use npm run check, mock provider tests, offline browser journeys, kingdom succession and cache upgrade checks. Verify a fresh run, backup round trip, parked Sandbox and untouched legacy saves. Compare gzip bytes for the same built JS files with the same tool. Review any increment above 10 KiB and remove unused assets before accepting it. Do not add a graph library, model SDK, texture pack or per-frame AI work. Observe three first-time players separately, recording time to first self-directed choice, confusion, failed attempts and recovery. Scripted passes cannot replace this playtest.
 
 ## Playable build checkpoint
 

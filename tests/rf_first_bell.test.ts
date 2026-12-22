@@ -4,7 +4,7 @@ import { freshV2, createEmptyBookV2 } from "../src/campaign/book.ts";
 import {
 	advanceSimulationV2 as tick,
 	handleActionV2 as act,
-} from "../src/server/rf_engine.ts";
+} from "../src/campaign/rules.ts";
 import { economy } from "../src/campaign/ledger.ts";
 import { decodeBackup } from "../src/local/storage.ts";
 import { audience } from "../src/campaign/crossing.ts";

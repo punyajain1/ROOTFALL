@@ -5,7 +5,7 @@ import { startTrial, audience } from "../src/campaign/crossing.ts";
 import {
 	handleActionV2,
 	advanceSimulationV2,
-} from "../src/server/rf_engine.ts";
+} from "../src/campaign/rules.ts";
 import { converse } from "../src/campaign/dialogue.ts";
 import {
 	offices,

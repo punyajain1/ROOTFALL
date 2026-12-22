@@ -3,13 +3,8 @@ import {records} from "./rf_dominion.ts";
 // Shared movement, swept whole-step collision, height & proximity target checks.
 // Identical on client prediction and server authority.
 
-import {
-	FIND_DEFS,
-	ENCOUNTER_DEFS,
-	NPC_DEFS,
-	type FindDef,
-	type EncounterDef,
-} from "./rf_catalog.ts";
+import { NPC_DEFS } from "./rf_catalog.ts";
+import { BOARDS } from "./rf_minds.ts";
 import {
 	doorAt,LOCATIONS,BRIDGES,riverCenterZ,
 	heightAt,
@@ -64,9 +59,7 @@ export function movePlayerV2(
 export type InteractiveTarget =
 	| { kind: "npc"; id: NpcId; label: string; dist: number }
 	| { kind: "door"; loc: LocationDef; label: string; dist: number }
-	| { kind: "prop"; person?:{x:number;z:number}; id: string; label: string; dist: number }
-	| { kind: "find"; find: FindDef; label: string; dist: number }
-	| { kind: "encounter"; enc: EncounterDef; label: string; dist: number };
+	| { kind: "prop"; person?:{x:number;z:number}; id: string; label: string; dist: number };
 
 import {freightStops,commissions,type Contract} from "./rf_court.ts";
 export const WORLD_PROPS: readonly {
@@ -81,30 +74,10 @@ export const WORLD_PROPS: readonly {
 	id:"grain_axle",floorId:"int_farmstead",x:-3,z:1,label:"Check cart axle",radius:2},
  {id:"grain_load",floorId:"int_farmstead",x:3,z:1,label:"Load grain",radius:2},
  {id:"grain_check",floorId:"surface",x:25,z:45,label:"Inspect road seal",radius:2.6},
- {id: "camp_cups",
-		floorId: "surface",
-		x: 0.4,
-		z: 55.2,
-		label: "Inspect warm camp cups",
-		radius: 3.1,
-	},
-	{
-		id: "abandoned_cup",
-		floorId: "int_abandoned_house",
-		x: -1.4,
-		z: -1.2,
-		label: "Inspect cup & maker’s mark",
-		radius: 2.9,
-	},
-	{
-		id: "abandoned_ext_mark",
-		floorId: "surface",
-		x: -16,
-		z: 49.8,
-		label: "Inspect shutter & door mark",
-		radius: 3.2,
-	},
-	{
+ {id:"crossing_notice",floorId:"surface",x:-45.5,z:39.5,label:"Read the watch duty board",radius:2.4},
+ {id:"tavern_board",floorId:"int_tavern",x:3.4,z:-3,label:"Read the tavern slate",radius:2.4},
+ 
+ {
 		id: "market_board",
 		floorId: "surface",
 		x: 4.8,
@@ -118,14 +91,6 @@ export const WORLD_PROPS: readonly {
 		x: 0.2,
 		z: -3.2,
 		label: "Inspect dated arrival register",
-		radius: 2.8,
-	},
-	{
-		id: "archive_blueprints",
-		floorId: "int_library",
-		x: -4.2,
-		z: -2.0,
-		label: "Examine oldest tower plans",
 		radius: 2.8,
 	},
 	{
@@ -143,30 +108,6 @@ export const WORLD_PROPS: readonly {
 		z: -2.8,
 		label: "Listen to echo lanterns",
 		radius: 2.9,
-	},
-	{
-		id: "tower_door_mark",
-		floorId: "surface",
-		x: 0,
-		z: -22.2,
-		label: "Inspect Clock Tower door mark",
-		radius: 3.2,
-	},
-	{
-		id: "tower_mechanism",
-		floorId: "int_clock_tower",
-		x: -2.8,
-		z: -2.8,
-		label: "Inspect great clock wheel",
-		radius: 3.1,
-	},
-	{
-		id: "tower_record",
-		floorId: "int_clock_tower",
-		x: 3.0,
-		z: -2.6,
-		label: "Inspect hidden tower schedule",
-		radius: 3.1,
 	},
 	{
 		id: "observatory_log",
@@ -274,7 +215,7 @@ export function nearbyInteractions(s: WorldSlotV2): InteractiveTarget[] {
  }
  for (const prop of WORLD_PROPS) {
  const freight=s.trial?.court?.economy?.active?.find(a=>a.freight)?.freight;
- if(prop.id.startsWith("grain_")?(!freight||freightStops[freight.stage][0]!==prop.id):s.trial&&!records[prop.id])continue;
+ if(!s.trial||(prop.id.startsWith("grain_")?(!freight||freightStops[freight.stage][0]!==prop.id):!records[prop.id]&&!BOARDS[prop.id]))continue;
 		if (prop.floorId !== s.floorId) continue;
 		const d = Math.hypot(s.x - prop.x, s.z - prop.z);
 		if (d < prop.radius) {
@@ -282,35 +223,6 @@ export function nearbyInteractions(s: WorldSlotV2): InteractiveTarget[] {
 		}
 	}
 
-	if(!s.trial){
- for (const f of FIND_DEFS) {
-		if (f.floorId !== s.floorId || s.discoveredFinds.includes(f.id)) continue;
-		const d = Math.hypot(s.x - f.x, s.z - f.z);
-		if (d < 2.6) {
-			candidates.push({
-				kind: "find",
-				find: f,
-				label: `Collect ${f.title}`,
-				dist: d,
-			});
-		}
-	}
-	if (s.floorId === "surface") {
-		for (const enc of ENCOUNTER_DEFS) {
-			const es = s.encounters[enc.id];
-			if (es && (es.status === "resolved" || es.status === "declined")) continue;
-			const d = Math.hypot(s.x - enc.x, s.z - enc.z);
-			if (d < 3.4) {
-				candidates.push({
-					kind: "encounter",
-					enc,
-					label: enc.title,
-					dist: d,
-				});
-			}
-		}
-	}
-	}
  const door = doorAt(s.x, s.z, s.floorId);
 	if (door) {
 		const d =

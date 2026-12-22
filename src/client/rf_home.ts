@@ -1,12 +1,4 @@
-import {
-	INVESTIGATION_DEFS,
-	TRAVELER_ARCHETYPES,
-} from "../shared/rf_catalog.ts";
-import type {
-	ActionReplyV2,
-	GraphicsMode,
-	WorldSlotV2,
-} from "../shared/rf_types.ts";
+import type { GraphicsMode, WorldSlotV2 } from "../shared/rf_types.ts";
 import { zoneLabel } from "../shared/rf_world_map.ts";
 
 const guide = [
@@ -29,6 +21,11 @@ const guide = [
 		"Borrow authority",
 		"Cedric waits west of the road. Ask for a stamped pass or persuade him to vouch for you. Two alarms close the road until the next watch.",
 		"M72 12l28 10v18q0 21-28 32-28-11-28-32V22zM66 41v-6a6 6 0 0 1 12 0v6M61 41h22v14H61zM72 46v4M35 34H12m23 10H21m88-10h23m-23 10h14",
+	],
+	[
+		"Hack the agents",
+		"Every agent reads, remembers and decides on its own. Forge a notice they will obey, talk one out of its orders, poison a record or a rumor. Each trick is a real attack on AI systems. The ledger names it and the defense that stops it. Fooled agents learn.",
+		"M30 20h84v44H30z M40 32h34m-34 10h50m-50 10h22M98 30l10 10-10 10M24 70h96",
 	],
 	[
 		"Who rules the kingdom?",
@@ -55,11 +52,8 @@ function button(text: string, action: () => void) {
 
 type HomeOptions = {
 	save: WorldSlotV2;
-	slots: ActionReplyV2["slots"];
 	hasSave: boolean;
 	backups?: (hasSave: boolean) => HTMLElement[];
-	play: (id: number) => void;
-	load: (id: number) => void;
 	trial: () => void;
 	resume: () => void;
 	mode: () => GraphicsMode;
@@ -75,7 +69,7 @@ export function homeMenu(
 	section: HTMLElement,
 	options: HomeOptions,
 ) {
-	const { save, slots, hasSave, play, load, resume } = options;
+	const { save, hasSave, resume } = options;
 	const dialog = element("dialog", "", "rf-home-book");
 	dialog.setAttribute("aria-labelledby", "rf-page-title");
 	cover.append(dialog);
@@ -170,84 +164,19 @@ export function homeMenu(
 			motion,
 		);
 	}
-	function journeys(replace = false) {
-		const choices = [0, 1, 2, ...(replace ? [] : [3])].map((id) => {
-			const slot = slots?.[id];
-			const title = id === 3 ? "Sandbox" : `Journey ${id + 1}`;
-			const detail =
-				!slot || slot.empty
-					? "Empty"
-					: slot.ending
-						? slot.ending.replaceAll("_", " ")
-						: `${slot.discovered} sites · ${slot.finds} finds`;
-			return button(`${title} · ${detail}`, () => {
-				if (replace)
-					page(
-						"All story slots occupied",
-						`Replace ${title}?`,
-						"Beginning the new journey will erase this save. Your other journeys will stay intact.",
-						button("Choose traveler and replace", () => play(id)),
-						button("Cancel", () => journeys(true)),
-					);
-				else if (id !== 3 && (!slot || slot.empty)) play(id);
-				else load(id);
-			});
-		});
+	function journeys() {
+		const where = zoneLabel(save.x, save.z, save.floorId);
+		const status = save.trial
+			? `Kingdom in progress · ${Object.values(save.actors).filter((a) => a.knownFacts.includes("sworn_to_player")).length}/18 agents sworn · ${where}`
+			: `Free exploration · ${save.discoveredLocations.length} places visited · ${where}`;
 		page(
 			"The road so far",
-			replace ? "Choose a journey to replace" : "Saved Journeys",
-			replace
-				? "All three story slots are occupied."
-				: "Story journeys follow the Clock Tower mystery. Sandbox holds the crossing and free exploration.",
-			...(replace ? [] : [start]),
-			...choices,
-			...(replace ? [] : options.backups?.(hasSave) ?? []),
+			"Saved Journeys",
+			`${status}\n\nOne kingdom run lives on this device. Leaving the kingdom restores your free-roam world.`,
+			...(hasSave && !save.trial ? [button("Explore freely", resume)] : []),
+			...(options.backups?.(hasSave) ?? []),
 		);
 	}
-	const start = button("Clock Tower Mystery", () => {
-		const free = [0, 1, 2].find((i) => !slots?.[i] || slots[i].empty);
-		if (free === undefined) journeys(true);
-		else play(free);
-	});
-	const cont = button(save.sandbox ? "Continue free exploration" : "Continue Clock Tower", () => {
-		if (save.trial) return resume();
-		const investigation = INVESTIGATION_DEFS.find(
-			(d) => d.id === save.trackedInvestigation,
-		);
-		const recent = save.events.findLast(
-			(e) => e.visibility === "public" && e.summary,
-		);
-		const appearance = TRAVELER_ARCHETYPES.find(
-			(a) => a.id === save.appearanceId,
-		)?.title;
-		const location = zoneLabel(save.x, save.z, save.floorId);
-		const focus = save.sandbox
-			? "Free exploration"
-			: save.ending
-				? save.ending.replaceAll("_", " ")
-				: investigation?.title || "Your investigation";
-		const lead = element(
-			"p",
-			save.ending ? save.endingEpilogue : save.lead,
-			"rf-next-lead",
-		);
-		const clue = save.evidence.findLast(
-			(item) => item.investigationId === save.trackedInvestigation,
-		);
-		const recap =
-			(!save.ending && clue?.summary) ||
-			recent?.summary ||
-			`You’ve discovered ${save.discoveredLocations.length} places and collected ${save.discoveredFinds.length} finds.`;
-		page(
-			`${save.travelerName} · ${appearance} · ${location}`,
-			focus,
-			recap,
-			lead,
-			button("Resume journey", resume),
-		);
-	});
-	cont.id = "continue";
-	cont.disabled = !hasSave;
 	const crossing = button(save.trial ? "Resume the Kingdom" : "Seize the Kingdom", options.trial);
 	crossing.className = "primary";
 	const links = element("div", "", "rf-title-links");
@@ -257,14 +186,13 @@ export function homeMenu(
 			page(
 				"ROOTFALL",
 				"Credits",
-				options.backups ? "An original single-player adventure built with Three.js, InkJS and Web Audio. Your journeys live in IndexedDB on this device. The browser simulates guild messages and workshop permissions locally. Export backups from Saved Journeys." : "An original single-player adventure with hand-built voxel scenery, procedural textures and Web Audio.\n\nThree.js renders the kingdom. InkJS brings its memories to life. Node.js and SQLite keep your journeys.\n\nThe investigation system uses Zod, MCP and A2A. AI Town inspired the separation between the world simulation and its agents.",
+				"An original single-player game with hand-built voxel scenery, procedural textures and Web Audio. Three.js renders the kingdom. A browser worker runs every agent mind and rule. Your journeys live in IndexedDB on this device. Optional Live AI uses your own Groq or Gemini key. AI Town inspired the split between the world simulation and its agents.",
 			),
 		),
 	);
 	section.append(
 		crossing,
 		button("What is ROOTFALL?", () => chapter(0)),
-		...(save.trial ? [] : [cont]),
 		button("Saved Journeys", () => journeys()),
 		links,
 	);

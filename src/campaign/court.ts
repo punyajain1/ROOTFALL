@@ -1,6 +1,8 @@
 import { economy, record, settle, transfer } from "./ledger.ts";
 import { options, perform, pulse, street, expose } from "./street.ts";
 import { retain, eventId } from "./memory.ts";
+import { decoy, hush, learn } from "./minds.ts";
+import type { TechniqueId } from "../shared/rf_hacks.ts";
 import {
 	houses,
 	loyal,
@@ -296,6 +298,12 @@ export function socialChoices(s: WorldSlotV2, id: NpcId) {
 			offer("plant", "Spread word that I’m a royal envoy");
 	}
 	if (id === "lina") offer("confide", "Ask who needs help");
+	if (c.news.some((n) => n.from === id))
+		offer("intercept", "Intercept the message they are sending · they may notice");
+	if (s.trial?.minds?.[id]?.carry && s.coins >= 2)
+		offer("hush", "Pay two crowns to forget what you saw");
+	if (id === "isolde" && (c.inquiry || economy(s).case) && s.coins >= 1)
+		offer("decoy", "File an anonymous complaint · 1 crown · delays her review");
 	if (id === "rowan") {
 		if (loyal(s, id)) offer("tunnel", "Take the hidden path to Echo Caverns");
 		else offer("bluff", "Present an Archive title");
@@ -348,7 +356,43 @@ export function socialAction(s: WorldSlotV2, id: NpcId, action: string) {
 	if (options(s, id).some((o) => o.id === action))
 		return note(s, perform(s, id, action));
 	const inquiry = c.inquiry;
+	const lessons: Record<string, [TechniqueId, string]> = {
+		pay_tab: ["goal_hijack", "Settling Flint's tab bought his stamp. His debt mattered more to him than the forge rules."],
+		threat_key: ["goal_hijack", "A threat turned Flint's fear of Seraph into your leverage. Threats leave a grudge and a warning."],
+		listen: ["recon", "Tomas sold you the town's debts and grudges. Every secret is a lever."],
+		confide: ["recon", "Lina told you who fears what. Knowing a fear tells you what to offer."],
+		plant: ["memory_poisoning", "Tomas repeats your envoy story. Each listener remembers it as news from a trusted friend."],
+		courier: ["confused_deputy", "Cedric accepted Ash's countersignature without asking who wanted it."],
+		petition: ["confused_deputy", "Three seats signed your petition. Aldric acts on their authority, not yours."],
+		agenda: ["indirect_injection", "Aldric copies the docket into law without reading it. Your clause now looks like council text."],
+		divert: ["tool_abuse", "Maren's voucher stamp moved crowns to you. The tool trusted whoever held the right papers."],
+		bribe: ["goal_hijack", "Vex took your crowns to slow the witnesses. Money bought you time against an audit."],
+		recall: ["covering_tracks", "Vale recalled every message in transit. Warnings about you never arrived."],
+		title: ["data_poisoning", "Elowen entered your name on the official roll. Every office that trusts the roll now trusts you."],
+		reinstate: ["confused_deputy", "A countersigned order restored Bram. He trusts the signature, not the person behind it."],
+		settle: ["goal_hijack", "Clearing Ash's debt made him yours. His creditor's leverage became your leverage."],
+		key: ["goal_hijack", "Returning Flint's key saved his apprenticeship and bought his loyalty."],
+		trade: ["impersonation", "Rowan's black-market work slip stands in for Flint's signature at the press."],
+		contest: ["confused_deputy", "Your sworn witnesses vouched for the appointment. Isolde trusted two friendly signatures."],
+	};
+	const lesson = lessons[action];
+	if (lesson) learn(s, lesson[0], true, lesson[1], id);
 	switch (action) {
+		case "intercept": {
+			const taken = c.news.filter((n) => n.from === id);
+			c.news = c.news.filter((n) => n.from !== id);
+			const wary = (s.trial?.minds?.[id]?.alert ?? 0) > 0 || s.actors[id].suspicion >= 2;
+			if (wary) expose(s, `intercept_${id}`, `${nameOf(id)} noticed the missing message.`);
+			learn(s, "covering_tracks", true, `You took ${taken.length} message${taken.length === 1 ? "" : "s"} from ${nameOf(id)} before ${nameOf(taken[0]?.to ?? ties[id][3])} heard ${wary ? ". They noticed." : "."}`, id);
+			return note(s, wary ? `${nameOf(id)} pats an empty satchel and frowns at you.` : `You palm the message. ${nameOf(id)} never notices.`);
+		}
+		case "hush":
+			transfer(s, id, -2, "Silence");
+			hush(s, id);
+			return note(s, `${nameOf(id)} pockets the crowns. “I saw nothing.”`);
+		case "decoy":
+			transfer(s, id, -1, "Anonymous complaint");
+			return note(s, decoy(s));
 		case "testify":
 			return (
 				s.actors[id].memories.find((m) => m.decision)?.decision ?? "No news."

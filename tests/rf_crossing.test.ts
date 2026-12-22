@@ -84,7 +84,7 @@ test("Strict proposals, genuine recall and no order from an information request"
 		"What did you serve?",
 		async () => undefined,
 	);
-	assert.match(first.text, /meals/);
+	assert.match(first.text, /receipts/);
 	const follow = await converse(
 		s,
 		"tomas",

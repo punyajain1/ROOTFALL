@@ -1,15 +1,15 @@
-# Local trust boundaries
+# Security model
 
-Run only on loopback with one process and one tab. Same-origin JSON requests, host checks, an opaque HttpOnly SameSite cookie, a fixed asset list and per-session write exclusion guard the trusted Node service. The campaign and arena answers are visible educational fixtures. They grant no real privilege. Synthetic flags are generated after the first vault opens. Saves contain plaintext history. Do not enter real secrets.
+ROOTFALL teaches attacks on AI agents. The attacks are fiction inside the game. The game itself stays strict.
 
-Every state-changing fictional ability uses a server allowlist, actor derived from proximity, a strict empty MCP input schema and stage or inventory checks. The server alone records evidence, authority and rewards. The Creator saves inert cards locally. The A2A handler authenticates fictional identities in process and admits specific message routes. There is no generic network or command capability. Only optional Aldric model requests may propose a zero-argument public index read. Provider configuration stays in the server environment. Never place secrets in model names. Stream parsing selects visible answer text and discards reasoning fields. The browser renders untrusted text via textContent. Dialogue may still be incorrect or misleading.
+## Trust boundaries
 
-Limits include 500 saves, 1,800 API requests per minute, 90 tool or talk requests per minute per session, four benchmark runs per minute globally, up to 20 movement increments per request and 240 characters per question. The gateway separately reserves provider budgets in SQLite. See PROVIDERS.md. Local counters cannot enforce an upstream bill. Only trusted operators may set BASE_URL. Remote model and browser voice features have external data implications.
+- **Player device.** Saves live in IndexedDB on the player's device. The player can edit them, so they establish no online privilege. Imports are capped at 8 MB, parsed without prototype keys and validated field by field. Invalid backups change nothing.
+- **Rules.** Every operation passes the Zod request schema in `src/campaign/requests.ts`, then proximity, floor, facing where needed, revision (`expectedRev`), funds and stage checks in `src/campaign/rules.ts` and the kingdom modules.
+- **Untrusted text.** Typed talk (240 characters), notices (160 characters, control characters removed), rumors and model replies are data. Notices are parsed locally for a place, names and cues. Rendering uses `textContent`.
+- **Models.** Optional. The player pastes their own Groq or Gemini key. The worker keeps it in memory, sends it only to that provider over HTTPS with `credentials: "omit"`, `redirect: "error"` and no referrer, and forgets it on disconnect or reload. Each session has a 1–100 request cap shared by talk and notice decisions. Replies must match a strict JSON shape. A reply containing the key is discarded. A model can choose only outcomes the offline planner could also choose.
+- **Page.** `pages/_headers` sets a CSP with `script-src 'self'`, `connect-src` limited to the page and the two provider origins, `frame-ancestors 'none'`, `nosniff` and `no-referrer`.
 
-Before any public hosting add HTTPS, identity recovery, expiry, restrictive CSP without unsafe-inline, concurrent tab handling, migrations, sustained load tests and movement speed enforcement. The local trial authoring mode and Inspector fixture must remain disconnected from production. No externally exposed MCP or A2A transports are needed.
+## What the game never does
 
-## ROOTFALL v2 Isolation & Authority Boundaries
-- `/api/v2` enforces strict same-origin, Host, Content-Type, cookie, body size (8 KiB), rate limit, per-session busy lock, and optimistic `expectedRev` revision checks (`409` on stale state).
-- Server-only modules (`rf_store.ts`, `rf_ink_v2.ts`, `rf_agents_v2.ts`, `rf_engine.ts`, `rf_api_v2.ts`) are strictly excluded from the browser module allowlist in `server.ts` and verified unreachable by HTTP in `rf_server.test.ts`.
-- SQLite `saves_v2` is completely isolated from legacy `saves` (verified byte-for-byte in `rf_campaign.test.ts` and `rf_playtest.ts`). Only `saves_v2` participates in Continue, rewind, reset, and slot selection; the shared `inference` provider budget table persists independently of campaign resets.
-- `playerTheory`, rumors, board links, repeated conversations, random seeds, and model output can never grant permissions, satisfy proof rules, or select an origin.
+No real targets, no shell or network tools in challenges, no telemetry, no shared AI endpoint and no accounts. Page scripts, extensions and debugging tools can still see a key while it is in use, so players should use a restricted key.

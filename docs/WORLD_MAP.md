@@ -1,4 +1,4 @@
-# ROOTFALL — World Map & Spatial Spec (v2)
+# ROOTFALL · World map and spatial spec
 
 ## Baseline Measurement (M0)
 Flood-fill reachable outdoor area from legacy spawn `(0, 33)` with vault unlocked (`valid(x, z, true)`):
@@ -47,3 +47,7 @@ Flood-fill reachable outdoor area from legacy spawn `(0, 33)` with vault unlocke
 - Optional quests: **15** (3 per district)
 - Hidden finds: **40** (8 per district)
 - Every major road includes a landmark, clue, decision, or encounter within ~45s of walking (`4.8 u/s` ≈ `216u` per 45s).
+
+## Road graph for agents
+
+`src/shared/rf_roads.ts` samples every road segment about every 3 units, joins nearby points, adds the Disputed Bridge link and connects each door threshold to its nearest road points. The graph has about 560 nodes. Edges that cross the Disputed Bridge or the archive passage carry their gate and are skipped while it is closed. `tests/rf_world.test.ts` routes from the market to every location door with the crossing closed and checks every waypoint is walkable.

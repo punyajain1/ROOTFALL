@@ -1,4 +1,0 @@
-CREATE TABLE IF NOT EXISTS chat_budget (
-  bucket TEXT PRIMARY KEY,
-  used INTEGER NOT NULL
-);

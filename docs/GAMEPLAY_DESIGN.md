@@ -1,38 +1,23 @@
-# ROOTFALL — Gameplay Design (v2)
+# Gameplay design
 
-## Core Loop
-1. **Observe** a physical anomaly in the world (warm cups, torn register, stalled wheel, doubled footprints, silent bell).
-2. **Investigate** using natural movement, physical doors, conversations, and **four investigation tools**:
-   - **True Sight (`V` / `1`)**: World-space overlay showing visible devices, actors' roles, and permitted relationship links.
-   - **Knowledge Lens (`2`)**: Compare a physical record/object against retrieved archive sources and revisions.
-   - **Whisperglass (`3`)**: Reveal authorized message fragments and courier routes near active deliveries.
-   - **Memory Lantern (`4`)**: Recover permitted personal echoes at the relevant person or place.
-3. **Deduce** on the **Evidence Journal (`J`)** and **Investigation Board (`B`)**. Pin personal theories freely — theories never unlock doors or decide your origin.
-4. **Act** through real institutional transactions (petitions, corrections, permits, tool quarantines, trade settlements, courier dispatches, policy reviews).
-5. **Wait or follow** delayed deliveries (`ScheduledTask`) carried by couriers across the village and roads. Leave during transit, reload, and return — each task resolves once.
-6. **Confront** the Architect in the Clock Tower once core leads converge. Your verified origin and deeds shape available choices and epilogue outcomes.
+## Core loop
 
-## Adaptive Graphics Presets
-| Preset | Render Scale | Shadows | Bloom | Foliage / Particles | Distant Trees |
-|---|---:|---|---|---|---|
-| `low` | `0.5×` | Off (contact disc) | Off | Sparse | Simplified |
-| `medium` | `0.75×` | 1024px nearby | Subtle (`0.14`) | Moderate | Standard |
-| `high` | `1.0×` | 2048px broad | Crisp (`0.20`) | Dense | Detailed |
-| `ultra` | `1.0×` | 2048px fine | Rich (`0.24`) | Rich + full weather | Extended sightline |
+1. **Watch.** Use Hacker Vision (V or 1) to see each nearby agent's rule, who they trust, what they are doing and how alert they are. The Record Lens (2) lists the kingdom's records and your notices. Whisperglass (3) marks agents carrying reports or messages. The Memory Lantern (4) reads the nearest agent's beliefs and learned defenses.
+2. **Pick a lever.** Every agent has a rule, a trusted source, a doubted source, a confidant and a private weakness ([relationship graph](KINGDOM_IMPLEMENTATION_PLAN.md)). Each lever maps to a real technique ([agent minds](AGENT_MINDS.md)).
+3. **Trick them.** Forge a notice, alter a record, talk them out of their orders, plant a rumor, pay a debt, borrow a seal, or have a sworn agent vouch for you.
+4. **Live with the response.** Witnesses walk off to report you. Owners find edits. Lured agents return and may realize. Exposure climbs from Unknown to Detained. Agents who were fooled learn, so the same trick rarely works twice.
+5. **Climb.** Hold both members of an institution to take its seat. Ranks run Outsider, Broker, Manipulator, Shadow Official, Sovereign, then ROOT.
 
-- Default on fresh installs: **Auto** starting at **Medium**.
-- Auto adjustment: excludes menus, pauses, hidden tabs, and initial warmup; logs travel chunk-load stalls separately.
-  - Lower 1 tier after **2 consecutive 5s windows** with p95 frame time `> 33 ms`.
-  - Raise 1 tier after **30s** with p95 frame time `< 22 ms`.
-  - Cooldown: `>= 10s` between tier changes. Clamped to `[low, ultra]`.
-- Clues, characters, collisions, interaction distances, and story outcomes are **100% identical** across all presets.
-- Switching presets releases replaced render targets and **never rebuilds the world**.
+The opening is a 60-second inspection at the Disputed Crossing ([first fifteen minutes](FIRST_FIFTEEN.md)). Money, jobs and combat are in [crowns and corruption](CROWNS.md).
 
-## Save Namespace Isolation
-- Pages stores v2 journeys in IndexedDB per origin and browser profile. Export and import through Saved Journeys. There is no automatic sync with Node.
+## Free exploration
 
-### Node edition
-- Legacy saves stay untouched in SQLite table `saves`.
-- Redesigned saves use SQLite table `saves_v2` with `campaign: "rootfall-v2"`, `schemaVersion: 2`, `generatorVersion: 1`.
-- If only legacy saves exist: title screen shows **New Game**, disables **Continue**, and notes that earlier saves are preserved separately.
-- `inference` provider usage ledger remains independent of campaign resets.
+Slot 3 holds a free-roam world with every gate open, decorative roadside vignettes and agents on fixed daily routes. Starting the kingdom parks it. **P → Kingdom → Return to free exploration** restores it.
+
+## Graphics
+
+`Auto` starts at Medium and adjusts after warmup: down one tier after two five-second windows with p95 frame time above 33 ms, up after 30 seconds below 22 ms, with a 10-second cooldown. Manual Low, Medium, High and Ultra are available. Agents, interactions, collision and outcomes are identical on every preset. See [performance](PERFORMANCE.md).
+
+## Saves
+
+IndexedDB database `rootfall-kingdom`, `schemaVersion: 3`. Export, import and recover from **Saved Journeys**. Saves from the retired campaigns were discarded at the owner's request.

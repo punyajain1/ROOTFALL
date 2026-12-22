@@ -5,7 +5,7 @@ import { startTrial } from "../src/campaign/crossing.ts";
 import {
 	advanceSimulationV2 as tick,
 	handleActionV2,
-} from "../src/server/rf_engine.ts";
+} from "../src/campaign/rules.ts";
 import { street } from "../src/campaign/street.ts";
 import { converse } from "../src/campaign/dialogue.ts";
 import { economy, transfer } from "../src/campaign/ledger.ts";

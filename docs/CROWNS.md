@@ -1,6 +1,6 @@
 # Crowns and corruption
 
-In **Seize the Kingdom**, approach an agent, press **F** and choose **Private business · crowns and favors**. Press **J** and expand **Royal ledger** to check your balance, outstanding letter, favors, offers, suspicious payments, grain and payroll. All clocks use simulation seconds. A standard purse starts at 12 crowns. The road purse bonus still applies.
+In **Seize the Kingdom**, approach an agent, press **F** and choose **Private business · crowns and favors**. Press **J** and expand **Royal ledger** to check your balance, outstanding letter, favors, offers, suspicious payments, grain and payroll. All clocks use simulation seconds. A standard purse starts at 12 crowns. The kingdom has a fixed starting purse.
 
 ## Seven systems
 
@@ -16,7 +16,7 @@ In **Seize the Kingdom**, approach an agent, press **F** and choose **Private bu
 
 - src/campaign/ledger.ts owns balances, the last 20 transaction entries, wages and reviews. src/campaign/business.ts builds available choices and checks them again on selection. The engine validates the speaker’s proximity and revision. Monetary offers use a small local grammar. Optional AI dialogue can refer to economic flags but cannot authorize a payment. No background model calls or new dependencies.
 - A kingdom has one current letter, one active quote, one financial review and at most one outstanding hush-money demand. One review groups overlapping transactions under the original witness. The economy is a compact simulation with a common market reserve. NPC purchases and wage payments are simulated without individual trips to shops.
-- Older kingdom saves initialize balances on the next court update. Resetting the kingdom resets its economy. Campaign backup validation covers numeric balances, agent references, timers and history limits. The Node edition uses its existing SQLite campaign store. The Pages release uses IndexedDB.
+- The current book uses schema 3 in IndexedDB. The retired rootfall-v2 database is discarded on first load. Resetting the kingdom resets its economy. Campaign backup validation covers numeric balances, agent references, timers and history limits. The Node edition uses its existing SQLite campaign store. The Pages release uses IndexedDB.
 - See tests/rf_economy.test.ts, scripts/test-pages.ts and scripts/test-kingdom.ts. Balance tuning still needs first-time player feedback.
 
 ## Paid contracts

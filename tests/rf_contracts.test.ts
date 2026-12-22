@@ -7,7 +7,7 @@ import { economy } from "../src/campaign/ledger.ts";
 import {
 	handleActionV2 as act,
 	advanceSimulationV2 as tick,
-} from "../src/server/rf_engine.ts";
+} from "../src/campaign/rules.ts";
 import { decodeBackup } from "../src/local/storage.ts";
 import {
 	WORLD_PROPS,

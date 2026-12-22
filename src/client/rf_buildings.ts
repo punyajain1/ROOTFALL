@@ -4,8 +4,8 @@
 
 import * as T from "three";
 import { lanternFrame } from "./rf_terrain.ts";
-import { estate } from "../legacy/estates.ts";
-import { regionScene } from "../legacy/regions.ts";
+import { estate } from "./estates.ts";
+import { regionScene } from "./regions.ts";
 import {specialists,positionAt,type Specialist} from "../shared/rf_specialists.ts";
 import { NPC_DEFS, TRAVELER_ARCHETYPES, type NpcDef } from "../shared/rf_catalog.ts";
 import { sharedRelief, sharedVoxelTexture } from "./rf_textures_ext.ts";
@@ -970,6 +970,18 @@ export function buildNpcRig(def: NpcDef|Specialist): T.Group {
 		leg.children[0].position.y = -0.55;
 		g.add(leg);
 	}
+	const arm=new T.Group();
+	arm.position.set(-.39,1.09,0);
+	makeBatch([ [0,-.17,0,.19,.39,.22,def.color],[0,-.44,0,.17,.19,.18,def.skin] ],[],arm,true);
+	g.add(arm);
+	g.userData.arm=arm;
+	if(def.id==="bram"||def.id==="ash"){
+		const blade=new T.Group();
+		makeBatch([[0,-.49,0,.38,.07,.09,BRASS],[0,-.89,0,.11,.75,.06,0xc7dbea]],[],blade,true);
+		blade.visible=false;
+		arm.add(blade);
+		g.userData.blade=blade;
+	}
 	g.userData.npcId = def.id;
 	return g;
 }
@@ -1032,22 +1044,6 @@ export function buildEncounterVignette(encId: string): T.Group {
 	}
 	makeBatch(solid, lit, group, true);
 	return group;
-}
-
-export function buildFindBeacon(): T.Mesh {
-	return new T.Mesh(
-		new T.BoxGeometry(0.28, 0.28, 0.28),
-		new T.MeshBasicMaterial({ color: 0xffe49e }),
-	);
-}
-
-/** Floating quest badge above NPCs (! gold = available quest, ? cyan = active quest). */
-export function buildQuestBadge(status: "available" | "active"): T.Mesh {
-	const color = status === "available" ? 0xffd564 : 0x6ee8df;
-	return new T.Mesh(
-		new T.OctahedronGeometry(0.28, 0),
-		new T.MeshBasicMaterial({ color }),
-	);
 }
 
 export function populateFloorNpcs(parent: T.Group, s: WorldSlotV2): Map<string, T.Group> {

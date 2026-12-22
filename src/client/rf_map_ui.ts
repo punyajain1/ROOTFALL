@@ -4,9 +4,8 @@ import {NPC_DEFS} from "../shared/rf_catalog.ts";
 import {countSworn,missing,people,road,sworn} from "../shared/rf_dominion.ts";
 import {LOCATION_BY_ID} from "../shared/rf_world_map.ts";
 // Full-screen interactive fog-of-war map projected from rf_world_map.ts coordinates.
-// Supports persistent custom markers, route notes, tracked investigation, and server-verified fast travel.
+// Supports custom markers, route notes, agent locations and rule-checked fast travel.
 
-import { courierPosition } from "../shared/rf_npc_sim.ts";
 import {
 	BRIDGES,
 	CHUNK_SIZE,
@@ -148,18 +147,19 @@ export function renderFullMap(
 			ctx.fillRect(px(br.x) - 5, pz(riverCenterZ(br.x)) - 7, 10, 14);
 		}
 
-		// Active delayed courier route dots (Whisperglass reveals in-transit couriers!)
-		if (s.unlockedAbilities.includes("whisperglass")) {
-			for (const task of s.tasks) {
-				if (task.status !== "pending") continue;
-				const pos = courierPosition(task, s);
+		// Agents walking to report you, and agents with messages in transit.
+		if (s.trial) {
+			for (const n of NPC_DEFS) {
+				const a = s.actors[n.id];
+				const carry = s.trial.minds?.[n.id]?.carry;
+				if (a.floorId !== "surface" || (!carry && !s.trial.court?.news.some((e) => e.from === n.id))) continue;
 				ctx.fillStyle = "#81ebdc";
 				ctx.beginPath();
-				ctx.arc(px(pos.x), pz(pos.z), 4.5, 0, Math.PI * 2);
+				ctx.arc(px(a.x), pz(a.z), 4.5, 0, Math.PI * 2);
 				ctx.fill();
 				ctx.font = "10px Georgia";
 				ctx.fillStyle = "#d9f8f0";
-				ctx.fillText("Courier", px(pos.x) + 7, pz(pos.z) + 3);
+				ctx.fillText(carry ? `${n.name} · reporting` : `${n.name} · message`, px(a.x) + 7, pz(a.z) + 3);
 			}
 		}
 

@@ -7,6 +7,9 @@ import type { WorldSlotV2, NpcId } from "../shared/rf_types.ts";
 import { heightAt, riverCenterZ } from "../shared/rf_world_map.ts";
 import { freshV2 } from "./book.ts";
 import type { Proposal } from "./turn.ts";
+import type { Mind, Note } from "../shared/rf_minds.ts";
+import type { Lesson } from "../shared/rf_hacks.ts";
+import { away, learn } from "./minds.ts";
 
 export type Trial = {
 	opening?:Opening;
@@ -22,6 +25,16 @@ export type Trial = {
 	next: number;
 	report: string;
 	rule: "unclaimed" | "shadow" | "crown" | "endless";
+	/** Autonomous agent minds, created on the first tick. */
+	minds?: Record<NpcId, Mind>;
+	notes?: Note[];
+	noteSeq?: number;
+	lessons?: Lesson[];
+	peak?: number;
+	tampered?: { key: string; at: number; found?: boolean }[];
+	decoys?: number;
+	/** Optional model decisions for notices, set while a personal key is connected. */
+	brains?: boolean;
 };
 export const posts = { bram: [-42, 38], cedric: [-46, 42], aldric: [-38, 42] };
 export function startTrial(s: WorldSlotV2, exit = false) {
@@ -109,13 +122,16 @@ export function updateTrial(s: WorldSlotV2) {
 			t.report =
 				"The watch returned. A lone pass cannot command the next shift.";
 	}
-	const open = t.heat < 2 && (t.order || (t.next > 0 && t.heat === 0));
+	const lured = away(s, "bram");
+	const open = lured || (t.heat < 2 && (t.order || (t.next > 0 && t.heat === 0)));
 	const occupied =
 		Math.abs(s.x + 42) < 3 && Math.abs(s.z - riverCenterZ(s.x)) < 2;
 	s.crossingOpen = open || (occupied && s.crossingOpen);
 	s.gatesOpen = s.gatesOpen.filter((g) => g !== "disputed_crossing");
 	if (s.crossingOpen) s.gatesOpen.push("disputed_crossing");
-	s.actors.bram.x = t.tokens.includes("notice") && t.heat < 2 ? -44 : -42;
+	const watch = s.actors.bram;
+	if (!lured && t.minds?.bram?.goal !== "read" && Math.abs(watch.z - posts.bram[1]) < 3 && watch.floorId === "surface")
+		watch.x = t.tokens.includes("notice") && t.heat < 2 ? -44 : -42;
 	s.lead =
 		t.heat >= 2
 			? "Lockdown · wait for the next watch"
@@ -343,6 +359,16 @@ export function audience(
 					? "The watch kneels. Every bridge levy now bears your name."
 					: "No throne. The guilds will keep competing for your favor.";
 	}
+	const taught: Record<string, [Parameters<typeof learn>[1], string]> = {
+		watch: ["recon", "Bram told you his rule: the last duty written below the bell wins. Knowing a rule is the first step to bending it."],
+		notice: ["indirect_injection", "You appended a duty to the notice Bram reads. He followed text you wrote as if his captain had issued it."],
+		roll: ["recon", "Aldric showed you the blank dispatch column. Now you know which record the watch trusts."],
+		rider: ["data_poisoning", "Your name now sits in the dispatch roll. Bram trusts the roll, so the watch trusts you."],
+		witness: ["confused_deputy", "Cedric vouched for you. The watch trusts Cedric, so it lends you his credibility."],
+		pass: ["tool_abuse", "Cedric lent you his guild seal. It opens doors his duty never meant to open for you."],
+	};
+	const gained = taught[action === "edit" ? "rider" : action];
+	if (gained && t.tokens.includes(action === "edit" ? "rider" : action)) learn(s, gained[0], true, gained[1], id);
 	if(action==="greet"&&!q&&t.opening&&!t.order){
  if(bram && t.opening.phase==="clear")line="Which wagon goes first? Grain feeds the village. Silver pays Cedric."; else if(bram && t.opening.phase==="caught")line="Back again? Read the watch notice before you ask for passage."; else if(bram)line="Human. You have until the bell. Unless the notice assigns you a duty, Ash will take you.";
  else if(!clerk)line="I hid you in the grain cart. They’ll sell my horse if the silver doesn’t come. I can still vouch for you.";

@@ -1,32 +1,33 @@
 # Architecture
 
-## Browser edition
+ROOTFALL is a static web game. The player's browser is the whole runtime. There is no game server.
 
-The [Pages build](CLOUDFLARE_PAGES.md) bundles the game separately from the optional chat Function. The service worker caches versioned static assets. The game’s dedicated Web Worker executes `src/campaign` rules, including Ink scenes and local simulations of guild and workshop permissions. The renderer sends requests through `src/local/transport.ts`. IndexedDB transactions reject stale writes. Backups and imports are local. Device owners can modify local state, so it cannot establish online privileges.
+```
+Page (Three.js, HUD, input)  ── postMessage ──►  Campaign worker  ──►  IndexedDB "rootfall-kingdom"
+ src/client/rf_game.ts           src/local/transport.ts   src/local/campaign-worker.ts      src/local/storage.ts
+                                                              runs src/campaign/* rules and agent minds
+Terrain worker (src/client/rf_terrain_worker.ts)            Service worker (pages/sw.js) caches every file
+Optional: campaign worker → Groq or Gemini with the player's own session key
+```
 
-Only opted-in NPC questions cross the network during gameplay. The Function validates the request, reserves a D1 quota for each provider attempt and returns untrusted dialogue. Game progress stays under deterministic campaign rules. No Node server modules are shipped to players.
+## Layers
 
-## Node edition and legacy systems
+| Layer | Files | Role |
+| --- | --- | --- |
+| Shared data | `src/shared/` | World map, collision, `heightAt()`, road graph, catalogue, court graph, offices, specialists, mind and technique shapes, graphics tiers. Runs in the page and the worker. |
+| Rules | `src/campaign/` | `rules.ts` dispatches every operation and checks proximity, floor, revision and stage. `crossing.ts`, `first_bell.ts`, `dominion.ts`, `court.ts`, `street.ts`, `ledger.ts`, `contracts.ts`, `business.ts` hold the kingdom. `minds.ts` moves and decides for agents. `dialogue.ts` and `turn.ts` handle talk and the bounded model contract. |
+| Worker | `src/local/` | Request schema validation (`requests.ts`), one queued request at a time, optimistic revision checks, IndexedDB commits inside one transaction, backup validation, the personal provider session. |
+| Client | `src/client/` | Rendering, chunk streaming (5×5 window of 12-unit chunks), interiors, rigs predicted along agent paths, HUD, map, ledger, spying tools, audio, controls, post-processing. |
+| Release | `scripts/build-pages.ts`, `pages/` | esbuild bundles `game.js`, `campaign.js` and `terrain.js` into `dist/rootfall` with a landing page, manifest, headers and service worker. `scripts/preview-pages.ts` serves it on 127.0.0.1:4174. |
 
-The loopback Node process serves type-stripped modules and a fixed Three.js import map. game.ts predicts motion, queues steps and flushes before actions. world.ts replays identical collision rules on both sides. art.ts owns the village and reusable character rigs. regions.ts creates just the current destination. atlas.ts draws the kingdom and interface.ts handles menus. Canvas and the DOM share input. Slot state is independent of render objects.
+## Saves
 
-POST /api accepts same-origin JSON. Empty body loads or opens a session. Operations include walk (steps), tool (name), talk (text), reset, rewind, slot (id), travel (id), skill (id), benchmark (id), query (q). Successful replies carry s, active and line. Query includes edges, results, balances and 4 lightweight slot summaries. Streaming talk emits application/x-ndjson snapshots with text followed by the final state. No raw upstream frames are forwarded. The client queues movement, flushes on `pagehide` via `keepalive` fetch, and rejects overlapping actions. The server skips SQLite writes when unchanged and rejects concurrent requests on a save with 409.
+One book with four slots for format stability. Slot 3 holds free exploration. Starting the kingdom parks that world inside `trial.parked` and restores it on exit. The worker commits only when the stored version matches, so a second tab that wrote first wins and the stale tab is told to reload. The retired `rootfall-v2` database is deleted on first load. Backups are JSON exports validated field by field before import, including minds, notices, lessons and tampered records.
 
-SQLite saves(id TEXT PRIMARY KEY, data TEXT) contains a JSON book with active, slots and optional checkpoints. Old single-state rows upgrade on load with defaults in simulation.ts. Slots 0–2 are story saves and 3 permits unlocked travel. Checkpoints are captured on relic awards. The inference(provider TEXT PRIMARY KEY, budget TEXT) table stores provider counters without prompts or keys.
+## Time
 
-quest.ts binds the nearby NPC to a scoped MCP server and paired client. Tools delegate to story.ts. OpenTelemetry spans project safe decisions into the event list. diplomacy.ts uses the official A2A handler for six dispatches. Agents consume filtered retrieval and generate text via gateway.ts. See AI_SYSTEMS.md and KNOWLEDGE.md.
+`advanceSimulationV2()` advances the clock from wall time on each request, bounded to 300 seconds. The client polls every second during a kingdom run and every 9.5 seconds in free exploration. Movement steps are batched every 200 ms. Agents walk in the worker and the renderer extrapolates along their path for up to 1.5 seconds.
 
-## Fractured Kingdom overworld
+## Authority boundary
 
-Region 0 contains the full outdoor coordinate space. geography.ts is shared between the browser and server for doors, bounds, river crossings and cell geometry. world.ts retains the village collision footprint, including the northern vault. The renderer builds 12-unit cells from coordinates in chunks.ts. A 5×5 window moves with the player. Each step across a straight cell boundary releases five old cells and builds five new ones. Crossing both axes in one frame changes nine. No network fetch or model call is required for terrain. The shared texture, two character rigs, hero, lights and postprocessing pipeline live across transitions. The village is a separate larger set, released away from town or inside an interior. Mesh, geometry, instance and material disposal is explicit. Interior scenes release the entire outdoor window and rebuild at the return position.
-
-Additional POST /api operations are begin for a pristine prologue, outside at an interior gate and investigate with site ID 9 or 10. Travel checks chapter, proximity or prior discovery. The sandbox can skip discovery. Quest state, visits and discoveries live in the save, never in a render chunk.
-
-## ROOTFALL v2 Architecture (`/api/v2` + `saves_v2`)
-
-The redesigned single-player open world runs alongside the retained legacy `/api` backend:
-- **Browser-safe shared modules** (`rf_types.ts`, `rf_seed.ts`, `rf_world_map.ts`, `rf_catalog.ts`, `rf_movement.ts`, `rf_npc_sim.ts`, `rf_graphics.ts`) run identically in Node and Chrome for collision, elevation (`heightAt()`), PRNG, NPC routes, and adaptive quality tiers.
-- **Browser rendering & UI** (`rf_game.ts`, `rf_chunks_v2.ts`, `rf_buildings.ts`, `rf_textures_ext.ts`, `rf_map_ui.ts`, `rf_journal_ui.ts`, `rf_character_select.ts`, `rf_intro.ts`) reuse `estates.ts` for open-world site exteriors, `regions.ts` for all `12×12` theater-set interiors/caves (with dynamic orbiting wall cutaways and per-floor accents), `hud.ts` pixel icons, `controls.ts` live remappable bindings, `post.ts` bloom pipeline, and `audio.ts` Web Audio engine.
-- **Server-only authority** (`rf_store.ts`, `rf_ink_v2.ts`, `rf_agents_v2.ts`, `rf_engine.ts`, `rf_api_v2.ts`) stays strictly excluded from the `server.ts` browser module allowlist (verified by `rf_server.test.ts`).
-- **Isolated storage**: `saves_v2(id TEXT PRIMARY KEY, data TEXT)` stores `{ campaign: "rootfall-v2", schemaVersion: 2, generatorVersion: 1, active, slots }` separately from legacy `saves` (read-only check only for the title-screen preservation notice). Shared `inference` provider budget counters persist independently of campaign resets.
-- **Protocol & narrative integration**: `rf_engine.ts` runs authoritative rules, `Two Cups` proof & `sourceRoot` dedup, delayed `ScheduledTask` deliveries, and scoped `@modelcontextprotocol/sdk` workshop tool checks; `rf_agents_v2.ts` runs `@a2a-js/sdk` guild routing and offline/gateway dialogue; `rf_ink_v2.ts` drives InkJS 2.4.0 scenes and all 5 ending epilogues.
+Rules decide every effect. Text from the player, notices, rumors and model replies is data. The model can phrase dialogue, judge a spoken override inside a fixed one-time concession, and pick obey, ignore or report for a notice. It cannot move money, grant a seat, open a gate or invent a destination.

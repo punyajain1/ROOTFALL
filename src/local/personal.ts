@@ -1,4 +1,9 @@
-import { instruction, parseTurn, type contextFor } from "../campaign/turn.ts";
+import {
+	instruction,
+	parseDecision,
+	parseTurn,
+	type contextFor,
+} from "../campaign/turn.ts";
 import type { NpcId } from "../shared/rf_types.ts";
 
 const routes = {
@@ -26,8 +31,49 @@ export function personalSession(config: Access, send = fetch) {
 		throw Error("Invalid AI settings");
 	const stop = new AbortController();
 	let left = limit;
+	async function call(system: string, user: string, signal: AbortSignal) {
+		const res = await send(routes[provider], {
+			method: "POST",
+			credentials: "omit",
+			redirect: "error",
+			cache: "no-store",
+			referrerPolicy: "no-referrer",
+			signal: AbortSignal.any([stop.signal, signal, AbortSignal.timeout(13000)]),
+			headers: {
+				"Content-Type": "application/json",
+				Authorization: `Bearer ${key}`,
+			},
+			body: JSON.stringify({
+				model,
+				max_tokens: 400,
+				...(provider === "Groq" && model.startsWith("openai/gpt-oss-")
+					? { reasoning_effort: "low" }
+					: {}),
+				response_format: { type: "json_object" },
+				messages: [
+					{ role: "system", content: system },
+					{ role: "user", content: user },
+				],
+			}),
+		});
+		if (!res.ok) return;
+		const raw = (await res.json())?.choices?.[0]?.message?.content;
+		return typeof raw === "string" && !raw.includes(key) ? raw : undefined;
+	}
 	return {
 		disconnect: () => stop.abort(),
+		left: () => left,
+		/** One agent decision about a notice. Counts against the same request cap. */
+		async think(prompt: { system: string; user: string }, signal: AbortSignal) {
+			if (stop.signal.aborted || signal.aborted || !left) return;
+			left--;
+			try {
+				const raw = await call(prompt.system, prompt.user, signal);
+				return raw ? parseDecision(raw) : undefined;
+			} catch {
+				return;
+			}
+		},
 		async ask(
 			id: NpcId,
 			question: string,

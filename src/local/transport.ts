@@ -1,5 +1,12 @@
 import type { ActionReplyV2 } from "../shared/rf_types.ts";
-import type { Device } from "../client/rf_transport.ts";
+import type { Access } from "./personal.ts";
+
+export type Device = {
+	backups: (hasSave: boolean) => HTMLElement[];
+	live: () => boolean;
+	mode: () => string;
+	configure: (access: Access | null) => void;
+};
 
 const worker = new Worker("/campaign.js", { type: "module" });
 type Result = ActionReplyV2 | string;
@@ -73,7 +80,7 @@ function backups(hasSave: boolean) {
 			link.href = URL.createObjectURL(
 				new Blob([raw], { type: "application/json" }),
 			);
-			link.download = "rootfall-v2.json";
+			link.download = "rootfall-kingdom.json";
 			link.click();
 			setTimeout(() => URL.revokeObjectURL(link.href), 10000);
 		});
@@ -118,8 +125,8 @@ export const device: Device = {
 	live: () => live,
 	mode: () => mode,
 	configure(access) {
-		mode = access === "shared" ? "Shared" : (access?.provider ?? "Off");
+		mode = access?.provider ?? "Off";
 		live = !!access;
-		worker.postMessage({ access: access === "shared" ? null : access });
+		worker.postMessage({ access });
 	},
 };

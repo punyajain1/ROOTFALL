@@ -2,7 +2,7 @@
 // Authority stays in the simulation; rendering interpolates toward these coordinates.
 
 import { NPC_DEFS } from "./rf_catalog.ts";
-import type { NpcId, ScheduledTask, WorldSlotV2 } from "./rf_types.ts";
+import type { NpcId } from "./rf_types.ts";
 
 /** Return the scheduled world position & current activity for an NPC at simTime. */
 export function scheduledActorPose(
@@ -23,25 +23,5 @@ export function scheduledActorPose(
 		z: Math.round((a[1] + (b[1] - a[1]) * walkT) * 100) / 100,
 		label: walkT > 0 ? `Walking to ${b[2]}` : `${def.duties[cycle]} · ${a[2]}`,
 		phase: cycle,
-	};
-}
-
-/** Return the interpolated position of an active courier task for Whisperglass & world rendering. */
-export function courierPosition(
-	task: ScheduledTask,
-	s: WorldSlotV2,
-): { x: number; z: number; progress: number } {
-	const from = s.actors[task.sender];
-	const to = s.actors[task.recipient];
-	const fx = from && from.floorId === "surface" ? from.x : 0;
-	const fz = from && from.floorId === "surface" ? from.z : 22;
-	const tx = to && to.floorId === "surface" ? to.x : -20;
-	const tz = to && to.floorId === "surface" ? to.z : -14;
-	const span = Math.max(1, task.dueAt - task.createdAt);
-	const progress = Math.max(0, Math.min(1, (s.simTime - task.createdAt) / span));
-	return {
-		x: Math.round((fx + (tx - fx) * progress) * 100) / 100,
-		z: Math.round((fz + (tz - fz) * progress) * 100) / 100,
-		progress,
 	};
 }

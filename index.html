@@ -404,6 +404,8 @@ body[data-view="sky"] #reticle{opacity:.5}
 .rf-council details{border-top:1px solid #84603e66;padding:8px 0}
 .rf-council summary{cursor:pointer}
 .rf-council p{white-space:pre-line;font-size:15px}
+.rf-council .rf-lesson{border-left:2px solid #86e6ce88;padding-left:10px;margin:8px 0}
+article textarea{display:block;width:100%;box-sizing:border-box;margin:10px 0;resize:vertical;line-height:1.4}
 .rf-network .sworn strong,.rf-council .sworn{color:#88dfc3}
 .rf-network .ready strong,.rf-council .ready{color:#ffd58b}
 #skirmish{position:fixed;bottom:12%;left:50%;transform:translateX(-50%);z-index:4;width:min(94vw,455px);padding:10px;text-align:center;background:#07100ff2;border:3px double var(--rf-map-rim);color:var(--rf-glint);font:16px var(--rf-font);box-shadow:0 8px 22px #0009}
@@ -416,6 +418,25 @@ body[data-view="sky"] #reticle{opacity:.5}
 #first-bell.urgent{background:#421516;color:#ffe1be;border-color:#df754c}
 .rf-intel-pin{transform:translate(-50%,-100%);color:#a2e9d3;font-size:13px;line-height:1.4}
 @media(max-width:860px){#first-bell{top:22%;width:max-content;font-size:12px}.rf-intel-pin{font-size:11px;max-width:29vw;padding:4px}}
+article.conversation,article.conversation:has(>form:not([hidden])){bottom:2vh;width:min(880px,96vw);max-height:44dvh;padding:14px 22px;background:linear-gradient(105deg,#0a1716fa,#101c19f5);border:1px solid #ba9357;box-shadow:inset 0 0 0 4px #0d1210,inset 0 0 0 5px #856a40,0 12px 44px #000b}
+.conversation #title{font-size:22px;margin:2px 0;padding:0;border:none}
+.conversation #role,.warning{font-size:11px;letter-spacing:1px}
+.warning{color:#ffc079}
+.conversation #body{margin:6px 0;line-height:1.3;font-size:17px;max-height:11vh;overflow:auto}
+.conversation #options{counter-reset:reply;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;max-height:17vh;overflow:auto;margin-top:8px}
+.conversation #options button{counter-increment:reply;text-align:left;padding:6px 9px;min-height:34px;font-size:14px;line-height:1.3}
+.conversation #options button:nth-child(-n+9):before{content:counter(reply) "  ·  ";color:#faca76}
+article.radial{width:min(640px,98vw);height:min(420px,82dvh);max-height:none;top:50%;bottom:auto;transform:translate(-50%,-50%);background:radial-gradient(ellipse closest-side,transparent 0 53%,#cda361 54%,#0a1411dc 55%,#071411a8 80%,transparent 81%);border:none;box-shadow:none;text-align:center;overflow:visible;padding:0}
+.radial #close,.radial #body{display:none}
+.radial #title,.radial #role{position:absolute;top:49%;left:50%;transform:translateX(-50%);font-size:20px;border:none;max-width:35%}
+.radial #role{display:none}
+.radial #title{top:29%;background:#08100ed9;padding:2px 8px}
+.radial #options{position:absolute;inset:0;margin:0;counter-reset:choice}
+.radial #options button{position:absolute;transform:translate(-50%,-50%);width:29%;padding:6px;font-size:clamp(11px,1.35vw,15px);counter-increment:choice;line-height:1.15;box-shadow:0 3px 14px #000a}
+.radial #options button:before{content:counter(choice) " · ";color:#ffcf80}
+.draft{display:flex;flex-wrap:wrap;gap:5px;margin:12px 0}.draft select{max-width:44%;background:#13201b;color:#f2dbac;border:1px solid #977040;padding:7px;font:inherit}
+.rf-intel-pin.salutation{max-width:min(290px,48vw);color:#ffe6b8;font-style:italic}
+@media(max-width:600px){.conversation #options{grid-template-columns:1fr}article.conversation{padding:10px 12px}}
 </style>
 <script type="importmap">{"imports":{"n8ao":"/n8ao.js","postprocessing":"/postprocessing.js","three":"/three.module.js","three/examples/jsm/":"/three/"}}</script>
 </head>
@@ -423,14 +444,14 @@ body[data-view="sky"] #reticle{opacity:.5}
 <canvas id="world"></canvas>
 <div id="view-tools" hidden><button id="view-mode">First person</button><button id="watch-stars">Stargaze</button></div>
 <div id="reticle" hidden aria-hidden="true"></div><div id="star-label" hidden></div>
-<aside><small>Rootfall</small><h2>Roadside Camp</h2><div id="quest">Find out who shared your fire.</div><div id="sidequest" hidden></div></aside>
+<aside><small>Rootfall</small><h2>Roadside Camp</h2><div id="quest">Seize the kingdom.</div><div id="sidequest" hidden></div></aside>
 <div id="caption" role="status" aria-live="polite" hidden></div>
 <button id="mapbox" aria-label="Open world map" title="World map [M]"><canvas id="map" width="126" height="126"></canvas></button>
 <div id="mark"></div><button id="prompt" hidden></button>
 <nav aria-label="Traveler’s tools">
 <button id="journal">Journal</button>
 <button id="roads">Map</button>
-<button id="sight">True Sight</button>
+<button id="sight">Hacker Vision</button>
 <button id="help">Controls</button>
 <button id="sound">Sound off</button>
 <button id="menu">Menu</button>

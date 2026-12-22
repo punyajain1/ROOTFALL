@@ -5,7 +5,7 @@ import {
 	defaultBindings,
 	keyName,
 	repairBindings,
-} from "../src/legacy/controls.ts";
+} from "../src/client/controls.ts";
 
 test("Space has one gameplay name and collisions explain the existing shortcut", () => {
 	assert.equal(keyName(" "), "space");

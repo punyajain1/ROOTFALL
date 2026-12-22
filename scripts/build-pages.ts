@@ -9,7 +9,6 @@ import {
 	existsSync,
 } from "node:fs";
 import { createHash } from "node:crypto";
-import { resolve } from "node:path";
 import { icon, valley } from "./pages-art.ts";
 
 const out = "dist/rootfall";
@@ -23,16 +22,6 @@ const result = await build({
 		campaign: "src/local/campaign-worker.ts",
 		terrain: "src/client/rf_terrain_worker.ts",
 	},
-	plugins: [
-		{
-			name: "device-transport",
-			setup(b) {
-				b.onResolve({ filter: /^\.\/rf_transport\.ts$/ }, () => ({
-					path: resolve("src/local/transport.ts"),
-				}));
-			},
-		},
-	],
 	format: "esm",
 	platform: "browser",
 	target: "es2022",
@@ -43,16 +32,11 @@ const result = await build({
 	outdir: stage,
 });
 for (const path of Object.keys(result.metafile.inputs)) {
-	if (
-		path.startsWith("src/server/") ||
-		path.includes("gateway.ts") ||
-		path.includes("rf_transport.ts")
-	)
+	if (path.startsWith("src/server/") || path.startsWith("functions/"))
 		throw Error(`Server dependency in web build: ${path}`);
 }
 for (const name of [
 	"_headers",
-	"_routes.json",
 	"404.html",
 	"index.html",
 	"install.js",
@@ -76,7 +60,7 @@ write(
 	'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><path fill="#252021" d="M16 0 29 10v17L16 32 3 27V10Z"/><path fill="#ffc65a" d="M16 5 23 16 16 27 9 16Z"/></svg>',
 );
 for (const n of [192, 512]) write(`icon-${n}.png`, icon(n));
-const licenses = ["three", "inkjs", "n8ao", "postprocessing", "zod"].map(
+const licenses = ["three", "n8ao", "postprocessing", "zod"].map(
 	(pkg) => {
 		const dir = `node_modules/${pkg}/`;
 		const file = readdirSync(dir).find((name) =>
@@ -106,18 +90,6 @@ write(
 			`rootfall-static-${hash.digest("hex").slice(0, 20)}`,
 		),
 );
-// Keep the AI Function outside the public asset directory. The dist folder
-// is an independently deployable Pages project with no Node server or .env.
-await build({
-	entryPoints: ["functions/api/chat.ts"],
-	outfile: "dist/functions/api/chat.js",
-	format: "esm",
-	platform: "browser",
-	target: "es2022",
-	bundle: true,
-	minify: true,
-});
-writeFileSync("dist/budget.sql", read("cloudflare/budget.sql"));
 if (existsSync(out)) {
 	if (!read(`${out}/sw.js`).includes("rootfall-static-"))
 		throw Error("Unexpected output directory");

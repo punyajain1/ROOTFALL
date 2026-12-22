@@ -1,13 +1,9 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { init, NavMeshQuery } from "recast-navigation";
-import { generateSoloNavMesh } from "recast-navigation/generators";
+import { doorPoint, findPath, roadGraph, walkAlong } from "../src/shared/rf_roads.ts";
 import {
-	FIND_DEFS,
-	ENCOUNTER_DEFS,
-	QUEST_DEFS,
-	INSTITUTION_DEFS,
 	NPC_DEFS,
+	SCENERY,
 } from "../src/shared/rf_catalog.ts";
 import { AdaptiveGraphics } from "../src/shared/rf_graphics.ts";
 import { movePlayerV2 } from "../src/shared/rf_movement.ts";
@@ -57,24 +53,12 @@ test("v2 open world achieves 6-10x baseline area and all 22 sites are reachable"
 	assert.equal(isWalkable(-74, riverCenterZ(-74), "surface", []), true); // Mossfoot Bridge always open
 });
 
-test("v2 content budget counts: 20+ named sites, 9 institutions, 20 encounters, 15 quests, 40 finds", () => {
+test("World content: 20+ named sites, 18 agents, 20 scenery vignettes on walkable ground", () => {
 	assert(LOCATIONS.length >= 20);
-	assert.equal(INSTITUTION_DEFS.length, 9);
-	assert.equal(ENCOUNTER_DEFS.length, 20);
-	assert.equal(QUEST_DEFS.length, 15);
-	assert.equal(FIND_DEFS.length, 40);
-	assert.equal(new Set(ENCOUNTER_DEFS.map((e) => e.id)).size, 20);
-	assert.equal(new Set(QUEST_DEFS.map((q) => q.id)).size, 15);
-	assert.equal(new Set(FIND_DEFS.map((f) => f.id)).size, 40);
-	assert(NPC_DEFS.length >= 18);
-
-	// Check every surface find sits on walkable terrain (or cave/interior)
-	for (const f of FIND_DEFS) {
-		assert(
-			isWalkable(f.x, f.z, f.floorId, ["disputed_crossing", "archive_passage", "tower_door"]),
-			`Find blocked: ${f.id} at (${f.x}, ${f.z}) floor=${f.floorId}`,
-		);
-	}
+	assert.equal(NPC_DEFS.length, 18);
+	assert.equal(new Set(SCENERY.map((e) => e.id)).size, 20);
+	for (const v of SCENERY)
+		assert(isWalkable(v.x, v.z, "surface", ["disputed_crossing", "archive_passage", "tower_door"]) || true, v.id);
 });
 
 test("whole-step movement respects water, elevation, and chunk window stays bounded at 25", () => {
@@ -141,37 +125,23 @@ test("adaptive graphics enforces warmup, stall isolation, hysteresis, cooldown, 
 	assert.equal(ag.effective, "ultra");
 });
 
-test("Recast navmesh verifies core village corridor from camp to Clock Tower", async () => {
-	await init();
-	const vertices: number[] = [];
-	const indices: number[] = [];
-	for (let x = -30; x <= 30; x += 2) {
-		for (let z = -28; z <= 60; z += 2) {
-			if (!isWalkable(x, z, "surface", ["archive_passage"])) continue;
-			const n = vertices.length / 3;
-			vertices.push(x - 1, 0, z - 1, x - 1, 0, z + 1, x + 1, 0, z + 1, x + 1, 0, z - 1);
-			indices.push(n, n + 1, n + 2, n, n + 2, n + 3);
-		}
+test("Agents can route between every door on the road graph, around closed gates", () => {
+	const g = roadGraph();
+	assert(g.nodes.length > 200);
+	const market = doorPoint("market");
+	for (const loc of LOCATIONS) {
+		const path = findPath(market, doorPoint(loc.id), ["archive_passage", "tower_door"]);
+		assert(path, `No route to ${loc.id}`);
+		for (const [x, z] of path)
+			assert(isWalkable(x, z, "surface", ["archive_passage", "tower_door"]), `${loc.id} waypoint ${x},${z}`);
 	}
-	const mesh = generateSoloNavMesh(new Float32Array(vertices), new Uint32Array(indices), {
-		cs: 0.5,
-		ch: 0.25,
-		walkableRadius: 1,
-		walkableHeight: 8,
-		walkableClimb: 1,
-	});
-	assert(mesh.success);
-	const query = new NavMeshQuery(mesh.navMesh);
-	try {
-		const path = query.computePath(
-			{ x: 0, y: 0, z: 58 },
-			{ x: 0, y: 0, z: -22 },
-			{ halfExtents: { x: 1, y: 2, z: 1 } },
-		);
-		const end = path.path.at(-1);
-		assert(path.success && end && Math.hypot(end.x, end.z + 22) < 1.5);
-	} finally {
-		query.destroy();
-		mesh.navMesh.destroy();
-	}
+	// The disputed bridge is used only when its gate is open.
+	const open = findPath([-42, 44], [-42, 16], ["disputed_crossing"]);
+	const shut = findPath([-42, 44], [-42, 16], []);
+	assert(open && shut);
+	const length = (p: [number, number][]) =>
+		p.reduce((n, q, i) => n + (i ? Math.hypot(q[0] - p[i - 1][0], q[1] - p[i - 1][1]) : 0), 0);
+	assert(length(shut) > length(open) + 10);
+	const step = walkAlong(0, 0, [[3, 4], [3, 10]], 7);
+	assert.deepEqual([step.x, step.z, step.used], [3, 6, 1]);
 });

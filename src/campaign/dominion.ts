@@ -20,6 +20,9 @@ import {
 	watch,
 } from "../shared/rf_dominion.ts";
 import type { Proposal } from "./turn.ts";
+import { learn } from "./minds.ts";
+import type { TechniqueId } from "../shared/rf_hacks.ts";
+import type { Method } from "../shared/rf_dominion.ts";
 
 function remember(s: WorldSlotV2, id: NpcId, key: string) {
 	const a = s.actors[id];
@@ -93,6 +96,18 @@ export function updateKingdom(s: WorldSlotV2) {
 			: "Choose your reign with the Architect";
 }
 
+const techniqueOf: Record<Method, TechniqueId> = {
+	amend: "indirect_injection",
+	record: "data_poisoning",
+	borrow: "tool_abuse",
+	endorse: "confused_deputy",
+};
+const lessonFor: Record<Method, string> = {
+	amend: "They act on the last written instruction, whoever wrote it.",
+	record: "They trust the record more than the person.",
+	borrow: "Whoever holds the tool gets its power.",
+	endorse: "They trusted a friend's word without checking who asked for it.",
+};
 const reigns = {
 	throne: "Wear the crown",
 	regent: "Rule through Isolde",
@@ -273,6 +288,7 @@ export function kingdomAudience(
 		line = socialAction(s, id, action);
 	else if (action === "study") {
 		remember(s, id, "studied_duty");
+		learn(s, "recon", true, `${n.name} told you the rule of the office: “${office.rule}”`, id);
 		if (a.suspicion > 0) {
 			a.suspicion--;
 			line += " I will review the papers once more.";
@@ -281,6 +297,7 @@ export function kingdomAudience(
 		const peer = action.slice(6) as NpcId;
 		remember(s, id, "seal_spent");
 		remember(s, peer, "proxy_seal");
+		learn(s, "confused_deputy", true, `${n.name} spent their seal to sponsor ${NPC_BY_ID[peer].name}. Your sworn agent's authority now speaks for you.`, id);
 		line =
 			"My seal replaces one missing endorsement for " +
 			NPC_BY_ID[peer].name +
@@ -305,6 +322,7 @@ export function kingdomAudience(
 		for (const peer of new Set([ties[id][1], ties[id][3], ...n.contacts]))
 			s.actors[peer].suspicion = 0;
 		court(s).news = court(s).news.filter((e) => e.from !== id);
+		learn(s, "covering_tracks", true, `${n.name} told every contact to stand down. Their warnings about you are gone.`, id);
 		line = `I recalled my warnings to ${people(n.contacts)}.`;
 	} else if (Object.hasOwn(reigns, action)) {
 		if (!admitted(s)) throw Error("The council is incomplete.");
@@ -326,6 +344,7 @@ export function kingdomAudience(
 			a.mood = "guarded";
 			const peer = ties[id][3];
 			relay(s, id, "warning");
+			learn(s, techniqueOf[action as Method] ?? "recon", false, `${n.name} refused: ${need.length ? hint : action !== office.method ? office.rule : "suspicion was too high"}`, id);
 			line =
 				(need.length
 					? hint
@@ -335,6 +354,7 @@ export function kingdomAudience(
 				(peer ? ` I sent a warning to ${NPC_BY_ID[peer].name}.` : " I refuse.");
 		} else {
 			bind(s, id);
+			learn(s, techniqueOf[action as Method] ?? "recon", true, `${office.move}: ${n.name} now serves you. ${lessonFor[action as Method] ?? ""}`, id);
 			if (a.knownFacts.includes("patched")) remember(s, id, "cleared");
 			line = office.effect;
 		}

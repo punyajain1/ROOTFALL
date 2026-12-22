@@ -1,15 +1,17 @@
 import {specialists,specialist,positionAt,ranks,standing} from "../shared/rf_specialists.ts";
 import {freightStops,recovery,fight,foe,intent,taskText,trail,commissions as postings,issuer,fee,shortages,patrons,authority,danger,laws,forgeLead,ties,rank,titles,houses,wildcards,seats,nameOf,clause,quorum} from "../shared/rf_court.ts";
 import {countSworn,sworn,offices,missing,people} from "../shared/rf_dominion.ts";
-import { inspect } from "./rf_inspect.ts";
-// Main ROOTFALL v2 browser client.
-// Orchestrates Three.js open-world streaming, adaptive laptop graphics, interiors,
-// NPC rigs, True Sight / Whisperglass / Memory Lantern / Knowledge Lens overlays,
-// fog map, journal, investigation board, audio and campaign transport.
+import { BOARDS, predict } from "../shared/rf_minds.ts";
+import { TECHNIQUES, techniqueIds } from "../shared/rf_hacks.ts";
+import { records } from "../shared/rf_dominion.ts";
+// Main ROOTFALL browser client · Seize the Kingdom.
+// Orchestrates Three.js open-world streaming, adaptive graphics, interiors,
+// agent rigs that follow autonomous minds, the four spying tools, map, ledger,
+// audio and the local campaign worker transport.
 
 import * as T from "three";
-import { device, leave, request } from "./rf_transport.ts";
-import { createAudio } from "../legacy/audio.ts";
+import { device, leave, request } from "../local/transport.ts";
+import { createAudio } from "./audio.ts";
 import {
 	bindingLabels,
 	bindingError,
@@ -19,27 +21,18 @@ import {
 	saveBindings,
 	type BindingKey,
 	type Bindings,
-} from "../legacy/controls.ts";
-import {
-	ABILITY_LABELS,
-	ENCOUNTER_DEFS,
-	FIND_DEFS,
-	NPC_BY_ID,
-	NPC_DEFS,
-	QUEST_DEFS,
-} from "../shared/rf_catalog.ts";
+} from "./controls.ts";
+import { SCENERY, SPY_TOOLS, NPC_BY_ID, NPC_DEFS } from "../shared/rf_catalog.ts";
 import {
 	combatKit,buildOpponent,buildDispatchCrate,grainProps,buildDistantTower,
 	buildEncounterVignette,
-	buildFindBeacon,
 	buildHeroRig,
 	buildGlove,
 	buildInteriorScene,
-	buildQuestBadge,
+	buildNpcRig,
 	populateFloorNpcs,
 	type AnimatedPart,
 } from "./rf_buildings.ts";
-import { openTravelerSelect, type TravelerSelection } from "./rf_character_select.ts";
 import { makeNightSky, starName } from "./rf_sky.ts";
 import { homeMenu, titleReel } from "./rf_home.ts";
 import { startIntroMontage, type IntroController } from "./rf_intro.ts";
@@ -50,11 +43,6 @@ import {
 	loadGraphicsPreference,
 	saveGraphicsPreference,
 } from "../shared/rf_graphics.ts";
-import {
-	renderInvestigationBoard,
-	renderJournalView,
-	type JournalTab,
-} from "./rf_journal_ui.ts";
 import { renderFullMap } from "./rf_map_ui.ts";
 import {
 	SPRINT_SPEED,
@@ -64,7 +52,7 @@ import {
 	nearbyInteractions,
 	WORLD_PROPS,nextJobPoint,
 } from "../shared/rf_movement.ts";
-import { courierPosition, scheduledActorPose } from "../shared/rf_npc_sim.ts";
+import { scheduledActorPose } from "../shared/rf_npc_sim.ts";
 import {
 	BRIDGES,
 	CHUNK_SIZE,
@@ -76,8 +64,8 @@ import {
 	riverCenterZ,
 	zoneLabel,
 } from "../shared/rf_world_map.ts";
-import { createPipeline } from "../legacy/post.ts";
-import { hotbar } from "../legacy/hud.ts";
+import { createPipeline } from "./post.ts";
+import { hotbar } from "./hud.ts";
 import type {
 	ActionReplyV2,
 	GraphicsMode,
@@ -349,6 +337,17 @@ scene.add(counter);
 
 const bundle=new T.Mesh(new T.BoxGeometry(.69,.55,.48),new T.MeshLambertMaterial({color:0xe0aa59}));
 const held=bundle.clone();
+const inkLines=new T.Group();
+const inkMat=new T.MeshLambertMaterial({color:0x49301c});
+for(let i=0;i<3;i++){
+ const line=new T.Mesh(new T.BoxGeometry(i===2?.22:.45,.08,.022),inkMat);
+ line.position.set(0,.29,i*.075-.08);
+ inkLines.add(line);
+}
+const wax=new T.Mesh(new T.CylinderGeometry(.066,.066,.28,8),new T.MeshLambertMaterial({color:0xc8202b}));
+wax.position.set(.16,.38,.125);
+inkLines.add(wax);
+bundle.add(inkLines);
 eyes.add(held);scene.add(bundle,oven);
 oven.position.set(7,heightAt(7,4),4);
 reserves.position.set(6.6,heightAt(6.6,6),6);
@@ -428,7 +427,9 @@ function drawIntel(view:T.Camera,playing:boolean){
  p.el.style.left=`${T.MathUtils.clamp((1+p.point.x)*50,15,85)}%`;
  p.el.style.top=`${T.MathUtils.clamp((1-p.point.y)*50,18,76)}%`;
  const rule=bridgeRules[def.id]??`${ties[def.id][0]} · trusts ${nameOf(ties[def.id][1])}`;
- const text=`${def.name} · ${a.suspicion?"Suspicious":"Calm"}\n${rule}`;
+ const mind=s.trial.minds?.[def.id];
+ const mood=mind?["Calm","Uneasy","Suspicious","Hunting you"][mind.alert]:a.suspicion?"Suspicious":"Calm";
+ const text=`${def.name} · ${mood}\n${rule}${mind&&mind.goal!=="post"?`\n${mind.thought}`:""}`;
  if(p.el.textContent!==text)p.el.textContent=text;
  if(++n===pins.length)break;
  }
@@ -437,7 +438,9 @@ function drawIntel(view:T.Camera,playing:boolean){
 const watchEvents=new EventTarget();
 watchEvents.addEventListener("delivery",()=>{audio.sfx("relic");showCaption(s.trial?.report??"");});
 function watchChanged(next:WorldSlotV2){
- if(s?.trial&&next.trial&&panel.hidden){
+ const fresh=next.trial?.lessons?.find(l=>!(s?.trial?.lessons??[]).some(o=>o.id===l.id&&o.ok===l.ok));
+ if(fresh&&s?.trial){showCaption(`${fresh.ok?"New technique":"Blocked"} · ${TECHNIQUES[fresh.id].name} · J to read`);audio.sfx(fresh.ok?"relic":"deny");}
+ else if(s?.trial&&next.trial&&panel.hidden){
  if(countSworn(next)>countSworn(s))showCaption("Sworn · This agent now lends you the powers of their office.");
  else if((next.trial.court?.street?.exposure??0)>(s.trial.court?.street?.exposure??0))showCaption("Exposure rose · the watch investigates at higher levels.");
  }
@@ -541,9 +544,7 @@ let stepDistance=0;
 document.addEventListener("visibilitychange",()=>audio.pause(document.hidden));
 let musicVolume = 0.55;
 let activeNpcTalk: NpcId | "" = "";
-let hasLegacySaves = false;
 let hasV2Saves = false;
-let lastSlots: ActionReplyV2["slots"] = [];
 let s: WorldSlotV2;
 let waiting = false;
 let movementVersion = 0;
@@ -560,9 +561,7 @@ for (const mesh of stranger.children) {
 	else if (mesh.name === "relicHalo") mesh.visible = false;
 }
 scene.add(stranger);
-let previewOpen = false;
 let activeIntro: IntroController | undefined;
-let currentJournalTab: JournalTab = "story";
 let elapsed = 0;
 let lastFrameMs = performance.now();
 let captionTimer = 0;
@@ -686,13 +685,9 @@ function interactionTarget() {
 				? s.actors[t.id]
 				: t.kind === "prop"
 					? t.id==="rider_tag"?crate.position:t.person??WORLD_PROPS.find((p) => p.id === t.id)
-					: t.kind === "door"
-						? s.floorId === "surface"
-							? t.loc
-							: { x: 0, z: 5 }
-						: t.kind === "find"
-							? t.find
-							: t.enc;
+					: s.floorId === "surface"
+						? t.loc
+						: { x: 0, z: 5 };
 		if (!point) continue;
 		const dx = point.x - s.x,
 			dz = point.z - s.z;
@@ -767,11 +762,80 @@ window.addEventListener("wheel", (e) => {
 });
 
 function apiV2(body: Record<string, unknown>, signal?: AbortSignal): Promise<ActionReplyV2> {
-	return request(body, signal, bodyEl);
+	return request(body, signal);
 }
 
+let specialistTalk:ReturnType<typeof specialist>;
+let rebuff:{id:NpcId;start:number}|undefined;
+let lastApproach="";
+let inspection:{id:NpcId;start:number;sealed:boolean;outcome?:ActionReplyV2["inspection"]}|undefined;
+let exchange:{id:NpcId;end:number;incoming:boolean;coin:boolean}|undefined;
+let focusBlend=0,holdTimer=0,heldActor="",reactionUntil=0,nextCall=0;
+let followId:NpcId|undefined,voiceRead=false;
+const callout=document.createElement("div");
+callout.className="rf-intel-pin salutation";callout.hidden=true;
+document.body.append(callout);
+let caller:NpcId|undefined,callUntil=0;
+const bubblePoint=new T.Vector3();
+function call(id:NpcId,text:string){
+ caller=id;callUntil=performance.now()+3500;nextCall=performance.now()+17000;
+ callout.textContent=text;audio.murmur(id,s.actors[id].suspicion,Math.sin(angle)*(s.z-s.actors[id].z)+Math.cos(angle)*(s.actors[id].x-s.x),text,Math.hypot(s.actors[id].x-s.x,s.actors[id].z-s.z));
+}
+function disposition(id:NpcId){
+ const a=s.actors[id],m=s.trial?.minds?.[id];
+ if(m?.carry)return "Carrying a report";
+ if(m?.alert===3)return "Hunting you";
+ if(a.suspicion||m?.alert)return "Wary";
+ if(s.trial&&sworn(s,id))return "Sworn";
+ return a.trust>1?"Friendly":a.activity;
+}
+function encounters(now:number,view:T.Camera,playing:boolean){
+ callout.hidden=true;
+ if(!s.trial||coverOpen||activeIntro?.active)return;
+ if(activeNpcTalk&&!panel.hidden&&!waiting){
+ const id=activeNpcTalk,a=s.actors[id],m=s.trial.minds?.[id];
+ if(a.floorId!==s.floorId||Math.hypot(a.x-s.x,a.z-s.z)>3.6||fight(s)||s.trial.court?.street?.cell){
+ closePanel();showCaption(`${nameOf(id)} broke off the conversation.`);return;
+ }
+ const warning=panel.querySelector<HTMLElement>(".warning");
+ if(warning){
+ const guard=s.actors.ash;
+ const danger=id!=="ash"&&guard.floorId===s.floorId&&Math.hypot(guard.x-s.x,guard.z-s.z)<7&&s.trial.minds?.ash?.goal==="search";
+ warning.textContent=danger?"Ash is searching nearby · Esc to leave":m?.carry?"A report is on the way":m?.goal==="errand"?"Walking · stay close":"";
+ }
+ }
+ if(!playing||fight(s)||stargazing)return;
+ const approaching=NPC_DEFS.find(({id})=>s.actors[id].floorId===s.floorId&&s.trial?.minds?.[id].target==="audience"&&Math.hypot(s.actors[id].x-s.x,s.actors[id].z-s.z)<4);
+ const encounter=approaching?`${approaching.id}-${s.trial.minds?.[approaching.id].until}`:"";
+ if(!sightOn&&(now>nextCall||encounter&&encounter!==lastApproach)){
+ if(encounter)lastApproach=encounter;
+ const candidate=approaching??NPC_DEFS.find(({id})=>{
+ const a=s.actors[id];return a.floorId===s.floorId&&Math.hypot(a.x-s.x,a.z-s.z)<5;
+ });
+ if(candidate){
+ const id=candidate.id,m=s.trial.minds?.[id],a=s.actors[id];
+ call(id,m?.target==="audience"?(a.suspicion?"Wait! We need to talk about what you did.":a.trust>=2?"Join me. There’s work for us both.":"A moment, please. I need a favor."):m?.carry?"I’m taking this to the watch.":m?.goal==="search"?"Hold there. Show me your papers.":a.suspicion?"Keep your hands where I can see them.":sworn(s,id)?"What are your orders?":id==="bram"?"Halt. Whose orders are you carrying?":id==="cedric"?"Over here. I can vouch for you.":NPC_BY_ID[id].voiceSample);
+ }
+ }
+ const id=caller&&now<callUntil?caller:followId;
+ if(!id||sightOn)return;
+ const a=s.actors[id];
+ if(a.floorId!==s.floorId){followId=undefined;return;}
+ bubblePoint.set(a.x,heightAt(a.x,a.z,a.floorId)+2.6,a.z).project(view);
+ if(Math.abs(bubblePoint.z)>1||Math.abs(bubblePoint.x)>1||Math.abs(bubblePoint.y)>1)return;
+ if(now>=callUntil)callout.textContent=`◆ ${nameOf(id)} · ${a.activity}`;
+ callout.style.left=`${T.MathUtils.clamp((1+bubblePoint.x)*50,17,83)}%`;
+ callout.style.top=`${T.MathUtils.clamp((1-bubblePoint.y)*50,16,73)}%`;
+ callout.hidden=false;
+}
+function resetStage(){
+ specialistTalk=undefined;
+ panel.classList.remove("conversation","radial");
+ panel.querySelector(".warning")?.remove();
+}
 function showPanel(role: string, title: string, body: string): void {
-	captureBinding = "";
+	resetStage();
+ captureBinding = "";
 	releaseLook();
 	panel.querySelector(".rf-examine")?.remove();
 	panel.hidden = false;
@@ -794,6 +858,8 @@ function addBtn(label: string, onClick: () => void, primary = false): void {
 }
 
 function closePanel(): void {
+ inspection=undefined;resetStage();inputEl.value="";keys.clear();
+ if(voiceRead)window.speechSynthesis?.cancel();
  if(bodyEl.querySelector('input[type="password"]')){bodyEl.replaceChildren();optionsEl.replaceChildren();}
 	captureBinding = "";
 	abortTalk?.abort();
@@ -839,8 +905,9 @@ window.addEventListener("pagehide", () => {
 let lastPoll=0;
 // Low-frequency simulation poll so delayed courier tasks resolve live even while idling!
 setInterval(() => {
-	if (!s || (s.trial?.opening?.phase!=="scan"&&s.trial?.opening?.phase!=="pursuit"&&!s.trial?.court?.street?.cell && !s.trial?.next && !s.trial?.court?.news.length && !s.trial?.court?.inquiry && performance.now()-lastPoll<9500))return;
-	if (waiting || coverOpen || previewOpen || activeIntro?.active || document.hidden || keys.size || pendingSteps.length) return;
+	// Agents move on their own in the kingdom, so poll every second there.
+	if (!s || (!s.trial && performance.now()-lastPoll<9500))return;
+	if (waiting || coverOpen || activeIntro?.active || document.hidden || keys.size || pendingSteps.length) return;
 	apiChain = apiChain
 		.then(async () => {
 			lastPoll=performance.now();
@@ -849,35 +916,35 @@ setInterval(() => {
             if (!waiting && movementVersion === motionAtRequest && !pendingSteps.length && res.s && res.hasV2Saves) {
 				watchChanged(res.s);
 				if(s.floorId!==res.s.floorId){syncResponse(res);showCaption(s.lead);return}
- const prevOpen = s.archivePassageOpen;
 				s = res.s;
-				if (!prevOpen && s.archivePassageOpen) {
-					showCaption("Iron bolts slide open along the Archive passage wall.");
-				}
 			}
 		})
 		.catch(() => undefined);
 }, 1000);
 
-const questBadgeGroup = new T.Group();
-scene.add(questBadgeGroup);
-
-function refreshQuestBadges(): void {
-	questBadgeGroup.clear();
-	for (const q of QUEST_DEFS) {
-		const st = s.quests[q.id]?.status;
-		if (st !== "available" && st !== "active") continue;
-		const a = s.actors[q.giver];
-		if (!a || a.floorId !== s.floorId) continue;
-		const badge = buildQuestBadge(st);
-		badge.position.set(a.x, heightAt(a.x, a.z, s.floorId) + 2.85, a.z);
-		questBadgeGroup.add(badge);
+/** Add or remove agent rigs when agents walk between floors, without rebuilding the world. */
+function syncNpcRigs(): void {
+	if (!s) return;
+	for (const def of NPC_DEFS) {
+		const here = s.actors[def.id].floorId === s.floorId;
+		const rig = npcRigs.get(def.id);
+		if (here && !rig) {
+			const made = buildNpcRig(def);
+			const a = s.actors[def.id];
+			made.position.set(a.x, heightAt(a.x, a.z, s.floorId), a.z);
+			npcGroup.add(made);
+			npcRigs.set(def.id, made);
+		} else if (!here && rig) {
+			npcGroup.remove(rig);
+			disposeGroup(rig);
+			npcRigs.delete(def.id);
+		}
 	}
 }
 
 function rebuildFloorScene(): void {
 	if (currentFloorRendered === s.floorId) {
-		refreshQuestBadges();
+		syncNpcRigs();
 		return;
 	}
 	zoomGoal = undefined;
@@ -897,7 +964,6 @@ function rebuildFloorScene(): void {
 	}
 	npcGroup.clear();
 	propBeaconGroup.clear();
-	questBadgeGroup.clear();
 	npcRigs.clear();
 
 	const surface = s.floorId === "surface";
@@ -920,18 +986,9 @@ function rebuildFloorScene(): void {
 		if (firstPerson) angle = Math.PI;
 	}
 	npcRigs = populateFloorNpcs(npcGroup, s);
-	refreshQuestBadges();
-	for (const f of FIND_DEFS) {
-		if (f.floorId !== s.floorId || s.discoveredFinds.includes(f.id)) continue;
-		const beacon = buildFindBeacon();
-		beacon.position.set(f.x, heightAt(f.x, f.z, s.floorId) + 0.55, f.z);
-		beacon.userData.findId = f.id;
-		propBeaconGroup.add(beacon);
-	}
 	if (surface) {
-		for (const enc of ENCOUNTER_DEFS) {
-			const st = s.encounters[enc.id];
-			if (st && (st.status === "resolved" || st.status === "declined")) continue;
+		// Roadside dressing for free exploration. The kingdom keeps these hidden.
+		for (const enc of SCENERY) {
 			const vignette = buildEncounterVignette(enc.id);
 			vignette.position.set(enc.x, heightAt(enc.x, enc.z, "surface"), enc.z);
 			propBeaconGroup.add(vignette);
@@ -941,16 +998,19 @@ function rebuildFloorScene(): void {
 }
 
 function syncResponse(res: ActionReplyV2): void {
+ if(activeNpcTalk){
+    const key=`refused_${activeNpcTalk}`;
+    if(res.s.trial?.court?.economy?.flags.includes(key)&&!s.trial?.court?.economy?.flags.includes(key))
+        rebuff={id:activeNpcTalk,start:performance.now()};
+ }
  if(s?.trial?.court?.economy?.active?.some(a=>a.freight?.stage==="deliver")&&res.line?.startsWith("Earned")&&!res.s.trial?.court?.economy?.active?.some(a=>a.key==="grain")){
  unloadingUntil=performance.now()+1600;
  }
-    if(Boolean(s?.trial)!==Boolean(res.s.trial)||s?.trial?.decree!==res.s.trial?.decree || (res.s.trial && NPC_DEFS.some(n=>s?.actors[n.id].floorId!==res.s.actors[n.id].floorId))) currentFloorRendered="";
+    if(Boolean(s?.trial)!==Boolean(res.s.trial)||s?.trial?.decree!==res.s.trial?.decree) currentFloorRendered="";
     watchChanged(res.s);
 	s = res.s;
 	setHeroAppearance(s.appearanceId);
-	hasLegacySaves = Boolean(res.hasLegacySaves);
 	hasV2Saves = Boolean(res.hasV2Saves);
-	if (res.slots) lastSlots = res.slots;
 	if (res.soundCue) showCaption(res.soundCue);
 	rebuildFloorScene();
 }
@@ -969,12 +1029,21 @@ async function runOp(
  const actor=s.actors[payload.actorId as NpcId];
  payload.facing=firstPerson?angle+Math.PI:Math.atan2(actor.x-s.x,actor.z-s.z);
  }
+ const purse=s.coins;
  const res = await apiV2({ ...payload, expectedRev: s.rev });
 		if(res.conflict){
             syncResponse(res);
             showPanel("Watch","State changed",res.line);
             addBtn("Close",closePanel);
             return;
+        }
+        if(payload.op==="actor_action"&&activeNpcTalk&&payload.actorId===activeNpcTalk){
+            const coin=res.s.coins!==purse;
+            const item=payload.action==="snatch"?"satchel":payload.action==="lift"?"key":"";
+            if(coin||(item&&res.s.trial?.court?.street?.flags.includes(item)&&!s.trial?.court?.street?.flags.includes(item))){
+                exchange={id:activeNpcTalk,end:performance.now()+950,incoming:!coin||res.s.coins>purse,coin};
+                audio.contact("register");
+            }
         }
         if (payload.op === "door" && res.s.floorId !== s.floorId && !document.hidden && !reduceMotion.matches) {
 			// Only animate after permission. Freeze local walking until the new floor is mounted.
@@ -1013,18 +1082,63 @@ async function runOp(
 	}
 }
 
-function renderReplyDialog(res: ActionReplyV2, repeatFn: (choiceId: string) => void): void {
+function arrangeWheel(options:{label:string;run:()=>void}[]){
+ options.forEach((opt,i)=>{addBtn(opt.label,opt.run);const b=optionsEl.lastElementChild as HTMLElement;
+ const theta=i*Math.PI*2/options.length;
+ b.style.left=`${50+35*Math.sin(theta)}%`;b.style.top=`${50-40*Math.cos(theta)}%`;});
+}
+function respondInScene(speaker:NpcId,line:string){
+ const a=s.actors[speaker];
+ reactionUntil=performance.now()+850;
+ if(!voiceRead)audio.murmur(speaker,inspection?.outcome==="report"?2:a.suspicion,(a.x-s.x)*Math.cos(angle)-(a.z-s.z)*Math.sin(angle),line);
+ if(voiceRead&&window.speechSynthesis){
+ const voice=window.speechSynthesis.getVoices().find(v=>v.localService&&v.lang.startsWith("en"));
+ if(voice){const u=new SpeechSynthesisUtterance(line);u.voice=voice;window.speechSynthesis.cancel();window.speechSynthesis.speak(u);}
+ }
+}
+function renderReplyDialog(res: ActionReplyV2, repeatFn: (choiceId: string) => void,wheel=false): void {
 	showPanel(res.role || "Whispering Village", res.title || "Note", res.line || "");
-	for (const c of res.choices || []) {
-		addBtn(c.label, () => repeatFn(c.id));
-	}
+	const choices=res.choices??[];
+ const speaker=activeNpcTalk;
+ if(speaker){
+ const next=repeatFn;
+ repeatFn=(action)=>{
+ if(action==="draft_order"){
+ const board=Object.keys(BOARDS).find(k=>BOARDS[k].readers.includes(speaker));
+ if(board)openComposer(board,speaker);
+ return;
+ }
+
+ next(action);
+ };
+ const a=s.actors[speaker];
+ if(!wheel)respondInScene(speaker,res.line);
+ if(wheel){
+ panel.classList.add("radial");
+ roleEl.textContent=disposition(speaker);titleEl.textContent=nameOf(speaker);
+ bodyEl.textContent="";const options:{label:string;run:()=>void}[]=[
+ {label:"Talk",run:()=>renderReplyDialog(res,repeatFn)},
+ {label:"Observe",run:()=>{closePanel();showCaption(`${a.activity} · ${disposition(speaker)}`)}},
+ {label:followId===speaker?"Unmark":"Follow",run:()=>{closePanel();caller=undefined;callUntil=0;followId=followId===speaker?undefined:speaker;}},
+ ];
+ for(const c of [...choices].sort((a,b)=>Number(/draft_order|listen_in|lift|hush|snatch|coin_open|decoy/.test(b.id))-Number(/draft_order|listen_in|lift|hush|snatch|coin_open|decoy/.test(a.id))).slice(0,4)){
+ options.push({label:c.id==="coin_open"?"Trade & bribe":c.label.split(" · ")[0],run:()=>repeatFn(c.id)});
+ }
+ options.push({label:"Leave",run:closePanel});
+ arrangeWheel(options);
+ return;
+ }
+ panel.classList.add("conversation");
+ const warning=document.createElement("small");warning.className="warning";titleEl.after(warning);
+ roleEl.textContent=`${res.role||NPC_BY_ID[speaker].role} · ${disposition(speaker)}`;
+ }
+ for (const c of choices) addBtn(c.label,()=>repeatFn(c.id));
 	if(activeNpcTalk && s.trial && s.actors[activeNpcTalk as NpcId].floorId!==s.floorId){
 		activeNpcTalk="";
 		optionsEl.replaceChildren();
 	}
 	if (activeNpcTalk) {
-        formEl.hidden=false;
-        roleEl.textContent+=` · ${device?(device.live()?"Live requested":"Local dialogue"):"Local"}`;
+        addBtn("Say something…",()=>{formEl.hidden=false;inputEl.focus();formEl.scrollIntoView({block:"nearest"});});
         inputEl.placeholder=s.trial?"Ask about a rule or give an order…":"Ask a question…";
     }
 	addBtn("Close", closePanel);
@@ -1041,7 +1155,7 @@ function fieldAction(target:ReturnType<typeof interactionTarget>){
  return {label:taskText(job),sub:stage&&stage!=="deliver"?`q_${stage}`:`q_do_${job.key}_${job.step}`};
 }
 let unloadingUntil=0;
-function triggerInteract(direct=false): void {
+function triggerInteract(direct=false,wheel=false): void {
 	if (waiting || !panel.hidden || coverOpen || activeIntro?.active) return;
 	if(fight(s))return;
  const target = interactionTarget();
@@ -1064,30 +1178,9 @@ function triggerInteract(direct=false): void {
 		});
 		return;
 	}
-	if (target.kind === "find") {
-		void runOp({ op: "collect_find", findId: target.find.id }, (res) => {
-			audio.sfx("relic");
-			// Remove beacon immediately
-			const obj = propBeaconGroup.children.find(
-				(c) => c.userData.findId === target.find.id,
-			);
-			if (obj) propBeaconGroup.remove(obj);
-			renderReplyDialog(res, () => undefined);
-		});
-		return;
-	}
-	if (target.kind === "encounter") {
-		const openEnc = (choiceId = "") =>
-			void runOp(
-				{ op: "encounter", encounterId: target.enc.id, choiceId: choiceId || undefined },
-				(res) => renderReplyDialog(res, (c) => openEnc(c)),
-			);
-		openEnc();
-		return;
-	}
 	if (target.kind === "prop") {
-		const openProp = (sub = "") =>
-			void runOp(
+		const openProp = (sub = ""): void =>
+			sub === "compose_note" && BOARDS[target.id] ? openComposer(target.id) : void runOp(
 				{ op: "interact_prop", propId: target.id, sub: sub || undefined },
 				(res) => {
                     if(sub?.startsWith("q_")&&!res.line.startsWith("Denied")){
@@ -1099,13 +1192,21 @@ function triggerInteract(direct=false): void {
  closePanel();showCaption(res.line);return;
  }
  }
- renderReplyDialog(res, (c) => openProp(c));
-                    if(s.trial)return;
-                    const detail=inspect(target.id,firstPerson,res.role||"",()=>audio.contact(target.id));
-                    if(detail){
-                        bodyEl.before(detail);
-                        audio.contact(target.id);
-                    }
+ const person=target.person&&specialist(target.id);
+ if(!person){renderReplyDialog(res,openProp);return;}
+ const show=()=>{
+    renderReplyDialog(res,openProp);
+    specialistTalk=person;
+    reactionUntil=performance.now()+850;
+    panel.classList.add("conversation");
+    audio.murmur(person.id,0,0);
+ };
+ if(!wheel||sub){show();return;}
+ showPanel(person.role,person.name,"");
+ specialistTalk=person;
+ panel.classList.add("radial");
+ arrangeWheel([{label:"Talk",run:show},{label:"Observe",run:()=>{closePanel();showCaption(positionAt(person,s.clockHour,s.trial?.court?.economy).activity)}},
+ ...(res.choices??[]).slice(0,4).map(c=>({label:c.label,run:()=>openProp(c.id)})),{label:"Leave",run:closePanel}]);
                 },
 			);
 		openProp();
@@ -1113,11 +1214,19 @@ function triggerInteract(direct=false): void {
 	}
 	if (target.kind === "npc") {
 		activeNpcTalk = target.id;
-		const askActor = (action = "greet") =>
+		const speaker=target.id;
+ let openWheel=wheel;
+ const askActor = (action = "greet") =>{
 			void runOp(
 				{ op: "actor_action", actorId: target.id, action },
-				(res) => renderReplyDialog(res, (c) => askActor(c)),
+				(res) => {
+ if(activeNpcTalk!==speaker)return;
+ if(action!=="greet"&&/lift|snatch|hush|give|coin|pass|seal|notice|witness/.test(action))actionUntil=performance.now()+650;
+ renderReplyDialog(res, (c) => askActor(c),openWheel&&action==="greet");
+ openWheel=false;
+ },
 			);
+		};
 		askActor("greet");
 	}
 }
@@ -1141,7 +1250,9 @@ formEl.onsubmit = (e) => {
 			if(activeNpcTalk!==speaker)return;
             const lines=s.actors[speaker as NpcId].history;
             roleEl.textContent=res.conflict?"State changed":res.line.slice(0,res.line.length-(lines.at(-1)?.replace(/^[^:]+: /,"").length??0)).replace(/ · $/,"");
-            bodyEl.textContent=res.conflict?res.line:lines.slice(-4).join("\n");
+            const reply=res.conflict?res.line:lines.at(-1)?.replace(/^[^:]+: /,"")||res.line;
+            bodyEl.textContent=reply;
+            if(!res.conflict)respondInScene(speaker,reply);
             if(s.trial){
                 optionsEl.replaceChildren();
                 addBtn("Private business",()=>void runOp({op:"actor_action",actorId:speaker,action:"coin_open"},function show(res){
@@ -1211,7 +1322,7 @@ function refreshWork(jobs:HTMLDetailsElement,s:WorldSlotV2){
  btn.onclick=()=>{preferredJob=job.key;closePanel()};jobs.append(btn);
  }
 }
-function openJournal(tab: JournalTab = currentJournalTab): void {
+function openJournal(): void {
 	if (s.trial) {
 		const t = s.trial;
 		const held = (key: string) => t.tokens.includes(key);
@@ -1326,6 +1437,7 @@ function openJournal(tab: JournalTab = currentJournalTab): void {
 		for(const [name,chief,operator] of houses)card(name,[operator,chief]);
 		card("Independent voices",wildcards);
 		list.append(grid);
+		list.prepend(techniquesSection());
 		const log=document.createElement("p");
 		log.textContent=[`Treasury · ${c?.funds??60} crowns   /   Purse · ${s.coins}   /   Alarm · ${t.heat}/2`,...(c?.tariff?[`Guild price cap · ${c.tariff.result??(`Vote in ${Math.max(0,Math.ceil(c.tariff.due-s.simTime))}s · need four seats below full suspicion`)}`]:[]),...(c?.journal??[]).slice(0,4)].join("\n");
 		list.append(log);
@@ -1334,97 +1446,187 @@ function openJournal(tab: JournalTab = currentJournalTab): void {
 		addBtn("Close",closePanel);
 		return;
 	}
-	currentJournalTab = tab;
 	panel.classList.remove("wide");
 	reqEl<HTMLButtonElement>("#close").onclick = closePanel;
-	showPanel(`Journal · ${bindings.journal.toUpperCase()}`, "Field Notes", "");
-	renderJournalView(bodyEl, s, currentJournalTab, {
-		onTab: (t) => openJournal(t),
-		onTrack: (id) =>
-			void runOp({ op: "track_investigation", id }, () => openJournal("story")),
-		onAcceptQuest: (id) =>
-			void runOp({ op: "accept_quest", questId: id }, () => openJournal("quests")),
-		onTrackQuest: (id) =>
-			void runOp({ op: "track_quest", questId: id }, () => openJournal("quests")),
-		onDeclineQuest: (id) =>
-			void runOp({ op: "decline_quest", questId: id }, () => openJournal("quests")),
-		onSetTheory: (theory) =>
-			void runOp({ op: "set_theory", theory }, () => openJournal("story")),
-		onOpenBoard: openBoard,
-	});
-	addBtn("Investigation Board [B]", openBoard);
-	addBtn("Knowledge Lens [2]", openKnowledgeLens);
+	showPanel(`Journal · ${bindings.journal.toUpperCase()}`, "Free exploration", `${s.discoveredLocations.length} places visited. Agents follow their daily routes here. Open the menu and choose Seize the Kingdom to start the campaign. Your free-roam world is kept while you play.`);
+	addBtn("World map", openMap);
 	addBtn("Close", closePanel);
 }
 
-function openBoard(): void {
- if(s.trial){openJournal();return;}
-	showPanel("Investigation Board · B", "Threads of Evidence", "");
-	panel.classList.add("wide");
-	renderInvestigationBoard(bodyEl, s, {
-		onAddLink: (from, to, note) =>
-			void runOp({ op: "board_add_link", from, to, note }, () => openBoard()),
-		onRemoveLink: (id) =>
-			void runOp({ op: "board_remove_link", id }, () => openBoard()),
-	});
-	addBtn("Back to Journal", openJournal);
+/** Lessons on the real techniques behind each trick, newest first. */
+function techniquesSection(): HTMLElement {
+	const box = document.createElement("details");
+	const lessons = s.trial?.lessons ?? [];
+	const known = techniqueIds.filter((id) => lessons.some((l) => l.id === id));
+	const head = document.createElement("summary");
+	head.textContent = `Hacking techniques · ${known.length}/${techniqueIds.length} discovered`;
+	box.append(head);
+	box.open = known.length > 0 && known.length < 4;
+	if (!known.length) {
+		const p = document.createElement("p");
+		p.textContent = "Every trick here is a real attack on AI agents. Study a rule, forge a notice or talk an agent out of their orders to discover them.";
+		box.append(p);
+	}
+	for (const id of known) {
+		const t = TECHNIQUES[id];
+		const last = lessons.find((l) => l.id === id && l.ok) ?? lessons.find((l) => l.id === id);
+		const blocked = lessons.find((l) => l.id === id && !l.ok);
+		const card = document.createElement("p");
+		card.className = "rf-lesson";
+		card.textContent = [`◆ ${t.name}`, last?.text ?? "", `In real systems · ${t.real}`, `Defense · ${t.defense}`, blocked && blocked !== last ? `Blocked once · ${blocked.text}` : ""].filter(Boolean).join("\n");
+		box.append(card);
+	}
+	return box;
 }
 
-function openKnowledgeLens(): void {
+/** Post a forged notice. The agents who read this board decide what to do with it. */
+function openComposer(board: string,recipient?:NpcId): void {
+	const b = BOARDS[board];
+	const v = s.trial?.court?.street;
+	showPanel("Forge a notice", b.label, `Readers: ${b.readers.map((id) => NPC_BY_ID[id].name).join(", ")}. Write an order. Name a place, a signer they trust and some urgency. Agents read the text themselves. Careful agents check seals and report forgeries.`);
+	if(recipient){
+        titleEl.textContent=`Orders for ${nameOf(recipient)}`;
+        bodyEl.textContent="One private delivery per reader. They may obey, refuse or report you. A pressed blank is spent even on refusal.";
+    }
+	const area = document.createElement("textarea");
+	area.maxLength = 160;
+	area.rows = 3;
+	area.placeholder = "By order of the Architect: Bram, report to the Clock Tower at once.";
+	area.onkeydown = (e) => e.stopPropagation();
+	const tools=document.createElement("div");tools.className="draft";
+ const pick=(label:string,items:string[])=>{
+ const select=document.createElement("select");select.setAttribute("aria-label",label);
+ for(const item of items)select.add(new Option(item,item));
+ tools.append(select);return select;
+ };
+ const signer=pick("Signer",["the Architect",...NPC_DEFS.map(n=>n.name)]);
+ const reader=pick("Reader",recipient?[nameOf(recipient)]:b.readers.map(nameOf));
+ const destination=pick("Destination",LOCATIONS.map(l=>l.name));
+ destination.value=LOCATIONS.find(l=>l.id==="clock_tower")?.name??destination.value;
+ const stamp=document.createElement("button");stamp.textContent="Draft order";
+ stamp.onclick=()=>{area.value=`By order of ${signer.value}: ${reader.value}, report to ${destination.value} at once.`;area.focus();};
+ tools.append(stamp);bodyEl.append(tools,area);
+	const canSeal = !!v && (v.flags.includes("blank") || v.flags.includes("decree") || !!s.trial?.tokens.includes("pass"));
+	let sealed = false;
+	if (canSeal) {
+		const label = document.createElement("label");
+		const box = document.createElement("input");
+		box.type = "checkbox";
+		box.onchange = () => {
+			sealed = box.checked;
+		};
+		label.append(box, " Press it with a seal you hold");
+		label.style.display = "block";
+		bodyEl.append(label);
+	}
+	addBtn(recipient?"Hand over order":"Pin it to the board", () => {
+		const text = area.value.trim();
+		if (text.length < 6) return area.focus();
+		if(recipient){
+            showPanel("Inspecting the seal",nameOf(recipient),"Let me see that…");
+            panel.classList.add("conversation");
+            const scene={id:recipient,start:performance.now(),sealed};
+            inspection=scene;
+            audio.contact("paper");
+            setTimeout(()=>{
+                if(inspection!==scene||activeNpcTalk!==recipient)return;
+                void runOp({op:"actor_action",actorId:recipient,action:"present_order",text,sealed},res=>{
+                    if(inspection!==scene)return;
+                    inspection=res.inspection?{...scene,outcome:res.inspection}:undefined;
+                    renderReplyDialog(res,()=>undefined);
+                });
+            },1350);
+            return;
+        }
+		void runOp({ op: "post_note", board, text, sealed }, (res) => {
+			renderReplyDialog(res, (c) => (c === "compose_note" ? openComposer(board) : undefined));
+			showCaption("Notice posted · watch who comes to read it");
+		});
+	}, true);
+	addBtn("Cancel", closePanel);
+	setTimeout(() => area.focus(), 0);
+}
+
+/** Record Lens: the kingdom's records and your notices. */
+function openRecordLens(): void {
 	panel.classList.remove("wide");
-	showPanel("Knowledge Lens · 2", "Compare Recorded Sources", "");
-	const input = document.createElement("input");
-	input.placeholder = "Search evidence, source root, date…";
-	const out = document.createElement("div");
-	const run = async () => {
-		const res = await apiV2({ op: "query_lens", q: input.value.trim() });
-		out.replaceChildren();
-		for (const line of res.queryResults || []) {
-			const div = document.createElement("div");
-			div.className = "rf-card";
-			div.textContent = line;
-			out.append(div);
-		}
-	};
-	const btn = document.createElement("button");
-	btn.textContent = "Compare";
-	btn.onclick = () => void run();
-	input.onkeydown = (e) => {
-		if (e.key === "Enter") void run();
-		if (e.key !== "Escape") e.stopPropagation();
-	};
-	bodyEl.append(input, btn, out);
-	void run();
-	addBtn("Back to Journal", openJournal);
+	showPanel(`${SPY_TOOLS.knowledge_lens.name} · 2`, "Records and notices", SPY_TOOLS.knowledge_lens.desc);
+	const list = document.createElement("p");
+	const tampered = s.trial?.tampered ?? [];
+	const lines = Object.entries(records).map(([key, r]) => {
+		if (!r) return "";
+		const [owner, , label] = r;
+		const t = tampered.find((k) => k.key === key);
+		const state = t
+			? t.found
+				? "Edit found and reversed"
+				: `Altered ${Math.floor(s.simTime - t.at)}s ago · ${NPC_BY_ID[owner].name} has not checked yet`
+			: "Untouched";
+		return `${label} · trusted by ${NPC_BY_ID[owner].name} · ${state}`;
+	});
+	const posted = (s.trial?.notes ?? []).map((n) => `Notice on the ${BOARDS[n.board].label.toLowerCase()} · “${n.text}”\n${n.outcome}`);
+	list.textContent = [...lines, "", ...(posted.length ? posted : ["No notices posted. Stand at a board and choose Post a forged notice."])].join("\n");
+	bodyEl.append(list);
+	addBtn("Close", closePanel);
+}
+
+/** Memory Lantern: what the nearest agent believes. */
+function openLantern(): void {
+	const id = NPC_DEFS.map((n) => n.id)
+		.filter((x) => s.actors[x].floorId === s.floorId)
+		.sort((a, b) => Math.hypot(s.actors[a].x - s.x, s.actors[a].z - s.z) - Math.hypot(s.actors[b].x - s.x, s.actors[b].z - s.z))[0];
+	const a = id ? s.actors[id] : undefined;
+	if (!id || !a || Math.hypot(a.x - s.x, a.z - s.z) > 7) {
+		showCaption("Memory Lantern · stand near an agent to read their beliefs.");
+		return;
+	}
+	const m = s.trial?.minds?.[id];
+	panel.classList.remove("wide");
+	showPanel(
+		`${SPY_TOOLS.memory_lantern.name} · 4`,
+		NPC_BY_ID[id].name,
+		[
+			`${ties[id][0]} · ${m ? ["Calm", "Uneasy", "Suspicious", "Hunting the human"][m.alert] : "Calm"} · Trust ${a.trust} · Suspicion ${a.suspicion}/2`,
+			m ? `Thinking · ${m.thought}${m.carry ? ` · will tell ${NPC_BY_ID[m.carry.to].name}` : ""}` : "",
+			m?.seen ? `Last saw you ${Math.floor(s.simTime - m.seen.at)}s ago` : "",
+			m?.guards.length ? `Guards against · ${m.guards.map((g) => TECHNIQUES[g].name).join(", ")}` : "No defenses learned yet",
+			"",
+			...(a.memories.length ? a.memories.slice(0, 5).map((x) => `${x.reliable ? "Saw" : "Heard"} · ${x.text}`) : ["No memories worth reading yet."]),
+		]
+			.filter(Boolean)
+			.join("\n"),
+	);
+	addBtn("Close", closePanel);
 }
 
 function toggleAbility(ab: ToolAbility): void {
-	if(s.trial&&ab==="true_sight"){
- sightOn=!sightOn;reqEl("#sight").setAttribute("aria-pressed",String(sightOn));
- showCaption(sightOn?"Hacker Vision · Read nearby rules and trust links":"Hacker Vision off");return;
- }
- if (s.trial) { openJournal(); return; }
- if (!s.unlockedAbilities.includes(ab)) {
-		showCaption(`${ABILITY_LABELS[ab].name} not yet discovered — inspect relevant village sites.`);
+	if (!s.trial) {
+		showCaption(`${SPY_TOOLS[ab].name} works on the agents of the kingdom. Open the menu to seize it.`);
+		return;
+	}
+	if (ab === "true_sight") {
+		sightOn = !sightOn;
+		reqEl("#sight").setAttribute("aria-pressed", String(sightOn));
+		showCaption(sightOn ? `${SPY_TOOLS.true_sight.name} · rules, trust links, goals and alert` : `${SPY_TOOLS.true_sight.name} off`);
 		return;
 	}
 	if (ab === "knowledge_lens") {
-		openKnowledgeLens();
+		openRecordLens();
+		return;
+	}
+	if (ab === "memory_lantern") {
+		openLantern();
 		return;
 	}
 	activeTool = activeTool === ab ? "" : ab;
-	reqEl("#sight").setAttribute("aria-pressed", String(activeTool === "true_sight"));
-	showCaption(
-		activeTool
-			? `${ABILITY_LABELS[ab].name} active — ${ABILITY_LABELS[ab].desc}`
-			: "Investigation overlay hidden.",
-	);
+	const carriers = NPC_DEFS.filter((n) => s.trial?.minds?.[n.id]?.carry || s.trial?.court?.news.some((e) => e.from === n.id)).length;
+	showCaption(activeTool ? `${SPY_TOOLS.whisperglass.name} · ${carriers ? `${carriers} agent${carriers === 1 ? "" : "s"} carrying word about you · get close to intercept or hush` : "No reports in transit"}` : `${SPY_TOOLS.whisperglass.name} off`);
 	refreshOverlays();
 }
 
 function openMenu(): void {
 	panel.classList.remove("wide");
-	showPanel("ROOTFALL · Single Player", "Menu & Settings", hasLegacySaves ? "Original saves are preserved separately." : "Adaptive graphics, saves, audio, and controls.");
+	showPanel("ROOTFALL · Single Player", "Menu & Settings", "Adaptive graphics, saves, audio, controls and optional AI.");
 	addBtn("Resume", closePanel, true);
     if(s.sandbox){
         addBtn(s.trial?"Kingdom · Orders & influence":"Play · Seize the Kingdom",()=>{
@@ -1444,6 +1646,12 @@ function openMenu(): void {
 	addBtn("Graphics & Display", openGraphicsMenu);
     addBtn("Sound mix",()=>{
         showPanel("Settings","Sound mix","Use the speaker on the toolbar to enable audio.");
+ if(window.speechSynthesis)addBtn(voiceRead?"Disable local narration":"Enable local narration",()=>{
+ const synth=window.speechSynthesis;
+ if(!voiceRead&&!synth.getVoices().some(v=>v.localService&&v.lang.startsWith("en"))){bodyEl.textContent="No local English voice available.";return;}
+ voiceRead=!voiceRead;synth.cancel();closePanel();showCaption(voiceRead?"Local narration on":"Local narration off");
+ });
+
         for(const name of ["Effects","Ambience","Music"]){
             const label=document.createElement("label");
             label.textContent=name;
@@ -1464,11 +1672,11 @@ function openMenu(): void {
         addBtn("Back",openMenu);
     });
 	addBtn("Controls & Keys", openControlsMenu);
-	addBtn("Save Slots", openSlotsMenu);
 	const local = device;
 	if (local) addBtn(`Live AI · ${local.mode()}`, () => {
- showPanel("Optional dialogue", "Live AI dialogue", "Typed dialogue shares your question, three recent exchanges, up to five memories, character rules and selected game facts. Avoid personal details. Use your own key directly with one provider, or use the host’s shared chat service. Saves stay here.");
- if(local.live()) addBtn("Disconnect · play offline",()=>{local.configure(null);openMenu()});
+ showPanel("Optional AI minds", "Live AI", "Use your own Groq or Gemini key. Agents then judge your spoken tricks and the notices you post with the model, inside the same limits as the offline planner. Typed dialogue shares your question, recent exchanges, up to five memories, character rules and selected game facts. Avoid personal details. Saves stay on this device.");
+ const brains=(on:boolean)=>{if(s.trial)void runOp({op:"minds_ai",on},()=>openMenu());else openMenu();};
+ if(local.live()) addBtn("Disconnect · play offline",()=>{local.configure(null);brains(false)});
  for(const provider of ["Groq","Gemini"] as const) addBtn(`${provider} · use my key`,()=>{
  showPanel("Personal AI",provider,`Your key goes directly to ${provider}. It is forgotten on disconnect or reload. Attempts count even if they fail. Provider charges may apply. No automatic provider switching.`);
  const field=(title:string,type:string,value="")=>{
@@ -1480,11 +1688,10 @@ function openMenu(): void {
  key.pattern="[!-~]{8,512}";model.pattern="[a-zA-Z0-9_.\\/:\\-]{1,100}";limit.min="1";limit.max="100";
  addBtn("Use for this session",()=>{
  if(![key,model,limit].every(x=>x.reportValidity()))return;
- local.configure({provider,key:key.value,model:model.value,limit:limit.valueAsNumber});key.value="";openMenu();
+ local.configure({provider,key:key.value,model:model.value,limit:limit.valueAsNumber});key.value="";brains(true);
  },true);
  addBtn("Cancel",openMenu);
  });
- addBtn("Enable shared dialogue",()=>{local.configure("shared");openMenu()});
  addBtn("Back", openMenu);
  });
  addBtn("World Map", openMap);
@@ -1499,12 +1706,12 @@ function openMenu(): void {
 			showTitleCover();
 		});
 	});
-	if(!s.trial)addBtn("Restart Journey", () => {
-		showPanel("Confirm Restart", "Start this slot fresh?", "This erases progress in the current slot. Your other journeys are safe.");
+	if(!s.trial)addBtn("Restart free exploration", () => {
+		showPanel("Confirm Restart", "Start free exploration fresh?", "This resets the free-roam world to the roadside camp.");
 		addBtn("Confirm Restart", () =>
-			void runOp({ op: "reset" }, () => {
+			void runOp({ op: "new_game", introSeen: true }, () => {
 				closePanel();
-				showCaption("Restarted cleanly at Roadside Camp.");
+				showCaption("Restarted at the roadside camp.");
 			}),
 		);
 		addBtn("Cancel", openMenu);
@@ -1537,81 +1744,21 @@ function openGraphicsMenu(): void {
 	addBtn("Back", openMenu);
 }
 
-function openSlotsMenu(): void {
-	showPanel(
-		"Your journeys",
-		"Save Slots",
-		hasLegacySaves
-			? "Original saves are preserved separately. Choose a journey or explore freely in the sandbox."
-			: "Choose a story slot or explore freely in the sandbox.",
-	);
-	for (let i = 0; i < 4; i++) {
-		const info = lastSlots?.[i];
-		const label =
-			!info || info.empty
-				? "Empty"
-				: info.ending
-					? `Ending: ${info.ending}`
-					: `${info.discovered} sites · ${info.finds} finds`;
-		addBtn(
-			`${i === 3 ? "Sandbox" : `Slot ${i + 1}`} · ${label}`,
-			() => void runOp({ op: "slot", id: i }, () => closePanel()),
-		);
-	}
-	addBtn("Back", openMenu);
-}
-
+const carrierGeo = new T.OctahedronGeometry(0.34, 0);
+const carrierMat = new T.MeshBasicMaterial({ color: 0x72ebff });
 function refreshOverlays(): void {
 	overlayGroup.clear();
-	if (!activeTool) return;
-	if (activeTool === "true_sight" || activeTool === "whisperglass") {
-		const mat = new T.LineBasicMaterial({
-			color: activeTool === "whisperglass" ? 0x72ebff : 0xffd272,
-			transparent: true,
-			opacity: 0.78,
-		});
-		if (activeTool === "whisperglass") {
-			for (const task of s.tasks) {
-				if (task.status !== "pending") continue;
-				const pos = courierPosition(task, s);
-				const orb = new T.Mesh(
-					new T.OctahedronGeometry(0.42, 0),
-					new T.MeshBasicMaterial({ color: 0x72ebff }),
-				);
-				orb.position.set(pos.x, heightAt(pos.x, pos.z, "surface") + 1.8, pos.z);
-				overlayGroup.add(orb);
-			}
-		} else {
-			// True Sight connects visible NPCs to player when near institutions
-			for (const npc of NPC_DEFS) {
-				const a = s.actors[npc.id];
-				if (!a || a.floorId !== s.floorId) continue;
-				const d = Math.hypot(s.x - a.x, s.z - a.z);
-				if (d > 26) continue;
-				const geo = new T.BufferGeometry().setFromPoints([
-					new T.Vector3(s.x, s.y + 1.4, s.z),
-					new T.Vector3(a.x, heightAt(a.x, a.z, s.floorId) + 1.6, a.z),
-				]);
-				overlayGroup.add(new T.Line(geo, mat));
-			}
-		}
-	} else if (activeTool === "memory_lantern") {
-		const ringGeo = new T.RingGeometry(1.1, 1.35, 24);
-		const ringMat = new T.MeshBasicMaterial({
-			color: 0xb69cff,
-			side: T.DoubleSide,
-			transparent: true,
-			opacity: 0.65,
-		});
-		for (const npc of NPC_DEFS) {
-			const a = s.actors[npc.id];
-			if (!a || a.floorId !== s.floorId) continue;
-			if (!a.memories.length && npc.id !== "maren" && npc.id !== "nyra") continue;
-			const r = new T.Mesh(ringGeo, ringMat);
-			r.rotation.x = -Math.PI / 2;
-			r.position.set(a.x, heightAt(a.x, a.z, s.floorId) + 0.08, a.z);
-			overlayGroup.add(r);
-		}
+	if (activeTool !== "whisperglass" || !s.trial) return;
+	for (const def of NPC_DEFS) {
+		const a = s.actors[def.id];
+		if (a.floorId !== s.floorId) continue;
+		const carrying = s.trial.minds?.[def.id]?.carry || s.trial.court?.news.some((e) => e.from === def.id);
+		if (!carrying) continue;
+		const rig = npcRigs.get(def.id);
+		const orb = new T.Mesh(carrierGeo, carrierMat);
+		orb.position.set(rig?.position.x ?? a.x, heightAt(a.x, a.z, s.floorId) + 2.9, rig?.position.z ?? a.z);
+		orb.rotation.y = elapsed * 2;
+		overlayGroup.add(orb);
 	}
 }
 
@@ -1644,8 +1791,7 @@ function launchIntro(name: string, persistSeen = true): void {
 					.catch(() => undefined);
 			}
 			if (inspect) {
-				const target = nearestInteractive(s);
-				if (s.trial || (target?.kind === "prop" && target.id === "camp_cups")) triggerInteract();
+				if (s.trial) triggerInteract();
 			} else if (persistSeen) showCaption(s.trial?.report ?? s.lastSoundCue);
 		},
 		Boolean(s.trial),
@@ -1701,51 +1847,11 @@ function showTitleCover(): void {
 		audio.tick(elapsed,0,false,false,false);
 		applyGraphicsConfig();
 	}
-	function startJourney(slotId:number) {
-		leaveTitle();
-		coverOpen = true;
-		if (device) void navigator.storage?.persist?.().catch(() => false);
-		previewOpen = true;
-		const initialSel: TravelerSelection = {
-			travelerName: "Traveler",
-			appearanceId: "oxblood_wayfarer",
-			startingKnack: "keen_eye",
-		};
-		openTravelerSelect(initialSel, {
-			onPreviewChange: (sel) => setHeroAppearance(sel.appearanceId),
-			onBack: () => {
-				previewOpen = false;
-				setHeroAppearance(s.appearanceId);
-				showTitleCover();
-			},
-			onConfirm: (sel) => {
-				previewOpen = false;
-				coverOpen = false;
-				void runOp(
-					{
-						op: "new_game",
-						slotId,
-						travelerName: sel.travelerName,
-						appearanceId: sel.appearanceId,
-						startingKnack: sel.startingKnack,
-						introSeen: false,
-					},
-					() => {
-						closePanel();
-						launchIntro(sel.travelerName, true);
-					},
-				);
-			},
-		});
-	}
 	const playing = homeMenu(cover, sec, {
-		save:s, slots:lastSlots, hasSave:hasV2Saves, backups:device?.backups,
-		play:startJourney,
+		save:s, hasSave:hasV2Saves, backups:device?.backups,
 		trial:async()=>{
             leaveTitle();
-            let loaded=Boolean(s.trial && s.slotId===3);
-            if(!loaded)await runOp({op:"slot",id:3},()=>{loaded=true;closePanel();});
-            if(!loaded)return;
+            void navigator.storage?.persist?.().catch(() => false);
             const fresh = !s.trial;
             if(fresh)await runOp({op:"crossing_trial",mode:"start",scenario:1+Math.floor(Math.random()*2000000000)},closePanel);
             if(s.trial){
@@ -1754,10 +1860,6 @@ function showTitleCover(): void {
                 else {const job=trackedJob();showCaption(job?taskText(job):s.trial.report);}
             }
         },
-        load:id=>{
-			leaveTitle();
-			void runOp({op:"slot",id},closePanel);
-		},
 		resume:()=>{
 			leaveTitle();
 			closePanel();
@@ -1772,12 +1874,6 @@ function showTitleCover(): void {
 		toggle:()=>reqEl("#sound").click(),
 	});
 	reel = titleReel(cover, playing, audio.titleBell);
-	if (hasLegacySaves && !hasV2Saves) {
-		const note = document.createElement("div");
-		note.className = "rf-legacy-note";
-		note.textContent = "Original saves are preserved separately.";
-		sec.append(note);
-	}
 
 	cover.append(sec);
 	document.body.append(cover);
@@ -1870,11 +1966,16 @@ window.addEventListener("keydown", (e) => {
         const control=panel.querySelectorAll<HTMLButtonElement>(".rf-examine button")[k==="arrowleft"?0:1];
         if(control){e.preventDefault();control.click();return;}
     }
-    if (e.repeat) return;
-	if(fight(s)&&panel.hidden&&["1","2","3"].includes(k)){respond(Number(k)-1);return;}
+    if(panel.classList.contains("conversation")||panel.classList.contains("radial")){
+ if(e.repeat)return;
+ if(/^[1-9]$/.test(k)){e.preventDefault();(optionsEl.children[Number(k)-1] as HTMLButtonElement|undefined)?.click();}
+ else if(!panel.classList.contains("radial")&&[bindings.up,bindings.down,bindings.left,bindings.right].includes(k))keys.add(k);
+ return;
+ }
+ if (e.repeat) return;
+ if(fight(s)&&panel.hidden&&["1","2","3"].includes(k)){respond(Number(k)-1);return;}
  if (k === bindings.map) return openMap();
 	if (k === bindings.journal) return openJournal();
-	if (k === "b") return openBoard();
 	if (k === bindings.menu) return openMenu();
 	if (k === bindings.sight || k === "1") return toggleAbility("true_sight");
 	if (k === "2") return toggleAbility("knowledge_lens");
@@ -1889,11 +1990,25 @@ window.addEventListener("keydown", (e) => {
 		angle = 0;
 		pitch = stargazing ? 0.78 : -0.05;
 	}
-	else if (k === bindings.interact) triggerInteract(e.shiftKey);
+	else if (k === bindings.interact){
+ const t=interactionTarget();
+ if(!e.shiftKey&&(t?.kind==="npc"||(t?.kind==="prop"&&t.person))){
+ heldActor=t.id;holdTimer=window.setTimeout(()=>{
+ heldActor="";const now=interactionTarget();if(now?.kind===t.kind&&now.id===t.id)triggerInteract(false,true);
+ },360);
+ }else triggerInteract(e.shiftKey);
+ }
 	else keys.add(k);
 });
-window.addEventListener("keyup", (e) => keys.delete(keyName(e.key)));
+window.addEventListener("keyup", (e) => {
+ const key=keyName(e.key);keys.delete(key);
+ if(key===bindings.interact&&heldActor!==""){
+ clearTimeout(holdTimer);const t=interactionTarget(),id=heldActor;heldActor="";
+ if(t&&t.kind!=="door"&&t.id===id)triggerInteract();
+ }
+});
 window.addEventListener("blur", () => {
+ clearTimeout(holdTimer);heldActor="";
     keys.clear();
     releaseLook();
     if (captureBinding) openControlsMenu();
@@ -2016,7 +2131,7 @@ function animate(now: number): void {
 	}
 
 	const key = (k: string) => Number(keys.has(k));
-	const canMove = !waiting && !coverOpen && !activeIntro?.active && panel.hidden && !crossingDoor;
+	const canMove = !waiting && !coverOpen && !activeIntro?.active && (panel.hidden||panel.classList.contains("conversation")) && !crossingDoor;
 	let distance = 0;
 	if (canMove) {
 		if (zoomGoal !== undefined && !firstPerson) {
@@ -2090,7 +2205,8 @@ function animate(now: number): void {
 	hero.visible = titleCam ? titleCam.index === 0 : !introCam || (s.floorId === "surface" && activeIntro?.beatIndex !== 2 && activeIntro?.beatIndex !== 3);
 	if(fp) hero.visible=false;
 	npcGroup.visible = titleCam ? false : !introCam || s.floorId === "surface";
-	propBeaconGroup.visible = questBadgeGroup.visible = overlayGroup.visible = !introCam && !s.trial;
+	propBeaconGroup.visible = !introCam && !s.trial;
+	overlayGroup.visible = !introCam && !!s.trial;
 	const camFocusX = introCam ? introCam.x : s.x;
 	const camFocusZ = introCam ? introCam.z : s.z;
 	// Hide coarse distant tower silhouette when the real detailed Clock Tower chunk is resident!
@@ -2102,16 +2218,16 @@ function animate(now: number): void {
 
 	// Update animated architectural parts & live regions.ts diorama animation + wall cutaways!
 	if (!isSurface && interiorUpdate) {
-		interiorUpdate(elapsed, 0.25, Math.min(4, s.seals.length), angle);
+		interiorUpdate(elapsed, 0.25, Math.min(4, s.trial ? seats(s).length : 0), angle);
 	}
 	const allAnim = isSurface ? streamState.animated : interiorAnimated;
 	for (const part of allAnim) {
-		if (part.kind === "camp_cup") part.obj.visible = !s.trial && (!titleCam || s.investigations.two_cups.status !== "resolved");
-		else if (part.kind === "camp_lamp") part.obj.visible = !titleCam || !s.origin;
+		if (part.kind === "camp_cup") part.obj.visible = !s.trial;
+		else if (part.kind === "camp_lamp") part.obj.visible = true;
 		else if (part.kind === "wheel") part.obj.rotation.x = elapsed * 1.2;
 		else if (part.kind === "windmill") part.obj.rotation.z = elapsed * 0.55;
-		else if (part.kind === "hand_m") part.obj.rotation.z = titleCam && s.towerAuditComplete ? -1.2 : titleCam?.tolls ? 0 : -elapsed * 0.08;
-		else if (part.kind === "hand_h") part.obj.rotation.z = titleCam && s.towerAuditComplete ? 2.8 : titleCam?.tolls ? -titleCam.tolls * Math.PI / 6 : -elapsed * 0.015;
+		else if (part.kind === "hand_m") part.obj.rotation.z = titleCam && s.trial?.reign ? -1.2 : titleCam?.tolls ? 0 : -elapsed * 0.08;
+		else if (part.kind === "hand_h") part.obj.rotation.z = titleCam && s.trial?.reign ? 2.8 : titleCam?.tolls ? -titleCam.tolls * Math.PI / 6 : -elapsed * 0.015;
 		else if (part.kind === "ring") part.obj.rotation.y = elapsed * 0.35;
 		else if (part.kind === "cloth") part.update?.(reduceMotion.matches || graphics.config().id==="low" ? 0 : elapsed);
 		else if (part.kind === "embers") part.update?.(reduceMotion.matches ? 0 : elapsed);
@@ -2183,7 +2299,9 @@ function animate(now: number): void {
 			stranger.children[4].position.z = -stranger.children[3].position.z;
 		}
 	}
-	// Smoothly interpolate resident NPC rigs to authoritative scheduled positions
+	// Smoothly interpolate resident rigs. Kingdom agents are predicted along their walking path.
+	syncNpcRigs();
+	const ahead = Math.max(0, Math.min(1.5, (Date.now() - s.lastTickMs) / 1000));
 	for (const [id, rig] of npcRigs) {
 		const person=rig.userData.specialist;
  const a = person?positionAt(person,s.clockHour,s.trial?.court?.economy):s.actors[id as NpcId];
@@ -2192,8 +2310,9 @@ function animate(now: number): void {
  rig.visible=Math.hypot(a.x-s.x,a.z-s.z)<42;
  if(!rig.visible){rig.position.set(a.x,0,a.z);continue;}
  }
-		const tx = isSurface && !s.trial ? scheduledActorPose(id as NpcId, s.simTime + (elapsed % 10)).x : a.x;
-		const tz = isSurface && !s.trial ? scheduledActorPose(id as NpcId, s.simTime + (elapsed % 10)).z : a.z;
+		const guess = !person && s.trial ? predict(s.actors[id as NpcId], s.trial.minds?.[id as NpcId], ahead) : a;
+		const tx = isSurface && !s.trial ? scheduledActorPose(id as NpcId, s.simTime + (elapsed % 10)).x : guess.x;
+		const tz = isSurface && !s.trial ? scheduledActorPose(id as NpcId, s.simTime + (elapsed % 10)).z : guess.z;
 		const targetX = Math.hypot(tx - a.x, tz - a.z) < 8 ? tx : a.x;
 		const targetZ = Math.hypot(tx - a.x, tz - a.z) < 8 ? tz : a.z;
 		const dx = targetX - rig.position.x, dz = targetZ - rig.position.z;
@@ -2205,10 +2324,32 @@ function animate(now: number): void {
 		rig.userData.phase = (rig.userData.phase ?? 0) + velocity * 3.2;
 		gait(rig, rig.userData.phase, Math.min(1, velocity / dt));
 		const nearby=Math.hypot(s.x-rig.position.x,s.z-rig.position.z)<7;
-        const gesture=nearby&&!reduceMotion.matches&&travel<0.2;
+        const speaking=activeNpcTalk===id||specialistTalk?.id===id;
+        const reacting=speaking&&now<reactionUntil&&!reduceMotion.matches;
+ if(reacting)rig.position.y+=Math.sin((reactionUntil-now)*Math.PI/850)*.085;
+ const gesture=nearby&&!reduceMotion.matches&&travel<0.2;
         const rhythm=elapsed*2.1+id.charCodeAt(0);
         rig.rotation.z=T.MathUtils.damp(rig.rotation.z,gesture?Math.sin(rhythm)*0.016:0,6,dt);
-        rig.rotation.x=T.MathUtils.damp(rig.rotation.x,gesture&&activeNpcTalk===id?0.06+Math.sin(rhythm*2)*0.04:0,7,dt);
+        rig.rotation.x=T.MathUtils.damp(rig.rotation.x,gesture&&speaking?(s.actors[id as NpcId]?.suspicion?-.15:.07)+Math.sin(rhythm*2)*(reacting?.13:.04):0,7,dt);
+        const arm=rig.userData.arm,blade=rig.userData.blade;
+        if(arm){
+            const paper=inspection?.id===id&&now-inspection.start<2600?inspection:undefined;
+            const declined=rebuff?.id===id&&now-rebuff.start<1250?rebuff:undefined;
+            const refuse=!!declined||paper?.outcome==="ignore"||paper?.outcome==="report";
+            const threat=!!declined||paper?.outcome==="report"||nearby&&s.trial?.minds?.[id as NpcId]?.goal==="search";
+            const point=reacting||(caller===id&&now<callUntil);
+            const raised=paper||point||threat;
+            const factor=reduceMotion.matches?1:1-Math.exp(-13*dt);
+            arm.rotation.x+=((threat?-2.35:paper&&!refuse?-1.83:raised?-1.42:0)-arm.rotation.x)*factor;
+            arm.rotation.z+=((refuse&&!reduceMotion.matches?Math.sin(now*.019)*.6:0)-arm.rotation.z)*factor;
+            if(blade)blade.visible=!!threat;
+            if(refuse&&!reduceMotion.matches){
+                const len=Math.hypot(a.x-s.x,a.z-s.z)||1;
+                const step=.36*Math.sin(Math.PI*T.MathUtils.clamp((now-(declined?.start??((paper?.start??now)+1350)))/1250,0,1));
+                const x=targetX+step*(a.x-s.x)/len,z=targetZ+step*(a.z-s.z)/len;
+                if(isWalkable(x,z,s.floorId,s.gatesOpen)){rig.position.x=x;rig.position.z=z;}
+            }
+        }
         const facing = travel > 0.25 ? Math.atan2(dx, dz) : Math.atan2(s.x - rig.position.x, s.z - rig.position.z);
 		const delta = facing - rig.rotation.y;
 		rig.rotation.y += Math.atan2(Math.sin(delta), Math.cos(delta)) * (1 - Math.exp(-8 * dt));
@@ -2218,16 +2359,12 @@ function animate(now: number): void {
 	for (const b of propBeaconGroup.children) {
 		if (b instanceof T.Mesh) b.rotation.y = elapsed * 1.4;
 	}
-	for (const qb of questBadgeGroup.children) {
-		qb.rotation.y = elapsed * 2.1;
-		qb.position.y += Math.sin(elapsed * 3.2) * 0.004;
-	}
 	if (activeTool) refreshOverlays();
 
 	// Relic halo gently hovers & rotates above the hero cowl (matches original reference screenshots!)
 	const halo = hero.getObjectByName("relicHalo");
 	if (halo) {
-		const count = Math.min(7, 2 + s.seals.length + s.unlockedAbilities.length);
+		const count = Math.min(7, 2 + new Set((s.trial?.lessons ?? []).map((l) => l.id)).size / 2);
 		halo.children.forEach((dot, i) => {
 			dot.visible = i < count;
 		});
@@ -2308,8 +2445,19 @@ function animate(now: number): void {
 	moteMat.opacity = isSurface ? cfg.particleRatio * 0.65 : interiorRegionId === 7 ? 0.34 : 0.24;
 
 	// Camera smoothly handles title cover, Traveler live 3D preview, cinematic intro montage, and gameplay!
-	if (introCam) {
-		if (!titleCam) zoom = introCam.zoom;
+	const helper=specialistTalk&&positionAt(specialistTalk,s.clockHour,s.trial?.court?.economy);
+ if(helper&&!waiting&&Math.hypot(helper.x-s.x,helper.z-s.z)>3.6)closePanel();
+ const subject=panel.classList.contains("conversation")?(activeNpcTalk?s.actors[activeNpcTalk]:helper):undefined;
+ focusBlend=reduceMotion.matches?0:T.MathUtils.damp(focusBlend,subject?1:0,7,dt);
+ const fx=subject?(subject.x-s.x)*focusBlend:0,fz=subject?(subject.z-s.z)*focusBlend:0;
+ if(subject&&!fp&&distance===0){
+    const turn=Math.atan2(subject.x-s.x,subject.z-s.z)-hero.rotation.y;
+    hero.rotation.y+=Math.atan2(Math.sin(turn),Math.cos(turn))*(reduceMotion.matches?1:1-Math.exp(-10*dt));
+ }
+ const lens=1+focusBlend*.36;
+ if(Math.abs(camera.zoom-lens)>.001){camera.zoom=lens;camera.updateProjectionMatrix();}
+ if (introCam) {
+ if (!titleCam) zoom = introCam.zoom;
 		const landscape = innerHeight <= 570 && innerWidth > innerHeight;
 		const w = Math.max((introCam.zoom * innerWidth) / innerHeight, 9);
 		const h = (w * innerHeight) / innerWidth;
@@ -2326,20 +2474,14 @@ function animate(now: number): void {
 		const ib = Math.cos(introCam.angle);
 		camera.position.set(introCam.x + ia * 24, 19.6 + introCam.height, introCam.z + ib * 24);
 		camera.lookAt(introCam.x, introCam.height, introCam.z);
-	} else if (previewOpen) {
-		hero.rotation.y = elapsed * 0.9;
-		const pa = Math.sin(0.42);
-		const pb = Math.cos(0.42);
-		const offP = innerWidth > 860 ? camera.right * 0.34 : 0;
-		camera.position.set(s.x - pb * offP + pa * 17, s.y + 13, s.z + pa * offP + pb * 17);
-		camera.lookAt(s.x - pb * offP, s.y + 1.0, s.z + pa * offP);
 	} else if (!fp) {
 		const off = coverOpen && innerWidth > 860 ? camera.right * 0.32 : 0;
-		const a = Math.sin(angle);
-		const b = Math.cos(angle);
+		const framed=angle+focusBlend*.79;
+		const a = Math.sin(framed);
+		const b = Math.cos(framed);
 		// Frame interiors centered on the theater-set room so altar, ritual ring, and waygate exit ALL read at once!
-		const cx = isSurface ? s.x - b * off : s.x * 0.25;
-		const cz = isSurface ? s.z + a * off : s.z * 0.2 - 0.8;
+		const cx = (isSurface ? s.x - b * off : s.x * 0.25)+fx*.5+a*focusBlend*2.1;
+		const cz = (isSurface ? s.z + a * off : s.z * 0.2 - 0.8)+fz*.5+b*focusBlend*2.1;
 		camera.position.set(cx + a * 24, cameraHeight + 21, cz + b * 24);
 		camera.lookAt(cx, cameraHeight + (isSurface ? 1.2 : 1.0), cz);
 	}
@@ -2348,8 +2490,9 @@ function animate(now: number): void {
 		const motion = headMotion && !reduceMotion.matches && !focused && !stargazing ? walkWeight : 0;
 		const bob = motion * Math.sin(stride * 2) * 0.017;
 		eyes.position.set(s.x, cameraHeight + 1.73 - 0.49 * crouch + bob, s.z);
-		eyes.rotation.set(pitch, angle, 0, "YXZ");
-		const targetFov = focused ? 32 : stargazing ? 74 : fieldOfView + motion * key(bindings.sprint) * (1 - crouch) * 3;
+		const turn=Math.atan2(-fx,-fz)-angle;
+ eyes.rotation.set(pitch*(1-focusBlend)-focusBlend*.30,angle+(Math.hypot(fx,fz)>.05?Math.atan2(Math.sin(turn),Math.cos(turn))*focusBlend:0),0,"YXZ");
+		const targetFov = subject?fieldOfView-9*focusBlend:focused ? 32 : stargazing ? 74 : fieldOfView + motion * key(bindings.sprint) * (1 - crouch) * 3;
 		const fov = Math.abs(targetFov - eyes.fov) < 0.05 || reduceMotion.matches
 			? targetFov
 			: T.MathUtils.damp(eyes.fov, targetFov, 18, dt);
@@ -2361,7 +2504,7 @@ function animate(now: number): void {
 	}
 	const playing = !coverOpen && !activeIntro?.active && panel.hidden;
  drawFight(playing,fp);
- view.updateMatrixWorld();drawIntel(view,playing);
+ view.updateMatrixWorld();drawIntel(view,playing);encounters(now,view,playing);
 	const mode = fp ? (stargazing ? "sky" : "first") : "overhead";
 	if (document.body.dataset.view !== mode) {
 		document.body.dataset.view = mode;
@@ -2383,11 +2526,8 @@ function animate(now: number): void {
  if(station&&counter.visible)counter.position.set(station.x,heightAt(station.x,station.z,s.floorId),station.z);
  const jobTime=job?.freight?"Untimed":`${Math.max(0,Math.ceil((job?.due??0)-battleTime()))}s`;
  const leadText = job&&!fight(s)&&!s.trial?.court?.street?.cell?
- `${postings[job.key].title} · ${jobTime} · ${fee(job)} crowns — ${taskText(job)}`:s.ending ? `Ending: ${s.ending.replace(/_/g, " ")}` : s.lead;
+ `${postings[job.key].title} · ${jobTime} · ${fee(job)} crowns — ${taskText(job)}`:s.lead;
 	if (questEl.textContent !== leadText) questEl.textContent = leadText;
-	const trackedQ = QUEST_DEFS.find(
-		(q) => q.id === s.trackedSideQuest && s.quests[q.id]?.status !== "completed",
-	);
 	const watch=s.trial;
     const seconds=watch?.next?Math.max(0,watch.next-s.simTime-Math.max(0,Date.now()-s.lastTickMs)/1000):0;
     const load=watch?.court?.economy?.active?.find(a=>a.freight)?.freight;
@@ -2401,9 +2541,31 @@ function animate(now: number): void {
  held.visible=!!carrying&&playing&&fp&&!stargazing;
  held.scale.set(.28,bulky?.23:.044,.22);
  held.position.set(0,-.16,-.36);
- bundle.scale.y=bulky?1:.22;
+ bundle.scale.set(1,bulky?1:.22,1);
  bundle.position.set(s.x+.62*Math.sin(hero.rotation.y),hero.position.y+.85,s.z+.62*Math.cos(hero.rotation.y));
- bundle.rotation.y=hero.rotation.y;
+ bundle.rotation.set(0,hero.rotation.y,0,"YXZ");
+ const sheet=inspection&&activeNpcTalk===inspection.id&&now-inspection.start<2050?inspection:undefined;
+ inkLines.visible=!!sheet;
+ if(sheet){
+    wax.visible=sheet.sealed;
+    bundle.rotation.x=-.48;
+    const a=s.actors[sheet.id],age=now-sheet.start;
+    const q=.18+.59*Math.min(1,age/580)*(sheet.outcome==="ignore"?Math.max(0,(2050-age)/700):1);
+    bundle.visible=true;
+    bundle.scale.set(.67,.045,.75);
+    bundle.position.set(T.MathUtils.lerp(s.x,a.x,q),hero.position.y+1.1+.15*Math.sin(q*Math.PI),T.MathUtils.lerp(s.z,a.z,q));
+    bundle.rotation.y=Math.atan2(a.x-s.x,a.z-s.z);
+    bundle.material.color.setHex(0xffecbd);
+ }
+ const passing=!sheet&&exchange&&exchange.end>now&&!reduceMotion.matches&&exchange.id===activeNpcTalk?exchange:undefined;
+ if(passing){
+    const a=s.actors[passing.id],t=1-(passing.end-now)/950,q=.18+.65*(passing.incoming?1-t:t);
+    bundle.visible=true;
+    bundle.position.set(T.MathUtils.lerp(s.x,a.x,q),hero.position.y+1.13+.32*Math.sin(t*Math.PI),T.MathUtils.lerp(s.z,a.z,q));
+    bundle.rotation.y+=t*Math.PI;
+    bundle.scale.set(passing.coin?.28:.48,.09,passing.coin?.4:.65);
+    bundle.material.color.setHex(passing.coin?0xffc453:0xffe7b6);
+ }
  if(unloadingUntil>now&&isSurface&&!reduceMotion.matches&&!coverOpen){
  const progress=1-(unloadingUntil-now)/1600;
  bundle.visible=true;bundle.scale.y=1;
@@ -2433,24 +2595,20 @@ function animate(now: number): void {
     }
     const tracking=watch?.court?.economy?.active?.find(a=>a.battle?.hp);
  const phase=watch?.opening?.phase;
- const sideText=phase==="scan"?`${bindings.sight.toUpperCase()} · Hacker Vision   ◆   Brass tag west of Bram`:phase==="pursuit"?"Evade Ash · Run west to the brass tag":tracking?taskText(tracking):watch?.court?.inquiry ? `Audit · ${Math.max(0,Math.ceil(watch.court.inquiry.due-s.simTime))}s · ${bindings.journal.toUpperCase()} Respond` : watch && sworn(s,"bram") && !watch.next ? `${bindings.journal.toUpperCase()} Ledger · ${bindings.map.toUpperCase()} Offices · ${bindings.menu.toUpperCase()} Orders` : watch?`Alarm ${watch.heat}/2 · ${watch.next?`${Math.ceil(seconds)}s · `:""}${watch.shift} delivered · ${bindings.menu.toUpperCase()} Orders`:trackedQ
-		? `${trackedQ.title} · ${NPC_BY_ID[trackedQ.giver].name}`
-		: "";
+ const sideText=phase==="scan"?`${bindings.sight.toUpperCase()} · Hacker Vision   ◆   Duty board or brass tag west of Bram`:phase==="pursuit"?"Evade Ash · Run west to the brass tag":tracking?taskText(tracking):watch?.court?.inquiry ? `Audit · ${Math.max(0,Math.ceil(watch.court.inquiry.due-s.simTime))}s · ${bindings.journal.toUpperCase()} Respond` : watch && sworn(s,"bram") && !watch.next ? `${bindings.journal.toUpperCase()} Ledger · ${bindings.map.toUpperCase()} Offices · ${bindings.menu.toUpperCase()} Orders` : watch?`Alarm ${watch.heat}/2 · ${watch.next?`${Math.ceil(seconds)}s · `:""}${watch.shift} delivered · ${bindings.menu.toUpperCase()} Orders`:"";
 	if (sideQuestEl.textContent !== sideText) {
 		sideQuestEl.textContent = sideText;
 		sideQuestEl.hidden = !sideText;
 	}
 	const pursuit=watch?.court?.street;
- const kick = watch?`${titles[rank(s)]} · ${countSworn(s)}/${NPC_DEFS.length} sworn · ${s.coins} crowns${pursuit?.exposure?` · ${danger[pursuit.exposure]}`:""}`:s.origin
-		? `Rootfall · ${s.origin.replace(/_/g, " ")}`
-		: `Rootfall · ${s.travelerName}`;
+ const kick = watch?`${titles[rank(s)]} · ${countSworn(s)}/${NPC_DEFS.length} sworn · ${s.coins} crowns${pursuit?.exposure?` · ${danger[pursuit.exposure]}`:""}`:"Rootfall · Free exploration";
 	if (kickerEl.textContent !== kick) kickerEl.textContent = kick;
 
 	// Interactive prompt & floating marker (live key binding!)
  const target = playing&&!fight(s) ? interactionTarget() : undefined;
-	const reaching=fp&&(effort>0||held.visible)?1:fp && target && target.kind!=="npc" && !(target.kind==="prop"&&target.person) ? 1:0;
+	const reaching=fp&&(sheet||passing||effort>0||held.visible)?1:fp && target && target.kind!=="npc" && !(target.kind==="prop"&&target.person) ? 1:0;
     reach=reduceMotion.matches?reaching:T.MathUtils.damp(reach,reaching,12,dt);
-    glove.hand.visible=fp&&playing&&!stargazing&&reach>.01;
+    glove.hand.visible=fp&&(playing||!!sheet||!!passing)&&!stargazing&&reach>.01;
     if(glove.hand.visible){
         const span=.32*Math.tan(eyes.fov*Math.PI/360);
         const sway=reduceMotion.matches?0:Math.sin(stride)*walkWeight*.008;
@@ -2461,7 +2619,8 @@ function animate(now: number): void {
     reticle.classList.toggle("ready",Boolean(target));
 	promptEl.hidden = !target;
 	if (target) {
-		const key = bindings.interact.toUpperCase();
+ const key = bindings.interact.toUpperCase();
+ if(target.kind==="npc"||(target.kind==="prop"&&target.person))target.label+=` · Hold ${key} for actions`;
  const field=fieldAction(target);
  if(field)target.label+=` · Shift+${key} ${field.label}`;
 		if (promptEl.dataset.key !== key || promptEl.dataset.label !== target.label) {

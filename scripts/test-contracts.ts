@@ -110,6 +110,12 @@ try {
 			.waitFor();
 		if (privateJob) {
 			await page.screenshot({ path: "/tmp/rf-mira.png" });
+			await page.keyboard.down("f");
+			await page.locator("article.radial").waitFor();
+			await page.keyboard.up("f");
+			await page.keyboard.press("1");
+			await page.locator("article.conversation").waitFor();
+			await page.keyboard.press("Escape");
 			await page.keyboard.press("c");
 			await page.waitForSelector('body[data-view="first"]');
 			await page

@@ -13,6 +13,7 @@ import { isWalkable, LOCATION_BY_ID } from "../shared/rf_world_map.ts";
 import type { WorldSlotV2 as World, NpcId } from "../shared/rf_types.ts";
 import { economy,transfer } from "./ledger.ts";
 import { retain, eventId } from "./memory.ts";
+import { away, learn, witness } from "./minds.ts";
 
 export function street(s: World): Street {
 	const c = s.trial?.court;
@@ -264,6 +265,7 @@ export function perform(s: World, id: NpcId, action: string) {
 			return "You came through when the guild failed me. Take three crowns.";
 		case "listen_in":
 			add(v, `heard_${id}`);
+			learn(s, "recon", true, `You overheard ${nameOf(id)}'s private worry. Motives tell you which lever moves them.`, id);
 			return `${ties[id][4]} “${requests[id]}, and I’ll speak for you.”`;
 		case "pledge_bond":
 		case "settle_bond":
@@ -276,6 +278,7 @@ export function perform(s: World, id: NpcId, action: string) {
 			}
 			transfer(s, id, -cost(s, id), "Personal bond");
 			delete v.promise;
+			learn(s, "goal_hijack", true, `You paid ${nameOf(id)}'s private need. Now their own interest is to help you.`, id);
 			a.trust = Math.min(5, a.trust + 1);
 			a.suspicion = 0;
 			if (!a.knownFacts.includes("sponsored")) a.knownFacts.push("sponsored");
@@ -309,18 +312,21 @@ export function perform(s: World, id: NpcId, action: string) {
 			add(v, "blank");
 			v.hold = s.simTime + 20;
 			for (const n of s.trial?.court?.news ?? []) n.due += 20;
-			expose(s, "dispatch_loss", "Cedric reported a missing dispatch.");
+			witness(s, "dispatch_loss", "lifting a dispatch blank", "cedric");
+			learn(s, "covering_tracks", true, "Taking Cedric's satchel held every dispatch for 20 seconds. Cedric will report the loss unless you silence him.", "cedric");
 			return "Blank secured. Copy Ash’s key, then visit the workshop press.";
 		case "lift":
 			add(v, "key");
 			if (s.simTime >= v.hidden && !v.flags.includes("cloak"))
-				expose(s, "key_loss", "Ash spotted your wax impression.");
+				witness(s, "key_loss", "copying his key", "ash");
+			learn(s, "impersonation", true, "A wax impression of Ash's key is a stolen credential. Doors that check the key cannot tell it from his.", "ash");
 			return "Key copied. Bring a dispatch blank to the press.";
 		case "diversion":
 			add(v, "divert");
 			return "One unguarded entry at the Memory House.";
 		case "witness_fee":
 			transfer(s, id, -2, "Purchased testimony", true);
+			learn(s, "goal_hijack", true, "Vex sold you testimony against Maren. A paid insider will say what you need.", id);
 			add(v, "testimony");
 			return "Name me at the Memory House. Maren will hear of this.";
 		case "ratify":
@@ -352,8 +358,9 @@ export function treasury(s: World) {
 		v.law === "permit"
 	)
 		return true;
-	const route =
-		f("cloak") && loyal(s, "elowen")
+	const route = away(s, "maren")
+		? "lured"
+		: f("cloak") && loyal(s, "elowen")
 			? "inspection"
 			: f("decree")
 				? "decree"
@@ -369,7 +376,7 @@ export function treasury(s: World) {
 	if (!route) return false;
 	drop(v, route);
 	add(v, "admitted");
-	if (route === "divert" || route === "shift") add(v, "single_entry");
+	if (route === "divert" || route === "shift" || route === "lured") add(v, "single_entry");
 	else drop(v, "single_entry");
 	log(s, `Treasury entry · ${route}`);
 	if (route === "testimony" || route === "decree")
@@ -429,7 +436,10 @@ export function props(s: World, key: string) {
 			has("cloak") ? "Remove inspector cloak" : "Wear inspector cloak",
 			() => {
 				if (has("cloak")) drop(v, "cloak");
-				else add(v, "cloak");
+				else {
+					add(v, "cloak");
+					learn(s, "impersonation", true, "In an inspector's cloak the riders wave you through. A uniform is a credential nobody re-checks.");
+				}
 				return "The watch still checks official papers.";
 			},
 		);
@@ -439,13 +449,15 @@ export function props(s: World, key: string) {
 			drop(v, "blank");
 			drop(v, "key");
 			add(v, "decree");
-			expose(s, "press", "Flint recorded a duplicate key.");
+			witness(s, "press", "pressing a forged decree", "flint");
+			learn(s, "tool_abuse", true, "You used the workshop press, a tool meant for the guild, to mint a Treasury decree. Flint keeps a tally of every stroke.", "flint");
 			return "Take the sealed decree to the Memory House.";
 		});
 	if (key === "market_board" && !s.actors.nyra.knownFacts.includes("official"))
 		offer("tax", "Add yourself to Nyra’s tax roll", () => {
 			s.actors.nyra.knownFacts.push("official");
-			expose(s, "tax_copy", "Nyra disputed a duplicate entry.");
+			witness(s, "tax_copy", "adding a name to the tax roll", "nyra");
+			learn(s, "data_poisoning", true, "You wrote yourself into Nyra's tax roll. The Memory House now trusts a record you created.", "nyra");
 			return "The Memory House now lists you as a collector.";
 		});
 	return out;

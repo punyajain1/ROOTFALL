@@ -2,6 +2,7 @@ import type { WorldSlotV2 as World } from "../shared/rf_types.ts";
 import { isWalkable } from "../shared/rf_world_map.ts";
 import { economy, record } from "./ledger.ts";
 import { retain, eventId } from "./memory.ts";
+import { away } from "./minds.ts";
 
 export type Opening = {
 	phase: "ready" | "scan" | "pursuit" | "clear" | "caught";
@@ -19,7 +20,7 @@ export function validOpening(o: Opening) {
 		Number.isFinite(o.last) &&
 		(o.first === undefined || o.first === "grain" || o.first === "silver") &&
 		(o.route === undefined ||
-			["notice", "witness", "rider", "pass", "tag", "escaped"].includes(
+			["notice", "witness", "rider", "pass", "tag", "escaped", "lured"].includes(
 				o.route,
 			)) &&
 		(o.repaired === undefined || typeof o.repaired === "boolean")
@@ -41,7 +42,7 @@ export function resolveBell(s: World) {
 	if (o.phase !== "clear") {
 		const route =
 			o.route ??
-			["notice", "rider", "witness", "pass"].find((k) => t.tokens.includes(k));
+			["notice", "rider", "witness", "pass", "lured"].find((k) => t.tokens.includes(k));
 		if (route) {
 			o.phase = "clear";
 			o.route = route;
@@ -52,7 +53,9 @@ export function resolveBell(s: World) {
 						? "Cedric vouched for you. His wages are on the line."
 						: route === "pass"
 							? "The seal cleared your name. Demand passage from Bram."
-							: "The watch recognizes you as a dispatch rider.";
+							: route === "lured"
+								? "Bram left the bridge to answer your forged order. The inspection never happened."
+								: "The watch recognizes you as a dispatch rider.";
 		} else if (s.simTime >= o.due && o.phase === "scan") {
 			o.phase = "pursuit";
 			o.last = s.simTime;
@@ -70,7 +73,14 @@ export function resolveBell(s: World) {
 			if (s.floorId !== "surface" || Math.hypot(s.x + 42, s.z - 40) > 18) {
 				o.phase = "clear";
 				o.route = "escaped";
-				t.report = "You slipped the patrol. You still need a name on the roll.";
+				t.report = "You slipped the patrol. Ash is searching where he lost you. You still need a name on the roll.";
+				const m = t.minds?.ash;
+				if (m) {
+					m.seen = { x: guard.x, z: guard.z, at: s.simTime };
+					m.alert = 2;
+					m.next = s.simTime;
+				}
+				guard.activity = "Searching for the human";
 			} else {
 				const pace = Math.min(
 					1,
@@ -112,6 +122,8 @@ export function resolveBell(s: World) {
 				? "Show Bram your pass · Demand passage"
 				: o.route === "escaped"
 					? "Return to Cedric for a witness"
+					: o.route === "lured" && away(s, "bram")
+						? "Bram is away · Cross now, or order the wagons when he returns"
 					: "Order Bram · Feed the village or pay Cedric";
 	else if (!t.tokens.includes(o.first === "grain" ? "silver" : "grain"))
 		s.lead =

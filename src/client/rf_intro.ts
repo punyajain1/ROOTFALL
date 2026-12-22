@@ -1,4 +1,4 @@
-import type { Bindings } from "../legacy/controls.ts";
+import type { Bindings } from "./controls.ts";
 
 type Shot = {
 	x: number;
@@ -17,43 +17,8 @@ type IntroBeat = {
 	cue?: Cue;
 };
 
-const camp = { x: 0, z: 57, zoom: 10, angle: 0.42, height: 0.25 };
-
-export const INTRO_BEATS: readonly IntroBeat[] = [
-	{
-		place: "Roadside Camp",
-		title: "Someone was here",
-		text: "You wake alone outside Whispering Village. Your name is all you remember. Beside the fire are two cups of tea, both still warm.",
-		from: { ...camp, x: -1.2, angle: 0.62, zoom: 13 },
-		to: camp,
-		cue: "hearth",
-	},
-	{
-		place: "West of the road",
-		title: "“You came alone.”",
-		text: "The courier shows you the register. One name. Yours. But two sets of footprints lead to a house down the road. A light burns inside.",
-		from: { x: -15, z: 48, zoom: 17, angle: 0.46, height: 3.5 },
-		to: { x: -16, z: 48, zoom: 14, angle: 0.22, height: 2.6 },
-	},
-	{
-		place: "Whispering Village",
-		title: "Who do you trust?",
-		text: "Here, a guard obeys a sealed order. A librarian trusts the register. Ask the innkeeper who passed through. Inspect what they left behind and compare it with the records.",
-		from: { x: -2, z: 7, zoom: 18, angle: 0.48, height: 0.6 },
-		to: { x: 1, z: 5, zoom: 15, angle: 0.23, height: 0.6 },
-	},
-	{
-		place: "The Clock Tower",
-		title: "The thirteenth bell",
-		text: "The clock strikes thirteen. The courier looks at the empty line and asks, “Who were we talking about?” Gather proof to enter the tower. Your choices will uncover your past and decide the village’s fate.",
-		from: { x: 0, z: -27, zoom: 18, angle: 0.31, height: 14.5 },
-		to: { x: 0, z: -27, zoom: 14, angle: 0.14, height: 13.8 },
-		cue: "bell",
-	},
-];
-
 const bridge = { x: -42, z: 39, height: 0.9, zoom: 9, angle: 0.16 };
-const crossingBeats: readonly IntroBeat[] = [
+export const INTRO_BEATS: readonly IntroBeat[] = [
 	{
 		place: "Whispering Village",
 		title: "The king is dead.",
@@ -99,8 +64,9 @@ export function startIntroMontage(
 	let finished = false;
 	const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 	let paused = reduced;
-	const beats = crossing ? crossingBeats : INTRO_BEATS;
-	const finalShot = crossing ? bridge : camp;
+	void crossing;
+	const beats = INTRO_BEATS;
+	const finalShot = bridge;
 	const last = beats.length;
 	const overlay = document.createElement("div");
 	overlay.id = "intro-montage";
@@ -137,7 +103,7 @@ export function startIntroMontage(
 	const pause = button("pause");
 	const next = button("next");
 	const inspect = button("inspect");
-	if (crossing) inspect.textContent = "Speak to Bram";
+	inspect.textContent = "Speak to Bram";
 	const skip = button("skip");
 	const keys = element(".rf-intro-keys");
 	const heading = element("h2");
@@ -155,7 +121,8 @@ export function startIntroMontage(
 			"Move",
 		],
 		[bindings.interact, "Inspect / talk"],
-		crossing ? [bindings.menu, "Orders"] : [bindings.journal, "Journal"],
+		[bindings.menu, "Orders"],
+		[bindings.sight, "Hacker Vision"],
 		[bindings.map, "Map"],
 	]) {
 		const item = document.createElement("span");
@@ -186,11 +153,11 @@ export function startIntroMontage(
 			);
 		}
 		element("small").textContent = end
-			? crossing ? "Your first takeover" : "Your first investigation"
+			? "Your first takeover"
 			: `0${index + 1}  /  0${last}   ·   ${beat.place}`;
-		heading.textContent = end ? crossing ? "Take command of the crossing" : "Find out who shared your fire" : beat.title;
+		heading.textContent = end ? "Take command of the crossing" : beat.title;
 		element("p").textContent = end
-			? crossing ? "You have 60 seconds before Ash arrives. Get a name on the roll, trick Bram into leaving his post, or steal the brass tag west of him. Then decide who gets the first wagon." : `${travelerName}, start with the cups. Follow the track west to the house or cross the bridge north to question the villagers. Your journal keeps the evidence you find.`
+			? `${travelerName}, you have 60 seconds before Ash arrives. Get a name on the roll, pin a forged order on the duty board to lure Bram away, or steal the brass tag west of him. Then decide who gets the first wagon.`
 			: beat.text;
 		keys.hidden = !end;
 		back.disabled = index === 0;
@@ -199,7 +166,7 @@ export function startIntroMontage(
 		next.textContent = end
 			? replay
 				? "Return to game"
-				: crossing ? "Scout the bridge" : "Explore freely"
+				: "Scout the bridge"
 			: "Next →";
 		inspect.hidden = !end || replay;
 		skip.hidden = end;

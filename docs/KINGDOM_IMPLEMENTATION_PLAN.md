@@ -4,7 +4,7 @@
 
 A single person can turn a kingdom against its dead king. A sentry’s debt, an apprentice’s misplaced key and a clerk’s fear of an audit are as useful as a royal signature. A successful takeover should leave a history the player can explain.
 
-This plan covers the Unbound Kingdom save in slot 3. The Clock Tower Mystery retains its own cast descriptions and separate story slots. Keep exactly 18 core agents. The current build adds zero ambient villagers and zero runtime dependencies.
+This plan covers the kingdom save in slot 3. Agents act on their own ([agent minds](AGENT_MINDS.md)). Keep exactly 18 core agents. The current build adds zero ambient villagers and zero runtime dependencies.
 
 ## 1. Implemented graph
 
@@ -89,11 +89,10 @@ Run on Node 24.13 or later. Use isolated browser profiles and disposable saves.
 | Command | Expected coverage |
 | --- | --- |
 | `npm run check` | Types, lint, all rules and persistence suites including `tests/rf_court.test.ts` |
-| `npm run test:chat` | Local Worker, D1 and mock provider failure paths |
 | `npm run preview:pages` | Build and serve the local preview on 4174 |
-| `npm run test:pages` | Offline start, orders, ledger, map, backup and Sandbox restoration |
+| `npm run test:pages` | Offline start, forged notice, spying tools, lessons, backup, stale tabs, Sandbox restoration, mocked personal AI |
 | `node scripts/test-kingdom.ts` | Prepared 17-pledge fixture, throne, assembly, reload and 18 relationship entries |
 | `node scripts/test-upgrade.mjs` | Old offline cache replacement and IndexedDB retention |
-| `RF_TEMP_SHOTS=1 node scripts/rf_playtest.ts` | Isolated Node campaign, travel, interiors and legacy isolation |
+| `node scripts/test-world.ts` | Travel, interiors, chunk release, cameras, presets and agents moving |
 
 The scripted rules tests position actors and the player for specific checks. The browser succession test starts from a prepared save. Neither measures first-time player enjoyment or verifies a real provider.
