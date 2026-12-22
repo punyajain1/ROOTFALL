@@ -733,7 +733,24 @@ const FLOOR_REGION_MAP: Record<Exclude<FloorId, "surface">, number> = {
 
 /** Reuse the handcrafted dense theater-set dioramas from regions.ts for all v2 interiors & caves. */
 export function buildInteriorScene(floorId: FloorId): InteriorBuild {
-	const regionId = floorId === "surface" ? 1 : FLOOR_REGION_MAP[floorId] || 8;
+	if(floorId==="int_farmstead"){
+ const group=new T.Group();
+ const bins:Block[]=[];
+ for(let i=0;i<24;i++)bins.push([-5.75+i*.5,-.12,0,.487,.24,12,i%3===0?0x795236:0x67422b]);
+ for(let i=-6;i<=6;i++)bins.push([i,1.6,-5.9,.98,3.2,.2,OAK]);
+ for(const x of [-5.8,-2,2,5.8])bins.push([x,1.8,-5.65,.25,3.6,.3,TIMBER]);
+ for(const y of [.2,2.9])bins.push([0,y,-5.4,12,.2,.25,TIMBER]);
+ for(const x of [-4,4])for(let i=0;i<3;i++){
+ bins.push([x,.45+i*.85,-4,2,.8,1.3,0xc78c36]);
+ for(const d of [-.6,.6])bins.push([x+d,.45+i*.85,-4,.09,.84,1.34,OAK]);
+ }
+ for(let i=0;i<5;i++)bins.push([3+(i%2)*.75,.38+Math.floor(i/2)*.74,1,.71,.73,.86,0xcca35d]);
+ bins.push([0,1.3,-5.1,2.7,2.2,.25,TIMBER]);
+ makeBatch(bins,[[-.65,1.35,-4.9,.95,1.6,.1,0xe9a555],[.65,1.35,-4.9,.95,1.6,.1,0xe9a555]],group);
+ const desk=buildDispatchCrate();desk.position.set(0,0,-2.2);group.add(desk);
+ return {group,animated:[],updateRegion:()=>{},isOutsideRegion:false,regionId:4};
+ }
+ const regionId = floorId === "surface" ? 1 : FLOOR_REGION_MAP[floorId] || 8;
 	const tempScene = new T.Scene();
 	const ctrl = regionScene(regionId, tempScene);
 	const group = new T.Group();
@@ -1036,7 +1053,7 @@ export function buildQuestBadge(status: "available" | "active"): T.Mesh {
 export function populateFloorNpcs(parent: T.Group, s: WorldSlotV2): Map<string, T.Group> {
 	const map = new Map<string, T.Group>();
  if(s.trial&&s.floorId==="surface")for(const person of specialists){
- const point=positionAt(person,s.clockHour),rig=buildNpcRig(person);
+ const point=positionAt(person,s.clockHour,s.trial?.court?.economy),rig=buildNpcRig(person);
  rig.position.set(point.x,0,point.z);
  rig.userData.specialist=person;
  parent.add(rig);
@@ -1082,4 +1099,33 @@ export function combatKit(){
  ],[[0,.18,0,.086,.08,.18,0x82e5d7]],blade,true);
  makeBatch([[0,0,0,.87,.84,.16,BRASS],[0,0,0,.68,1.03,.16,BRASS],[0,0,0,.77,.76,.19,0x682932],[0,0,0,.57,.92,.19,0x682932],[0,0,0,.1,.95,.22,BRASS],[0,0,0,.32,.32,.26,BRASS,.785],[0,0,0,.19,.19,.28,0x37434a,.785]],[],shield,true);
  return {blade,shield};
+}
+
+export function grainProps(){
+ const sacks=new T.Group(),cart=new T.Group(),seal=new T.Group();
+ const blocks:Block[]=[];
+ for(let i=0;i<6;i++)blocks.push([(i%3)*.67,.4+Math.floor(i/3)*.8,0,.65,.78,.8,0xe4b56c]);
+ makeBatch(blocks,[],sacks);
+ const wood:Block[]=[[0,.55,0,1.6,.18,2,OAK],[0,.4,.4,2,.16,.16,TIMBER]];
+ for(const d of [-1,1]){
+ wood.push([d*.74,.88,0,.13,.6,2,OAK],[d*.4,.55,1.45,.11,.12,1,TIMBER]);
+ const wheel=new T.Mesh(new T.CylinderGeometry(.49,.49,.19,12),new T.MeshLambertMaterial({color:0x452821}));
+ wheel.rotation.z=Math.PI/2;wheel.position.set(d*.95,.43,.4);cart.add(wheel);
+ }
+ makeBatch(wood,[],cart);
+ makeBatch([[0,.96,0,.23,1.92,.23,TIMBER],[0,1.6,0,1.3,.75,.25,OAK]],[[0,1.6,.15,.36,.36,.08,0xffc868,.78]],seal);
+ const oven=new T.Group();
+ const stone:Block[]=[[0,.43,0,2,.86,1.5,0x645654],[0,1.66,0,2,.35,1.5,0x817269],[.58,2.32,-.3,.49,1.2,.58,0x62463e]];
+ for(const d of [-1,1])stone.push([d*.82,1.2,0,.36,.7,1.5,0x955036]);
+ makeBatch(stone,[[0,1.11,.36,1.22,.5,.1,0xff8c32],[-.39,1.96,.32,.64,.22,.48,0xe3a551],[.38,1.96,.32,.6,.22,.46,0xf2ba63]],oven);
+ return [sacks,cart,seal,oven];
+}
+export function buildDispatchCrate(){
+ const g=new T.Group(),blocks:Block[]=[[0,.43,0,1.16,.86,.85,OAK]];
+ for(const side of [-1,1]){
+ blocks.push([side*.43,.44,0,.1,.91,.91,TIMBER],[0,.46,side*.44,1,.12,.05,TIMBER,.57]);
+ }
+ blocks.push([0,.92,0,.43,.06,.53,0xeee0be],[0,1.03,.06,.24,.18,.15,BRASS]);
+ makeBatch(blocks,[[0,1.15,.04,.18,.18,.18,0xffcf63,.78]],g,true);
+ return g;
 }

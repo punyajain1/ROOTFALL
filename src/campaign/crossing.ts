@@ -1,3 +1,4 @@
+import {type Opening,firstDelivery,resolveBell} from "./first_bell.ts";
 import { transfer, economy } from "./ledger.ts";
 import { socialChoices, socialAction } from "./court.ts";
 import { ties, type Court, loyal } from "../shared/rf_court.ts";
@@ -8,7 +9,8 @@ import { freshV2 } from "./book.ts";
 import type { Proposal } from "./turn.ts";
 
 export type Trial = {
-	parked: WorldSlotV2;
+	opening?:Opening;
+ parked: WorldSlotV2;
 	court?: Court;
 	reign?: "throne" | "regent" | "free";
 	decree?: "assembly" | "posts";
@@ -95,7 +97,8 @@ export function updateTrial(s: WorldSlotV2) {
 				t.cargo === "grain"
 					? "Grain reached the market. The bakers light their ovens."
 					: "Silver reached the mint. The guild pays its riders.";
-			s.actors.vex.knownFacts = [
+			firstDelivery(s);
+ s.actors.vex.knownFacts = [
 				...new Set([...s.actors.vex.knownFacts, `delivered_${t.cargo}`]),
 			];
 		} else if (t.heat) {
@@ -125,8 +128,10 @@ export function updateTrial(s: WorldSlotV2) {
 				: "Take the crossing · speak to Bram, Cedric or Aldric";
 	if (t.rule !== "unclaimed")
 		s.lead = `Rule · ${t.rule} · choose the next shipment`;
-	updateKingdom(s);
-	return true;
+	resolveBell(s);
+ updateKingdom(s);
+ if(!t.court?.street?.cell)resolveBell(s);
+ return true;
 }
 const names: Record<string, string> = {
 	watch: "Read the watch notice",
@@ -338,7 +343,11 @@ export function audience(
 					? "The watch kneels. Every bridge levy now bears your name."
 					: "No throne. The guilds will keep competing for your favor.";
 	}
-	if (action === "greet" && q) {
+	if(action==="greet"&&!q&&t.opening&&!t.order){
+ if(bram && t.opening.phase==="clear")line="Which wagon goes first? Grain feeds the village. Silver pays Cedric."; else if(bram && t.opening.phase==="caught")line="Back again? Read the watch notice before you ask for passage."; else if(bram)line="Human. You have until the bell. Unless the notice assigns you a duty, Ash will take you.";
+ else if(!clerk)line="I hid you in the grain cart. They’ll sell my horse if the silver doesn’t come. I can still vouch for you.";
+ }
+ if (action === "greet" && q) {
 		if (/earlier|remember|last time/.test(q) && actor.history.length)
 			line = actor.history.at(-1)?.replace(/^[^:]+: /, "") || line;
 		else if (/grain|silver|cargo/.test(q))
@@ -359,7 +368,8 @@ export function audience(
 				? "The bridge is yours. You can set its tolls here. For the kingdom, you’ll need Isolde and every office."
 				: line;
 	}
-	if (action !== "greet") {
+	if(action==="greet"&&!q&&id==="cedric"&&t.opening?.first)line=t.opening.repaired?"The market settled our account. I won’t forget it.":t.opening.first==="grain"?"I saw the children eating. I borrowed three crowns to keep my horse.":"They paid me. But the baker turned my sister away.";
+ if (action !== "greet") {
 		t.report = line;
 		actor.mood = actor.suspicion
 			? "guarded"

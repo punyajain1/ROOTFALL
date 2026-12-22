@@ -1,3 +1,4 @@
+import {validOpening} from "../campaign/first_bell.ts";
 import {validEconomy} from "../campaign/ledger.ts";
 import {validCourt,validEvent} from "../shared/rf_court.ts";
 import {
@@ -60,7 +61,7 @@ export function decodeBackup(raw: string): SaveBookV2 {
 			if (s.trial) {
 				const t = s.trial;
 				if (
-					i !== 3 || !Number.isSafeInteger(s.coins)||s.coins<0||s.coins>1000000||(t.court?.economy!==undefined&&!validEconomy(t.court.economy))||
+					(t.opening!==undefined&&!validOpening(t.opening))||i !== 3 || !Number.isSafeInteger(s.coins)||s.coins<0||s.coins>1000000||(t.court?.economy!==undefined&&!validEconomy(t.court.economy))||
 					!t.parked ||
 					(t.court?.street?.cell && (s.floorId!=="int_guard_station"||s.coins!==0))||t.parked.trial || (t.court!==undefined&&!validCourt(t.court)) ||
  (t.reign!==undefined && !["throne","regent","free"].includes(t.reign)) ||

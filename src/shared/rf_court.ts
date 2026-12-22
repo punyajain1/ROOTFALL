@@ -454,7 +454,17 @@ for (const person of specialists) {
 }
 export const issuer = (job: Posting) =>
 	job.worker ? specialist(job.worker)?.name : nameOf(job.patron);
+export const freightStops = {
+ tally:["farm_ledger","Inspect the harvest tally"],
+ axle:["grain_axle","Inspect the broken axle"],
+ load:["grain_load","Pick up the reserve sacks"],
+ carry:["grain_axle","Carry the grain to the repaired cart"],
+ check:["grain_check","Take the cart to the road seal"],
+ deliver:["market_board","Unload at the market board"]
+} as const;
+export type Freight = {stage:keyof typeof freightStops; fix?:"repair"|"rent"|"favor"; route?:"honest"|"divert"|"relief"};
 export type Contract = {
+ freight?:Freight;
 	battle?: Skirmish;
 	bonus?: number;
 	key: string;
@@ -537,6 +547,7 @@ export function intent(a: Contract) {
 	return (a.key.startsWith("dorian") ? [1, 2, 1, 1] : [2, 1, 1, 2])[phase];
 }
 export function taskText(a: Contract) {
+ if(a.freight)return freightStops[a.freight.stage][1];
 	const b = a.battle;
 	if (b?.hp)
 		return b.distance >= 5

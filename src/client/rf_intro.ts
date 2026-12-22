@@ -57,7 +57,7 @@ const crossingBeats: readonly IntroBeat[] = [
 	{
 		place: "Whispering Village",
 		title: "The king is dead.",
-		text: "His last order still stands. No grain leaves the village. No silver crosses the river. The agents who run this kingdom will obey him forever.",
+		text: "His agents still stop every wagon. Across the river, the ovens are cold. Here, the riders haven’t been paid in weeks.",
 		from: { x: 0, z: 7, height: 1, zoom: 20, angle: 0.6 },
 		to: { x: 0, z: 7, height: 1, zoom: 15, angle: 0.32 },
 		cue: "bell",
@@ -65,14 +65,14 @@ const crossingBeats: readonly IntroBeat[] = [
 	{
 		place: "The west road",
 		title: "You’re the only human here.",
-		text: "A guard turns you away. A moment later, the same guard salutes a scrap of paper bearing the guild seal. You stop to watch.",
+		text: "Cedric hid you under the grain sacks. “Send the silver first,” he whispers. “If I miss another payment, they take my horse.”",
 		from: { ...bridge, x: -44, z: 36, zoom: 18, angle: 0.8 },
 		to: { ...bridge, x: -43, z: 37, zoom: 13, angle: 0.45 },
 	},
 	{
 		place: "Bram  ·  Captain of the watch",
 		title: "“I follow the last duty written here.”",
-		text: "Bram taps the watch notice. Beneath the king’s order lies a line of untouched parchment. The ink is still wet on the quill.",
+		text: "The gate reads HUMAN. Bram reaches for the alarm. Then you see a blank line below his orders. The ink is still wet.",
 		from: { ...bridge, zoom: 11, angle: 0.38 },
 		to: bridge,
 		cue: "hearth",
@@ -190,7 +190,7 @@ export function startIntroMontage(
 			: `0${index + 1}  /  0${last}   ·   ${beat.place}`;
 		heading.textContent = end ? crossing ? "Take command of the crossing" : "Find out who shared your fire" : beat.title;
 		element("p").textContent = end
-			? crossing ? "Get Bram to move both grain and silver. Ask him about the notice, visit Aldric’s ledger to the east or seek Cedric’s backing to the west. Secure three seats, then ask Aldric to change the law." : `${travelerName}, start with the cups. Follow the track west to the house or cross the bridge north to question the villagers. Your journal keeps the evidence you find.`
+			? crossing ? "You have 60 seconds before Ash arrives. Get a name on the roll, trick Bram into leaving his post, or steal the brass tag west of him. Then decide who gets the first wagon." : `${travelerName}, start with the cups. Follow the track west to the house or cross the bridge north to question the villagers. Your journal keeps the evidence you find.`
 			: beat.text;
 		keys.hidden = !end;
 		back.disabled = index === 0;

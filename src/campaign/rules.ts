@@ -1,4 +1,5 @@
 import {specialist,positionAt} from "../shared/rf_specialists.ts";
+import {beginBell} from "./first_bell.ts";
 import {fight} from "../shared/rf_court.ts";
 import {advanceCombat,advanceTrail,combat,work,contract} from "./contracts.ts";
 import {admitted,canRide,ties} from "../shared/rf_court.ts";
@@ -264,7 +265,7 @@ export function advanceSimulationV2(
 	// Move autonomous surface NPCs along their daily route graphs
 	for (const def of NPC_DEFS) {
 		const actor = s.actors[def.id];
-		if (!actor || (s.trial && ((def.id==="ash"&&s.trial.court?.street?.exposure===4&&actor.activity==="Following a warrant")||sworn(s,def.id)||(def.id==="isolde"&&s.trial.court?.inquiry)||actor.activity==="Guarding the bridge"||def.id==="bram"||def.id==="cedric"||def.id==="aldric"))) continue;
+		if (!actor || (s.trial && ((def.id==="ash"&&s.trial.opening?.phase==="pursuit"||def.id==="ash"&&s.trial.court?.street?.exposure===4&&actor.activity==="Following a warrant")||sworn(s,def.id)||(def.id==="isolde"&&s.trial.court?.inquiry)||actor.activity==="Guarding the bridge"||def.id==="bram"||def.id==="cedric"||def.id==="aldric"))) continue;
 		const pose = scheduledActorPose(def.id, s.simTime);
 		actor.activity = pose.label;
 		if (def.floorId === "surface") {
@@ -501,7 +502,11 @@ export async function runAction(
 	if(op==="crossing_trial"){
         if(payload.expectedRev!==s.rev)throw Error("Reload this journey.");
         startTrial(s,payload.mode==="exit");
- if(s.trial&&typeof payload.scenario==="number")street(s).seed=payload.scenario;
+ if(s.trial){
+ s.trial.opening={phase:"ready",due:0,last:0};
+ if(typeof payload.scenario==="number")street(s).seed=payload.scenario;
+ else beginBell(s);
+ }
         return {s,line:s.lead};
     }
 	if(s.trial?.court?.street?.cell&&!["walk","tick","interact_prop","intro_seen"].includes(op))throw Error("Use the guard register or wait for release.");
@@ -513,11 +518,21 @@ export async function runAction(
  }
  if(s.trial && op==="interact_prop"){
 		const key=String(payload.propId);
-		const worker=specialist(key);
+		if(key==="rider_tag"){
+ const o=s.trial.opening;
+ if(!o||!["scan","pursuit"].includes(o.phase)||payload.expectedRev!==s.rev||s.floorId!=="surface"||!(Math.hypot(s.x+47,s.z-39)<2.4)||street(s).cell)throw Error("The tag is out of reach.");
+ o.route="tag";s.trial.tokens.push("rider");updateTrial(s);
+ return {s,title:"Borrowed identity",line:"The tag reads DISPATCH RIDER. Show Bram you can decide which wagon leaves first.",soundCue:"The watch accepts your stolen name."};
+ }
+ const worker=specialist(key);
  if(worker){
- const point=positionAt(worker,s.clockHour);
+ const point=positionAt(worker,s.clockHour,s.trial?.court?.economy);
  if(payload.expectedRev!==s.rev||s.floorId!=="surface"||!(Math.hypot(s.x-point.x,s.z-point.z)<=3))throw Error("Move closer and review the offer.");
  return contract(s,key,String(payload.sub||"q_board"));
+ }
+ if(key.startsWith("grain_")){
+ if(!nearProp(key)||payload.expectedRev!==s.rev)throw Error("Move closer to the cart.");
+ return contract(s,key,String(payload.sub||"q_inspect"));
  }
  if(!nearProp(key) || !Object.hasOwn(records,key))throw Error("Record out of reach.");
 		const record=records[key];
@@ -534,6 +549,10 @@ export async function runAction(
  const options=[...detained?[]:work(s,key),...extra.map(({id,label})=>({id,label}))];
  const match=extra.find(x=>x.id===payload.sub);
  if(match&&payload.expectedRev===s.rev)return {s,title,line:match.run()};
+ if(!payload.sub&&!detained&&key==="market_board"&&s.trial.court?.economy?.active?.some(a=>a.freight?.stage==="deliver"))
+ return {s,title:"Village ovens",line:"The baker draws back the shutters. Unload the cart beside the oven.",choices:options};
+ if(!payload.sub&&!detained&&key==="farm_ledger"&&s.trial.court?.economy?.active?.some(a=>a.key==="grain"))
+ return {s,title:"Alder Farmstead · Harvest tally",line:"Five sacks for the market. The axle split under the load. Someone stamped the dispatch for the palace.",choices:options};
  if(complete||detained)return {s,title,line:detained?"Choose a release or wait for parole.":"This office already recognizes your papers.",choices:options};
 		if(!payload.sub)return {s,title,role:"Unattended record",line:hint,choices:[{id:"alter",label},...options]};
 		if(payload.sub!=="alter"||payload.expectedRev!==s.rev||s.trial.heat===2)throw Error("Amendment refused.");
@@ -545,6 +564,7 @@ export async function runAction(
 	}
     if(s.trial && !["walk","actor_action","tick","intro_seen","door","fast_travel"].includes(op))throw Error("Return to free exploration in the menu first.");
     if (op === "intro_seen") {
+ beginBell(s);
 		s.introSeen = true;
 		return { s, line: "" };
 	}
@@ -597,6 +617,7 @@ export async function runAction(
 	}
 
 	if (op === "walk") {
+ beginBell(s);
 		const steps = payload.steps as [number, number][];
 		for (const [dx, dz] of steps) {
 			if (Math.hypot(dx, dz) > 0.62) throw Error("Step too large");
@@ -667,7 +688,7 @@ export async function runAction(
 	}
 
 	if (op === "fast_travel") {
- if(s.trial?.court?.economy?.active?.some(a=>a.key.startsWith("dorian")&&a.step===1))return {s,line:"Escort in progress. Walk to the next checkpoint or abandon at the board."};
+ if(s.trial?.court?.economy?.active?.some(a=>(a.key.startsWith("dorian")&&a.step===1)||a.freight?.stage==="carry"||a.freight?.stage==="check"||a.freight?.stage==="deliver"))return {s,line:"Escort in progress. Walk to the next checkpoint or abandon at the board."};
  if(s.trial){const v=street(s);v.hidden=0;if(v.exposure>=3&&!v.flags.includes("cloak"))return {s,line:"Denied · Wanted. Visit Lina or find an inspector cloak at the guard station."}}
 		const target = String(payload.locationId || "") as LocationId;
 		const loc = LOCATION_BY_ID[target];
@@ -1394,7 +1415,13 @@ export async function runAction(
  }
  const reply=audience(s,actorId,action||"greet");
  if(!reply) return {s,line:"The watch is gathering at the Disputed Crossing."};
- reply.choices.unshift(...work(s,actorId));
+ const topics=work(s,actorId);
+ if((!action||action==="greet")&&topics.some(x=>x.id==="q_news")&&s.trial.court?.economy?.harvest)reply.line=`${contract(s,actorId,"q_news").line} ${reply.line}`;
+ if((!action||action==="greet")&&!topics.some(x=>x.id==="q_news")){
+ const memory=s.actors[actorId].memories.find(m=>m.source==="player"&&/^You (finished my commission|burned the receipts)|^The grain you delivered/.test(m.text));
+ if(memory)reply.line=`${memory.text} ${reply.line}`;
+ }
+ reply.choices.unshift(...topics);
  reply.choices.push({id:"coin_open",label:"Private business · crowns and favors"});
  return reply;
  }

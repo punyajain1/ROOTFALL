@@ -219,7 +219,14 @@ export const specialists: Specialist[] = [
 	},
 ];
 export const specialist = (id: string) => specialists.find((x) => x.id === id);
-export function positionAt(person: Specialist, hour: number) {
+export function positionAt(person: Specialist, hour: number, economy?: Economy) {
+ // A delivery changes where the shift is worked, even after a chunk reload.
+ if(economy?.harvest&&person.id==="mira"&&economy.stock>=4)
+ return {x:6.7,z:7.8,activity:"Handing out oven loaves"};
+ if(economy?.active?.some(a=>a.freight?.stage==="axle")&&person.id==="alden")
+ return {x:39,z:68,activity:"Sorting spare rails by the barn"};
+ if(economy?.harvest==="divert"&&person.id==="garrick")
+ return {x:12,z:-10,activity:"Checking the altered grain seal"};
 	if (!Number.isFinite(hour) || hour < 0 || hour >= 24) hour = 0;
 	const phase = ((hour + 18) % 24) / 8,
 		i = Math.floor(phase);

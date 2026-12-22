@@ -411,6 +411,11 @@ body[data-view="sky"] #reticle{opacity:.5}
 #skirmish #combat-time{height:3px;background:#ecc478;transform-origin:left;margin:6px 2%}
 #skirmish button:disabled{opacity:.52}
 #skirmish button{width:31%;margin:1%;padding:7px 1px;text-transform:capitalize}
+#first-bell,.rf-intel-pin{position:fixed;pointer-events:none;z-index:3;text-align:center;white-space:pre-line;box-shadow:0 4px 14px #0007;background:#08130ff0;border:1px solid #997747;color:#ffe5ad;padding:7px 13px;font:600 15px var(--rf-font)}
+#first-bell{top:18px;left:50%;transform:translateX(-50%);border-block:3px double #b69356}
+#first-bell.urgent{background:#421516;color:#ffe1be;border-color:#df754c}
+.rf-intel-pin{transform:translate(-50%,-100%);color:#a2e9d3;font-size:13px;line-height:1.4}
+@media(max-width:860px){#first-bell{top:22%;width:max-content;font-size:12px}.rf-intel-pin{font-size:11px;max-width:29vw;padding:4px}}
 </style>
 <script type="importmap">{"imports":{"n8ao":"/n8ao.js","postprocessing":"/postprocessing.js","three":"/three.module.js","three/examples/jsm/":"/three/"}}</script>
 </head>

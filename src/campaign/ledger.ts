@@ -42,6 +42,7 @@ type Entry = {
 	witness?: NpcId;
 };
 export type Economy = {
+	harvest?: "honest" | "divert" | "failed";
 	wallets: Record<NpcId, Account>;
 	log: Entry[];
 	flags: string[];
@@ -84,6 +85,8 @@ export function validEconomy(e: Economy) {
 				e.taken.every(
 					(k) => typeof k === "string" && Object.hasOwn(postings, k),
 				))) &&
+		(e.harvest === undefined ||
+			["honest", "divert", "failed"].includes(e.harvest)) &&
 		(e.active === undefined ||
 			(Array.isArray(e.active) &&
 				e.active.length <= 2 &&
@@ -92,6 +95,22 @@ export function validEconomy(e: Economy) {
 						a &&
 						typeof a.key === "string" &&
 						Object.hasOwn(postings, a.key) &&
+						(a.freight === undefined ||
+							(a.key === "grain" &&
+								!a.fast &&
+								a.freight &&
+								["tally", "axle", "load", "carry", "check", "deliver"].includes(
+									a.freight.stage,
+								) &&
+								(["load", "carry", "check", "deliver"].includes(a.freight.stage)
+									? ["repair", "rent", "favor"].includes(a.freight.fix ?? "")
+									: a.freight.fix === undefined) &&
+								(a.freight.stage === "deliver"
+									? a.step === 1 &&
+										["honest", "divert", "relief"].includes(
+											a.freight.route ?? "",
+										)
+									: a.step === 0 && a.freight.route === undefined))) &&
 						typeof a.fast === "boolean" &&
 						(a.battle === undefined ||
 							(!!a.battle &&
@@ -256,6 +275,7 @@ export function transfer(
 	record(s, id, amount, title, risk);
 }
 export function refund(s: World, e: Economy, a: Contract, reason: string) {
+	if (a.key === "grain") e.harvest = "failed";
 	const id = postings[a.key].worker;
 	if (id && e.reputation?.[id]) e.reputation[id]--;
 	e.market += fee(a);
@@ -267,7 +287,8 @@ export function settle(s: World) {
 	if (!c) return;
 	const e = economy(s);
 	for (const a of e.active ?? [])
-		if (a.due <= s.simTime) refund(s, e, a, "Expired");
+		if (a.freight) a.due = s.simTime + 140;
+		else if (a.due <= s.simTime) refund(s, e, a, "Expired");
 	if (c.street?.cell) return;
 	if (e.bid && s.simTime >= e.bid.due) delete e.bid;
 	if (e.demand && s.simTime >= e.demand.due) {
@@ -322,6 +343,8 @@ export function settle(s: World) {
 	// One payroll on return, no accumulated offline windfalls.
 	e.next = s.simTime + 180;
 	e.day++;
+	if (c.street)
+		c.street.flags = c.street.flags.filter((x) => x !== "grain_divert");
 	e.taken = [];
 	const order = ids.slice(e.day % 18).concat(ids.slice(0, e.day % 18));
 	let unpaid = 0;

@@ -11,7 +11,7 @@ import {
 } from "../shared/rf_court.ts";
 import { isWalkable, LOCATION_BY_ID } from "../shared/rf_world_map.ts";
 import type { WorldSlotV2 as World, NpcId } from "../shared/rf_types.ts";
-import { transfer } from "./ledger.ts";
+import { economy,transfer } from "./ledger.ts";
 import { retain, eventId } from "./memory.ts";
 
 export function street(s: World): Street {
@@ -146,11 +146,11 @@ export function pulse(s: World) {
 		delete v.vote;
 	}
 	if (
-		v.exposure >= 4 &&
-		now >= v.hidden &&
-		(["bram", "ash"] as const).some((id) => visible(s, id, 1.8))
+		(t.opening?.phase==="pursuit"?visible(s,"ash",1.8):v.exposure >= 4 &&
+		(["bram", "ash"] as const).some((id) => visible(s, id, 1.8)))&&now>=v.hidden
 	) {
-		v.cell = { coins: s.coins, items: s.items, due: now + 45 };
+		if(t.opening&&t.opening.phase!=="clear")t.opening.phase="caught";
+ v.cell = { coins: s.coins, items: s.items, due: now + 45 };
 		s.items = [];
 		s.coins = 0;
 		v.exposure = 5;
@@ -395,8 +395,22 @@ export function props(s: World, key: string) {
 		}
 		return out;
 	}
-	if (
-		key === "market_board" &&
+	const opening=s.trial?.opening;
+ if(key==="market_board"&&opening?.first&&!opening.repaired){
+ const grain=opening.first==="grain";
+ offer("repair_first",grain?"Clear Cedric’s debt · 3 crowns":"Buy flour for the ovens · 3 crowns",()=>{
+ if(s.coins<3)return "You need three crowns. Take a job from the board.";
+ const e=economy(s);
+ transfer(s,"cedric",-3,"Settled the convoy debt",false,"market");
+ if(grain)e.wallets.cedric.debt=Math.max(0,e.wallets.cedric.debt-3);
+ else{e.stock=Math.min(12,e.stock+4);e.price=e.day%4===2?2:3;}
+ opening.repaired=true;
+ s.actors.cedric.trust=Math.min(5,s.actors.cedric.trust+1);
+ return grain?"Cedric keeps his horse. You have his trust.":"The baker reopens. Cedric’s sister gets the first loaf.";
+ });
+ }
+ if (
+  key === "market_board" &&
 		has("contract") &&
 		!has("collected") &&
 		!has("supplied")

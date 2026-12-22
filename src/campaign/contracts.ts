@@ -7,10 +7,14 @@ import {
 	taskText,
 	issuer,
 	fee,
+	loyal,
+	rank as courtRank,
+	freightStops,
 	type Contract,
 } from "../shared/rf_court.ts";
 import type { WorldSlotV2 as World } from "../shared/rf_types.ts";
 import { economy, record, transfer, refund } from "./ledger.ts";
+import { retain, eventId } from "./memory.ts";
 import { street, expose } from "./street.ts";
 
 import {
@@ -31,16 +35,108 @@ function available(s: World) {
 	].filter((k) => !e.taken?.includes(k) && !e.active?.some((a) => a.key === k));
 }
 function target(a: Contract, place: string) {
+	if (a.freight) return freightStops[a.freight.stage][0] === place;
 	return (
 		postings[a.key].steps[a.step][0] === place ||
 		(a.key === "tax" && a.step === 1 && place === "vex")
 	);
+}
+const neighbors = ["alden", "sable", "lina", "cedric"];
+function news(s: World, id: string) {
+	const e = economy(s),
+		a = e.active?.find((x) => x.key === "grain");
+	if (
+		id === "lina" &&
+		s.actors.lina.memories.some(
+			(m) => m.text === "Your grain kept my infirmary fed.",
+		)
+	)
+		return "Your grain kept my infirmary fed. I still have the empty sack.";
+	if (a)
+		return id === "alden"
+			? "That spare rail will hold till market. Ask Cedric if he still owes you a cart."
+			: id === "lina"
+				? "I’ve got broth for one more night. How far is that cart?"
+				: taskText(a);
+	if (e.harvest === "failed")
+		return "The cart never arrived. Look for another posting after payroll.";
+	if (e.harvest === "divert")
+		return id === "lina"
+			? "My patients ate. I hear the watch is asking about that seal."
+			: "I saw the palace stamp under the market wax. Who else saw it?";
+	if (e.harvest === "honest")
+		return id === "alden"
+			? "You got my grain through. I set aside a rail for the next run."
+			: id === "lina"
+				? "My patients had warm bread the night you came back."
+				: "You kept your word. The first loaf went to the infirmary.";
+	return e.stock < 4
+		? "The reserve grain is at Alder Farmstead. Ask at the market board before you go."
+		: "The ovens are fed today. Check again after payroll.";
 }
 export function work(s: World, place: string) {
 	const e = economy(s);
 	const choices = (e.active ?? [])
 		.filter((a) => target(a, place))
 		.flatMap((a) => {
+			if (a.freight) {
+				const stage = a.freight.stage;
+				if (stage === "axle")
+					return [
+						{
+							id: "q_repair",
+							label: "Splint with the spare rail · carry the sacks yourself",
+						},
+						{
+							id: "q_rent",
+							label:
+								s.coins >= 2
+									? "Hire a loaded cart · 2 crowns"
+									: "Hire cart · short of 2 crowns",
+						},
+						...(e.wallets.cedric.favor > 0
+							? [
+									{
+										id: "q_favor",
+										label: "Call in Cedric’s favor · borrow his loaded cart",
+									},
+								]
+							: []),
+					];
+				if (stage === "check")
+					return [
+						...(e.wallets.ash.late > 0
+							? [
+									{
+										id: "q_arrears",
+										label:
+											"Settle one missed watch wage · 1 crown instead of levy",
+									},
+								]
+							: []),
+						...(e.stock < 2
+							? [
+									{
+										id: "q_relief",
+										label: "Leave one sack at Lina’s relief post · no levy",
+									},
+								]
+							: []),
+						...(loyal(s, "bram") || courtRank(s) >= 3
+							? [{ id: "q_wave", label: "Invoke your office · waive the levy" }]
+							: []),
+						{
+							id: "q_honest",
+							label: "Show the tally · pay the 1 crown road levy",
+						},
+						{
+							id: "q_divert",
+							label: "Turn the palace seal to Market · risk exposure",
+						},
+					];
+				if (stage !== "deliver")
+					return [{ id: `q_${stage}`, label: taskText(a) }];
+			}
 			const puzzle = trail(a, street(s).seed);
 			if (puzzle)
 				return puzzle.options.map((label, i) => ({
@@ -69,6 +165,8 @@ export function work(s: World, place: string) {
 					? "Bounty board · paid contracts"
 					: "Ask about paid work",
 		});
+	if (neighbors.includes(place))
+		choices.push({ id: "q_news", label: "Who needs the grain?" });
 	return choices;
 }
 export function contract(s: World, place: string, action: string) {
@@ -99,7 +197,55 @@ export function contract(s: World, place: string, action: string) {
 		line,
 		choices,
 	});
+	if (action === "q_news" && neighbors.includes(place)) {
+		choices.push(
+			{ id: "q_road", label: "What happens on the road?" },
+			{ id: "q_board", label: "Check local work" },
+		);
+		return reply(news(s, place), "The village ovens");
+	}
+	if (action === "q_road" && neighbors.includes(place)) {
+		choices.push({ id: "q_news", label: "Ask about the shortage" });
+		return reply(
+			"The post east of the crossing reads the destination on the seal. A tally and one crown get you through. Change the seal and the watch may connect you to the cart.",
+			"The road levy",
+		);
+	}
+	if (
+		action === "q_inspect" &&
+		place.startsWith("grain_") &&
+		active.some((a) => a.freight && target(a, place))
+	) {
+		choices.push(...work(s, place));
+		return reply(
+			place === "grain_axle"
+				? "A spare rail fits the crack. A hired cart comes loaded."
+				: place === "grain_check"
+					? [
+							e.stock < 2
+								? "Lina has a pot on the fire and nothing to put in it. Leave a sack here and she covers the toll."
+								: "",
+							e.wallets.ash.late
+								? "Ash is owed back pay. He’ll take his wage instead of the levy."
+								: "",
+							"Turn the palace seal and the watch will have a record of the change.",
+						]
+							.filter(Boolean)
+							.join(" ")
+					: "Five sacks. Lash them under the canvas.",
+			"Bread before dawn",
+		);
+	}
+	if (action === "q_trade" && person) {
+		choices.push({ id: "q_board", label: "Discuss work" });
+		return reply(
+			`${person.line} ${person.urgent(e, c.funds) ? person.jobs[1][1] : person.jobs[0][1]} ${rank === 2 ? "I trust you to choose the work." : "I can offer more once you’ve proved yourself."}`,
+			person.name,
+		);
+	}
 	if (action === "q_board") {
+		if (person && rank < 2)
+			choices.push({ id: "q_trade", label: "What’s weighing on you?" });
 		if (person)
 			choices.push(...work(s, place).filter((x) => x.id !== "q_board"));
 		for (const a of active)
@@ -119,8 +265,12 @@ export function contract(s: World, place: string, action: string) {
 		if (person)
 			return reply(
 				[
-					`${person.role} · ${positionAt(person, s.clockHour).activity}`,
-					person.line,
+					`${person.role} · ${positionAt(person, s.clockHour, s.trial?.court?.economy).activity}`,
+					place === "alden"
+						? news(s, place)
+						: rank
+							? `Good to see you back. ${person.line}`
+							: person.line,
 					`${ranks[rank]} · +${bonus} crowns · ${rank === 2 ? "Choose either job" : "Complete work to raise your fee"}`,
 					active.some((a) => postings[a.key].worker === place)
 						? "Current assignment in J."
@@ -140,10 +290,17 @@ export function contract(s: World, place: string, action: string) {
 		const p = postings[k];
 		if (active.length >= 2) break;
 		if (action === `q_view_${day}_${k}`) {
+			if (person && rank === 2)
+				choices.push({ id: "q_trade", label: "What’s weighing on you?" });
+			if (k === "grain" && e.market >= p.pay)
+				choices.push({
+					id: `q_guide_${day}`,
+					label: "Escort the grain · 10 crowns · untimed",
+				});
 			if (e.market >= p.pay + bonus)
 				choices.push({
 					id: `q_take_${day}_${k}`,
-					label: `Accept · ${p.pay + bonus} crowns · ${p.seconds}s`,
+					label: `${k === "grain" ? "Quick sign-out" : "Accept"} · ${p.pay + bonus} crowns · ${p.seconds}s`,
 				});
 			if (e.market >= p.pay + bonus + 3)
 				choices.push({
@@ -155,6 +312,11 @@ export function contract(s: World, place: string, action: string) {
 				[
 					issuer(p),
 					p.reason,
+					...(k === "grain"
+						? [
+								"Escort · Inspect the axle, load the cart and pass the road seal. Quick sign-out · File both records before time runs out.",
+							]
+						: []),
 					...p.steps.map((step, i) => `${i + 1}. ${step[1]}`),
 					e.market < p.pay + bonus
 						? "The market cannot fund this job yet."
@@ -164,9 +326,11 @@ export function contract(s: World, place: string, action: string) {
 			);
 		}
 		const fast = action === `q_fast_${day}_${k}`;
-		if (fast || action === `q_take_${day}_${k}`) {
+		const guided = k === "grain" && action === `q_guide_${day}`;
+		if (guided || fast || action === `q_take_${day}_${k}`) {
 			const a = {
 				key: k,
+				...(guided ? { freight: { stage: "tally" as const } } : {}),
 				...(person ? { bonus } : {}),
 				step: 0,
 				fast,
@@ -178,7 +342,12 @@ export function contract(s: World, place: string, action: string) {
 			e.taken.push(k);
 			e.active = [...active, a];
 			record(s, p.patron, 0, `Reserved ${fee(a)} · ${p.title}`);
-			return reply(`${p.steps[0][1]}. Track time and pay in J.`, p.title);
+			return reply(
+				guided
+					? "Sable: The ovens are cold. Find the tally inside Alder Farmstead. Bring the sacks here, whatever the palace seal says."
+					: taskText(a),
+				p.title,
+			);
 		}
 	}
 	for (const a of active) {
@@ -188,7 +357,69 @@ export function contract(s: World, place: string, action: string) {
 			refund(s, e, a, "Abandoned");
 			return reply("Payment returned to market. New work arrives at payroll.");
 		}
-		if (!target(a, place) || s.simTime >= a.due) continue;
+		if (!target(a, place) || (!a.freight && s.simTime >= a.due)) continue;
+		const cargo = a.freight;
+		if (cargo && cargo.stage !== "deliver") {
+			if (!work(s, place).some((x) => x.id === action))
+				throw Error("Inspect the current stop.");
+			if (cargo.stage === "tally") cargo.stage = "axle";
+			else if (cargo.stage === "axle") {
+				if (action === "q_rent" && s.coins < 2)
+					return reply(
+						"You need two crowns. Inspect the axle again to splint it for free.",
+						"Cart hire",
+					);
+				if (action === "q_rent") transfer(s, "sable", -2, "Hire cart");
+				if (action === "q_favor") e.wallets.cedric.favor--;
+				cargo.fix =
+					action === "q_rent"
+						? "rent"
+						: action === "q_favor"
+							? "favor"
+							: "repair";
+				cargo.stage = cargo.fix === "repair" ? "load" : "check";
+			} else if (cargo.stage === "load") cargo.stage = "carry";
+			else if (cargo.stage === "carry") cargo.stage = "check";
+			else {
+				if (action === "q_relief") {
+					retain(s, "lina", {
+						at: s.simTime,
+						eventId: eventId(s),
+						source: "player",
+						importance: 3,
+						reliable: true,
+						confidence: 100,
+						text: "Your grain kept my infirmary fed.",
+					});
+				}
+				if (action === "q_arrears") {
+					transfer(s, "ash", -1, "Pay the road watch");
+					e.wallets.ash.late--;
+				}
+				if (action === "q_honest" && !s.coins)
+					return reply(
+						"You have no crowns. Turn the seal or return after earning the levy.",
+						"Road levy",
+					);
+				if (action === "q_honest")
+					transfer(s, "sable", -1, "Road levy", false, "market");
+				else if (action === "q_divert")
+					expose(
+						s,
+						"grain_divert",
+						"The palace seal was turned at the grain post.",
+					);
+				cargo.route =
+					action === "q_relief"
+						? "relief"
+						: action === "q_divert"
+							? "divert"
+							: "honest";
+				cargo.stage = "deliver";
+				a.step = 1;
+			}
+			return reply(taskText(a), p.title);
+		}
 		prepare(a);
 		if (a.battle?.hp) return reply(taskText(a), p.title);
 		const id = `q_do_${a.key}_${a.step}`,
@@ -268,9 +499,48 @@ export function contract(s: World, place: string, action: string) {
 			a.key === "finn1" ||
 			a.key === "dorian0"
 		) {
-			e.stock = Math.min(12, e.stock + (a.key === "grain" ? 5 : 2));
+			e.stock = Math.min(
+				12,
+				e.stock +
+					(a.key === "grain" ? (a.freight?.route === "relief" ? 4 : 5) : 2),
+			);
 			if (e.stock >= 4) e.price = e.day % 4 === 2 ? 2 : 3;
-			effect = `Grain stock · ${e.stock} sacks.`;
+			if (a.key === "grain") {
+				e.harvest = a.freight?.route === "divert" ? "divert" : "honest";
+				retain(s, "sable", {
+					at: s.simTime,
+					eventId: eventId(s),
+					source: "player",
+					importance: 3,
+					reliable: true,
+					confidence: 100,
+					text:
+						e.harvest === "divert"
+							? "You brought us grain on a changed palace seal."
+							: "You filled the village ovens.",
+				});
+				if (a.freight && e.harvest === "honest")
+					e.wallets.cedric.favor = Math.min(
+						1000000,
+						e.wallets.cedric.favor + 1,
+					);
+				if (e.harvest === "divert") {
+					s.actors.isolde.suspicion = Math.min(
+						2,
+						s.actors.isolde.suspicion + 1,
+					);
+					retain(s, "isolde", {
+						at: s.simTime,
+						eventId: eventId(s),
+						source: "player",
+						importance: 3,
+						reliable: true,
+						confidence: 100,
+						text: "The grain you delivered bore a changed palace seal.",
+					});
+				}
+			}
+			effect = `Grain stock · ${e.stock} sacks.${a.freight ? (e.harvest === "divert" ? " The ovens are lit. The watch noticed the altered seal." : " The ovens are lit. Cedric owes you a cart. Next stop · ask Sable about the road.") : ""}`;
 		}
 		if (a.key === "wages" || a.key === "dorian1") {
 			const w = Object.values(e.wallets).sort((x, y) => y.late - x.late)[0];
@@ -281,6 +551,18 @@ export function contract(s: World, place: string, action: string) {
 				effect = "One overdue wage paid.";
 			}
 		}
+		if (a.key !== "grain")
+			retain(s, p.patron, {
+				at: s.simTime,
+				eventId: eventId(s),
+				source: "player",
+				importance: 2,
+				reliable: true,
+				confidence: 100,
+				text: betrayal
+					? "You burned the receipts."
+					: `You finished my commission, ${p.title}.`,
+			});
 		if (p.worker) {
 			e.reputation ??= {};
 			const level = Math.min(2, (e.reputation[p.worker] ?? 0) + 1);

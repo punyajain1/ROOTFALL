@@ -182,3 +182,27 @@ Six scripted specialists • Added 12 private routes, three daily stations per c
 Hunting and ambushes • Five contract routes now trigger one local turn-based fight after five metres of surface movement. Added instanced creatures, a brigand, keyboard and pointer actions, feedback, escrow failure and save validation. Reviewed the Awesome Gamedev Agent Skills README for its Game Loop replay and failure-check approach. No package installed. Final types, lint, 119 tests, mock Worker and offline Chrome wolf and escort victories across reload passed. Pages and isolated Node travel with legacy preservation passed before animation refinements. Compressed Pages JavaScript measured 621,821 bytes (+2,866). Browser tests use prepared saves. Other variants exercised through rules tests.
 
 Real-time field combat • Replaced turn selection with scheduled enemy impacts, timed defenses, strike contact, recovery and simulation-driven saves. Added independently animated sword and buckler, enemy windup and lunge, dodge movement, first-person camera motion and a timing bar. Combat keeps the encounter camera facing the opponent. No dependencies added. Final Pages JavaScript measured 623,306 bytes gzip (+1,485). Typecheck, lint, 120 tests, mocked chat and four offline Chrome wins passed using prepared wolf and escort saves in both views. The first FPV replay lost time capturing before striking. Moved the capture after input and added a 150 ms input buffer during state updates. Isolated travel, legacy save preservation and Pages regression passed before the buffer change. Physical device performance remains unmeasured.
+
+## First bell • Seize the Kingdom
+
+[First fifteen minutes](docs/FIRST_FIFTEEN.md) sets out seven phases. The opening slice adds a 60-second inspection, sight cues, a stealable tag, Ash’s pursuit and consequences for the first wagon. The market board accepts one restitution payment. The timer starts after the introduction. Existing campaigns keep their prior opening state. No new runtime dependencies or inference calls. Pages JS measured 626,869 bytes gzip, up 3,563 bytes.
+
+Verification during development included npm run check (126 tests), isolated v2 playtest with legacy preservation, mock Worker and local D1 checks, offline Pages, kingdom and first-bell browser journeys. The first-bell browser test uses the tag and reloads. Other cover routes have rules coverage. Pursuit uses direct walkable steps, so obstacles can stop Ash. Blind timing, enjoyment and the remaining phases are still open.
+
+## Grain escort and contract guidance
+
+The HUD tracks an active paid job, the nearest relevant crossing or threshold and the actual interaction target. The journal switches tracked jobs. The atlas adds a legend, job markers and a place-name filter. The farm now has its own interior, tally, wagon, hay and grain. The escort branches into repair and carry, rental or favor. At the post a sworn captain or sufficient rank can waive the normal tax. A changed seal raises exposure and a completed diversion affects Isolde. Sable remembers delivery. Stock controls the oven, visible market reserves and price. Existing timed record jobs remain available.
+
+Checks during development included 131 tests, isolated v2 Chrome playtest with legacy preservation, Pages recovery and AI fallback, mock Worker with local D1, first bell, succession and a prepared farm interaction in offline Chrome. The browser farm check accepts the tally and reloads at the axle. Branch and payout tests use staged positions. No measured first-time completion or enjoyment data. See docs/CROWNS.md and ROADMAP.md for remaining work. Pages JavaScript was 632,721 bytes gzip, up 5,852 bytes from the first-bell build. No runtime packages added.
+
+Offline board negotiation and Mira specialist browser checks passed with the new HUD fee, objective and post-reload journal assertions.
+
+## Field actions and full grain browser journey
+
+Added Shift + interact at paid job targets, visual parcels, workstations, terrain checks along the wagon trail, delivery motion and state-dependent specialist shifts. Road options now respond to grain stock and Ash’s wages. Corrected the Vex destination. All 19 commissions have target coverage. The legacy story is unchanged.
+
+135 tests passed. Offline Chrome completed the repair and levy route from the market board, including farm reload, walking both ways and a final reload verifying 21 crowns and cleared tracking. The initial isolated save supplied a shortage and 12 crowns. Alternate solutions were tested at the rules layer. The isolated world playtest passed with legacy preservation, as did mock Worker and D1 checks. JavaScript measured 634,155 bytes gzip. No added runtime dependencies. Automated runs cannot measure unassisted enjoyment. Wagon terrain checks cover its center, with recovery after discontinuities. No full wheel physics or persistent wagon body.
+
+## Agent handoff
+
+Added AGENT_HANDOFF.md and linked it from README, PROJECT_SUMMARY and ROADMAP. It separates the browser and Node save paths, records the tested grain route and outlines the next player and browser checks. Documentation only. Test counts and size refer to the preceding gameplay build.

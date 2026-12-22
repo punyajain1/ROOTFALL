@@ -9,7 +9,11 @@ import {
 	advanceSimulationV2 as tick,
 } from "../src/server/rf_engine.ts";
 import { decodeBackup } from "../src/local/storage.ts";
-import { WORLD_PROPS } from "../src/shared/rf_movement.ts";
+import {
+	WORLD_PROPS,
+	nextJobPoint,
+	nearbyInteractions,
+} from "../src/shared/rf_movement.ts";
 import { postings, trail } from "../src/shared/rf_court.ts";
 import type { WorldSlotV2 as World, NpcId } from "../src/shared/rf_types.ts";
 function begin() {
@@ -347,3 +351,136 @@ test("Real-time combat · early attack misses, block cannot cancel a charge, dod
 	tick(copy, 0.3);
 	assert.equal(fight(copy)?.battle?.hp, 2);
 });
+
+for (const fix of ["repair", "rent", "favor"]) {
+	test(`Guided grain · ${fix}`, async () => {
+		let s = begin();
+		const initial = s.coins;
+		economy(s).stock = 1;
+		economy(s).wallets.cedric.favor = 1;
+		const offer = await use(s, "q_view_0_grain");
+		assert(offer.choices?.some((a) => a.id === "q_guide_0"));
+		await use(s, "q_guide_0");
+		await assert.rejects(use(s, "q_do_grain_0", "farm_ledger"));
+		await use(s, "q_tally", "farm_ledger");
+		s = reload(s);
+		await assert.rejects(
+			act(s, "interact_prop", {
+				propId: "grain_axle",
+				sub: "q_repair",
+				expectedRev: s.rev,
+			}),
+		);
+		await assert.rejects(use(s, "q_repair", "grain_axle", s.rev - 1));
+		await use(s, `q_${fix}`, "grain_axle");
+		if (fix === "repair") {
+			await use(s, "q_load", "grain_load");
+			s = reload(s);
+			await use(s, "q_carry", "grain_axle");
+		}
+		await assert.rejects(use(s, "q_do_grain_1"));
+		s = reload(s);
+		await use(s, fix === "rent" ? "q_divert" : "q_honest", "grain_check");
+		s = reload(s);
+		await use(s, "q_do_grain_1");
+		await assert.rejects(use(s, "q_do_grain_1"));
+		assert.equal(s.coins, initial + (fix === "rent" ? 8 : 9));
+		assert.equal(economy(s).stock, 6);
+		assert.equal(economy(s).harvest, fix === "rent" ? "divert" : "honest");
+		assert.equal(street(s).exposure, fix === "rent" ? 1 : 0);
+	});
+}
+test("Guided grain · survives payroll, no seal privilege, failure remembered", async () => {
+	const s = begin();
+	economy(s).stock = 1;
+	await use(s, "q_guide_0");
+	tick(s, 181);
+	const copy = reload(s);
+	assert.equal(economy(copy).active?.[0]?.freight?.stage, "tally");
+	await use(copy, "q_tally", "farm_ledger");
+	await use(copy, "q_rent", "grain_axle");
+	await assert.rejects(use(copy, "q_wave", "grain_check"));
+	await use(copy, "q_drop_grain");
+	assert.equal(economy(copy).harvest, "failed");
+	assert.match((await ask(copy, "lina", "q_news")).line, /never arrived/);
+});
+test("Grain guidance uses a bridge, the entrance, the tally and the exit", async () => {
+	const s = begin();
+	economy(s).stock = 1;
+	await use(s, "q_guide_0");
+	const a = economy(s).active?.[0];
+	assert(a);
+	assert.match(nextJobPoint(s, a)?.label ?? "", /Bridge/);
+	Object.assign(s, { x: 42, z: 67 });
+	assert.equal(nextJobPoint(s, a)?.label, "Alder Farmstead");
+	await act(s, "door", {});
+	assert.equal(nextJobPoint(s, a)?.z, -2.2);
+	await use(s, "q_tally", "farm_ledger");
+	await use(s, "q_rent", "grain_axle");
+	assert.equal(nextJobPoint(s, a)?.label, "Exit");
+	Object.assign(s, { x: 0, z: 5 });
+	await act(s, "door", {});
+	assert.equal(nextJobPoint(s, a)?.label, "Inspect road seal");
+	await use(s, "q_honest", "grain_check");
+	assert.match(nextJobPoint(s, a)?.label ?? "", /Bridge/);
+});
+test("All paid contract stages have in-world interaction targets", () => {
+	const s = begin();
+	assert.equal(Object.keys(commissions).length, 19);
+	for (const [key, p] of Object.entries(commissions)) {
+		for (const [step, [target]] of p.steps.entries()) {
+			const person = specialist(target);
+			const point =
+				target === "vex"
+					? s.actors.vex
+					: person
+						? { floorId: "surface", ...positionAt(person, s.clockHour) }
+						: WORLD_PROPS.find((prop) => prop.id === target);
+			assert(point, target);
+			Object.assign(s, { floorId: point.floorId, x: point.x, z: point.z });
+			economy(s).active = [{ key, step, fast: false, due: 100 }];
+			assert(
+				nearbyInteractions(s).some(
+					(t) => (t.kind === "prop" || t.kind === "npc") && t.id === target,
+				),
+				key,
+			);
+		}
+	}
+});
+test("A successful grain delivery draws Mira to the oven and the next shortage ends the shift", () => {
+	const s = begin(),
+		e = economy(s),
+		mira = specialist("mira");
+	assert(mira);
+	e.harvest = "honest";
+	e.stock = 6;
+	const shift = positionAt(mira, s.clockHour, e);
+	assert.match(shift.activity, /loaves/);
+	Object.assign(s, { x: shift.x, z: shift.z });
+	assert(
+		nearbyInteractions(s).some((t) => t.kind === "prop" && t.id === "mira"),
+	);
+	e.stock = 1;
+	assert.deepEqual(
+		positionAt(mira, s.clockHour, e),
+		positionAt(mira, s.clockHour),
+	);
+});
+for (const route of ["relief", "arrears"]) {
+	test(`Road post · ${route} responds to current conditions`, async () => {
+		const s = begin(),
+			e = economy(s);
+		e.stock = 1;
+		await use(s, "q_guide_0");
+		await use(s, "q_tally", "farm_ledger");
+		await use(s, "q_rent", "grain_axle");
+		await assert.rejects(use(s, "q_arrears", "grain_check"));
+		e.wallets.ash.late = 1;
+		await use(s, `q_${route}`, "grain_check");
+		const saved = reload(s);
+		await use(saved, "q_do_grain_1");
+		assert.equal(economy(saved).stock, route === "relief" ? 5 : 6);
+		assert.equal(economy(saved).wallets.ash.late, route === "arrears" ? 0 : 1);
+	});
+}

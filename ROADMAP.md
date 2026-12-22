@@ -1,5 +1,15 @@
 # ROOTFALL • Single player
+
+[Agent handoff · setup, code map, verification and next work](AGENT_HANDOFF.md)
 [x] verified • [ ] external/optional. See docs/BRIEF.md for the full acceptance criteria.
+
+- [x] Offline Chrome grain delivery from acceptance to settlement and reload. See [the grain escort](docs/CROWNS.md#the-grain-escort).
+- [ ] Five uncoached runs from a normal start. Check discovery of the shortage, route choice, both cameras, completion, reward recall and willingness to take a second job. Compare time spent travelling, reading and acting.
+- [x] Direct field actions and interaction targets across 19 paid contracts, terrain-checked wagon trail, market unloading and shortage-dependent road options.
+- [ ] Evaluate full wheel clearance and independent wagon blocking on narrow routes. Test additional paths in first person.
+
+- [x] [First bell](docs/FIRST_FIFTEEN.md) • Timed inspection, stolen tag, pursuit, first delivery and restitution.
+- [ ] Observe five first-time players. Tune the opening, then extend sight, evasion, messenger interception and physical feedback per the plan.
 
 - [x] [Field encounters](docs/CROWNS.md#hunting-and-ambushes) • Five contract routes, real-time attacks, shield blocks and dodges in both views, wagon protection, saved progress, failure and recovery.
 

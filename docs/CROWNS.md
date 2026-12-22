@@ -21,6 +21,10 @@ In **Seize the Kingdom**, approach an agent, press **F** and choose **Private bu
 
 ## Paid contracts
 
+At a marked target, **Shift + F** (or Shift plus your rebound interaction key) performs the tracked job step directly. **F** still opens choices. Branches, clues and battles require explicit decisions. Held parcels, documents and wagon cargo reflect the active stage.
+
+The HUD follows one job and shows its next action, fee and remaining time. When two are active, choose **Track** in the journal. Combat takes priority. The waypoint leads to the entrance or exit, then to the object. It can point to an open bridge on the way. It does not route around every obstacle. The atlas marks destinations with gold squares and lets you hide place names.
+
 In **Seize the Kingdom**, stand beside the wooden notice board east of the Village Market stalls. Press **F → Bounty board · paid contracts**. Patrons with open postings also offer **Ask about paid work**. Review a route before committing. Standard terms give more time. When the market can afford it, a faster deadline earns three extra crowns for completing the same route in 65% of the time.
 
 | Job | Patron | When it appears | Standard pay | Seconds |
@@ -29,7 +33,7 @@ In **Seize the Kingdom**, stand beside the wooden notice board east of the Villa
 | Unpaid watch | Nyra | At least one agent has late wages | 7 | 150 |
 | The false courier | Bram | Alternates with the hunt when there are at least four sacks | 8 | 180 |
 | The tusked thief | Rowan | Alternates with the courier bounty | 8 | 240 |
-| Bread before dawn | Sable | Fewer than four sacks | 10 | 140 |
+| Bread before dawn | Sable | Fewer than four sacks | 10 | 140 or untimed |
 | The payroll robbery | Vex | Every payroll cycle | 13 | 165 |
 | The missing levy | Maren | Fewer than 30 crowns in the vault | 9 | 180 |
 
@@ -39,7 +43,7 @@ Two contracts can run alongside the existing letter and shortage errand. Each po
 
 Recovering grain or protecting the harvest increases stock. Wage recovery pays one crown toward the worst arrears if funds remain. Filing receipts at Town Hall moves up to 12 available market crowns to the vault. Vex can buy the receipts instead for double the agreed fee from his own wallet. That releases the market reservation and leaves a witness. Stealing the payroll chest raises exposure even if you later abandon the job. Fencing it triggers scrutiny.
 
-The shared catalogue in `src/shared/rf_court.ts` and local rules in `src/campaign/contracts.ts` generate offers without inference. Only job identifiers, stage, terms, deadlines and attempted jobs need saving. Run `node --test tests/rf_contracts.test.ts` for rules and `node scripts/test-contracts.ts` against the running Pages preview for the offline acceptance and reload check.
+The shared catalogue in `src/shared/rf_court.ts` and local rules in `src/campaign/contracts.ts` generate offers without inference. The local save includes job terms and progress, the escort repair and seal decisions, the last harvest outcome and bounded agent memories. Run `node --test tests/rf_contracts.test.ts` for rules and `node scripts/test-contracts.ts` against the running Pages preview for the offline acceptance and reload check.
 
 ## Six specialists
 
@@ -73,3 +77,19 @@ Click the matching button or use the number keys. These keys temporarily replace
 The first attack lands after 2.4 seconds. Follow-up attacks land every 2.25 or 2.65 seconds depending on the job. Light hits cost one protection point and heavy hits cost two. Combat and contract clocks keep running while you are away. A successful block or dodge counters for one damage. A dodge also works against a light attack but has a longer recovery. Defeat returns the reserved fee to the market and applies the usual reputation penalty. Victory clears the road. Complete the remaining clues and delivery to earn the posted fee.
 
 For offline Chrome checks with prepared saves, run `node scripts/test-contracts.ts --wolf` and `node scripts/test-contracts.ts --escort` against the Pages preview. Append `--swap` to reverse the camera choices.
+
+## The grain escort
+
+When grain drops below four sacks, find **Bread before dawn** at Sable or the market board. Sending silver first at the crossing can create this shortage. Pick **Escort the grain** for an untimed trip. Quick sign-out and the speed bargain use the two original timed stops.
+
+1. Inside Alder Farmstead, inspect the harvest tally beneath the rear window. Press F beside the cart on the left.
+2. Repair the axle for free and carry grain from the right stack to the cart. Alternatively, hire a loaded cart for two crowns or spend a favor from Cedric.
+3. Leave by the south exit. Walk the cart to the road seal. Pay one crown, turn the seal and risk exposure, or claim a waiver if Bram is sworn or you have reached Manipulator. With fewer than two sacks in stock, leave one for Lina instead of paying. If Ash has overdue wages, pay one directly to him instead. Riding is unavailable while carrying or escorting.
+4. Return to Village Market and unload at the board. The market pays ten crowns and gains up to five sacks, capped at twelve. The oven lights at four sacks. An honest escort earns a favor from Cedric. A diverted delivery increases Isolde’s suspicion.
+5. Ask Alden, Lina, Sable or Cedric about the shortage. Abandoning the job releases the reserved payout. New offers depend on stock and the payroll cycle.
+
+The wagon trails the walking route and checks its center against traversable ground. Its short path buffer resets after a large position correction, interior transition or long obstruction. Wheel clearance and damage are outside the grain simulation. Delivery uses the player’s validated position at the board. A sack moves to the reserves on delivery unless reduced motion is enabled.
+
+Alden sorts rails during the axle stage. Mira moves near the oven after a successful delivery when at least four sacks remain. A diverted shipment brings Garrick to the records post. Interactions and markers use the same positions as the rendered characters.
+
+With the Pages preview running, run `node scripts/test-harvest.ts`. This imports an isolated shortage at the board without an accepted contract. Chrome goes offline before entering play. The script accepts the escort, walks to the farm, signs the tally, reloads, repairs and loads, pays the levy, walks to the board, verifies ten crowns earned and reloads to check the final purse and cleared HUD. The rental, favor, diversion, relief, arrears and denial branches use rules tests.

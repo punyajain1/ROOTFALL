@@ -126,8 +126,14 @@ try {
 			await page.getByText(/Vale · The last dispatch/).click();
 		}
 		await page.getByText(/Bargain for speed/).click();
-		await page.getByText(/Track time and pay/).waitFor();
+		const objective = page.locator("#quest").filter({
+			hasText: privateJob
+				? /9 crowns.+Collect silk at the Messenger/
+				: /8 crowns.+Collect orders at the Messenger/,
+		});
+		await objective.waitFor({ state: "attached" });
 		await click("Close");
+		await objective.waitFor();
 		await page.reload();
 		await click("Resume the Kingdom");
 		await page
@@ -137,6 +143,7 @@ try {
 		await page.keyboard.press("j");
 		await page.getByText(/Active contracts · 1/).waitFor();
 		await page
+			.locator("#paid-work")
 			.getByText(
 				privateJob
 					? /Collect silk at the Messenger/

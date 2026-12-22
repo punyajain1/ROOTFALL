@@ -1,6 +1,14 @@
 # ROOTFALL • 2026-12-19
 
+[Agent handoff · setup, code map, verification and next work](AGENT_HANDOFF.md)
+
 ## Seize the Kingdom
+
+**Field actions** • Shift + F handles the tracked commission directly when there is one action. F opens alternatives. All 19 paid contracts use nearby world targets. Bread before dawn now has an offline market-to-market browser test.
+
+**[Bread before dawn](docs/CROWNS.md#the-grain-escort)** • Track paid jobs in the HUD. In a shortage, choose the untimed escort, inspect the tally inside Alder Farmstead, repair or replace the wagon and bring grain through the road post. The short timed routes remain available.
+
+**[First bell](docs/FIRST_FIFTEEN.md)** • Start a fresh kingdom to play the timed inspection. Find cover or outrun Ash, then decide whether the village eats first or Cedric gets paid. His memory and the market reflect the first delivery. Settle the cost at the market board. Existing saves skip the new opening.
 
 **Field encounters** • [Hunting and ambushes](docs/CROWNS.md#hunting-and-ambushes) cover the public boar hunt and both commissions from Finn and Dorian. In both views, block light attacks with **2**, dodge heavy attacks with **3** and strike with **1** during the green opening. Enemies attack in real time.
 

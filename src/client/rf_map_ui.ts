@@ -21,6 +21,8 @@ import {
 } from "../shared/rf_world_map.ts";
 import type { LocationId, WorldSlotV2 } from "../shared/rf_types.ts";
 
+import {jobPoint} from "../shared/rf_movement.ts";
+let showPlaces=true;
 export function renderFullMap(
 	host: HTMLElement,
 	s: WorldSlotV2,
@@ -197,13 +199,13 @@ export function renderFullMap(
 			ctx.strokeStyle = "#170f0b";
 			ctx.lineWidth = 1.5;
 			ctx.stroke();
-			label(discovered ? loc.name : "Clock Tower spire", lx, ly, discovered ? "#fce6bc" : "#caba99");
+			if(showPlaces)label(discovered ? loc.name : "Clock Tower spire", lx, ly, discovered ? "#fce6bc" : "#caba99");
 		}
 
 		for(const a of s.trial?.court?.economy?.active??[]){
  const contact=specialist(commissions[a.key].steps[a.step][0]);
  if(!contact)continue;
- const pos=positionAt(contact,s.clockHour),x=px(pos.x),y=pz(pos.z);
+ const pos=positionAt(contact,s.clockHour,s.trial?.court?.economy),x=px(pos.x),y=pz(pos.z);
  ctx.strokeStyle="#ffdb86";ctx.lineWidth=2;
  ctx.beginPath();ctx.arc(x,y,7,0,Math.PI*2);ctx.stroke();
  label(contact.name,x,y,"#ffdb86");
@@ -226,7 +228,13 @@ export function renderFullMap(
 			label(mk.label, mx, my, "#ffe8bd");
 		}
 
-		// Player position oxblood-and-cream dot
+		for(const a of s.trial?.court?.economy?.active??[]){
+ const p=jobPoint(s,a,"surface");if(!p||a.battle?.hp)continue;
+ const x=px(p.x),y=pz(p.z);
+ ctx.strokeStyle="#ffce55";ctx.lineWidth=3;ctx.strokeRect(x-6,y-6,12,12);
+ label(commissions[a.key].title,x,y,"#ffda88");
+ }
+ // Player position oxblood-and-cream dot
 		const position = s.floorId==="surface" ? s : (s.returnPortal??s);
 		const ux = px(position.x);
 		const uy = pz(position.z);
@@ -270,7 +278,11 @@ export function renderFullMap(
 		const help=document.createElement("p");
 		const travel=canRide(s) && s.trial.heat<2;
 		help.textContent=travel?"Choose an office to ride there.":"Lina or Vale unlocks travel. Distances are from your entrance when indoors.";
-		posts.append(title,help);
+		const filter=document.createElement("button");
+ filter.textContent=showPlaces?"Hide place names":"Show place names";
+ filter.onclick=()=>{showPlaces=!showPlaces;renderFullMap(host,s,handlers)};
+ const key=document.createElement("p");key.textContent="□ Contract   ◆ Pin   ● You · red";
+ posts.append(title,help,filter,key);
 		const origin=s.floorId==="surface"?s:(s.returnPortal??s);
 		const roster=NPC_DEFS.map(n=>{
 			const actor=s.actors[n.id];

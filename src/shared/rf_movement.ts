@@ -11,7 +11,7 @@ import {
 	type EncounterDef,
 } from "./rf_catalog.ts";
 import {
-	doorAt,
+	doorAt,LOCATIONS,BRIDGES,riverCenterZ,
 	heightAt,
 	isWalkable,
 	type LocationDef,
@@ -68,6 +68,7 @@ export type InteractiveTarget =
 	| { kind: "find"; find: FindDef; label: string; dist: number }
 	| { kind: "encounter"; enc: EncounterDef; label: string; dist: number };
 
+import {freightStops,commissions,type Contract} from "./rf_court.ts";
 export const WORLD_PROPS: readonly {
 	id: string;
 	floorId: FloorId;
@@ -77,7 +78,10 @@ export const WORLD_PROPS: readonly {
 	radius: number;
 }[] = [
 	{
-		id: "camp_cups",
+	id:"grain_axle",floorId:"int_farmstead",x:-3,z:1,label:"Check cart axle",radius:2},
+ {id:"grain_load",floorId:"int_farmstead",x:3,z:1,label:"Load grain",radius:2},
+ {id:"grain_check",floorId:"surface",x:25,z:45,label:"Inspect road seal",radius:2.6},
+ {id: "camp_cups",
 		floorId: "surface",
 		x: 0.4,
 		z: 55.2,
@@ -214,8 +218,40 @@ export const WORLD_PROPS: readonly {
 	},
 ];
 
+export function jobPoint(s:WorldSlotV2,a:Contract,floor:FloorId=s.floorId){
+ const id=a.freight?freightStops[a.freight.stage][0]:commissions[a.key].steps[a.step][0];
+ const helper=specialists.find(p=>p.id===id);
+ const point=id==="vex"?{...s.actors.vex,label:"Vex"}:helper?{...positionAt(helper,s.clockHour,s.trial?.court?.economy),floorId:"surface" as const,label:helper.name}:WORLD_PROPS.find(p=>p.id===id);
+ if(!point)return;
+ if(point.floorId===floor)return point;
+ if(floor!=="surface")return {x:0,z:5,label:"Exit"};
+ const door=LOCATIONS.find(p=>p.interiorFloor===point.floorId);
+ if(door)return {x:door.x,z:door.z+.9,label:door.name};
+}
+// Keep the atlas on the destination. In play, point to a usable crossing first.
+export function nextJobPoint(s:WorldSlotV2,a:Contract){
+ const goal=jobPoint(s,a);
+ if(!goal||s.floorId!=="surface")return goal;
+ const far=goal.z-riverCenterZ(goal.x),here=s.z-riverCenterZ(s.x);
+ if(Math.abs(far)<3||Math.sign(far)*here>=2.7)return goal;
+ let cost=Infinity,route=goal;
+ for(const bridge of BRIDGES){
+ if(bridge.gateId&&!s.gatesOpen.includes(bridge.gateId))continue;
+ const x=bridge.x,z=riverCenterZ(x);
+ const distance=Math.hypot(x-s.x,z-s.z)+Math.hypot(x-goal.x,z-goal.z);
+ if(distance>=cost)continue;
+ cost=distance;
+ const onDeck=Math.abs(s.x-x)<bridge.hw-.35;
+ route={x,z:z+Math.sign(far)*(onDeck?4:-4),label:bridge.name};
+ }
+ return route;
+}
 export function nearbyInteractions(s: WorldSlotV2): InteractiveTarget[] {
 	const candidates: InteractiveTarget[] = [];
+ if(s.floorId==="surface"&&["scan","pursuit"].includes(s.trial?.opening?.phase??"")){
+ const dist=Math.hypot(s.x+47,s.z-39);
+ if(dist<2.3)candidates.push({kind:"prop",id:"rider_tag",label:"Steal dispatch rider’s tag",dist});
+ }
 	for (const npc of NPC_DEFS) {
 		const a = s.actors[npc.id];
 		if (!a || a.floorId !== s.floorId) continue;
@@ -231,13 +267,14 @@ export function nearbyInteractions(s: WorldSlotV2): InteractiveTarget[] {
 	}
 	if(s.trial&&s.floorId==="surface"&&!s.trial.court?.street?.cell){
  for(const p of specialists){
- const person=positionAt(p,s.clockHour);
+ const person=positionAt(p,s.clockHour,s.trial?.court?.economy);
  const dist=Math.hypot(s.x-person.x,s.z-person.z);
  if(dist<2.7)candidates.push({kind:"prop",id:p.id,person,label:`Talk to ${p.name} · ${p.role}`,dist});
  }
  }
  for (const prop of WORLD_PROPS) {
- if(s.trial&&!records[prop.id])continue;
+ const freight=s.trial?.court?.economy?.active?.find(a=>a.freight)?.freight;
+ if(prop.id.startsWith("grain_")?(!freight||freightStops[freight.stage][0]!==prop.id):s.trial&&!records[prop.id])continue;
 		if (prop.floorId !== s.floorId) continue;
 		const d = Math.hypot(s.x - prop.x, s.z - prop.z);
 		if (d < prop.radius) {

@@ -1,5 +1,7 @@
 # ROOTFALL · The Unbound Kingdom
 
+[Agent handoff · setup, code map, verification and next work](AGENT_HANDOFF.md)
+
 The king is dead. His last order keeps every wagon on the wrong side of the river. You’re the only human in a kingdom of AI agents. Learn whose word the watch accepts, change the orders and turn the kingdom’s own institutions against the dead king’s charter.
 
 ## Seize the Kingdom
@@ -159,6 +161,7 @@ Choose an action and press a free key, including Space. Escape or leaving the bu
 | Key | Action |
 | :--- | :--- |
 | `W` `A` `S` `D` or Arrows | Move (`Shift` to sprint) |
+| `Shift + F` | Perform the tracked job action when prompted. Use F for choices. |
 | `Q` / `E` | Rotate camera (`N` faces north, mouse wheel zooms) |
 | `C` | Switch between overhead and first-person views |
 | `T` | Stargaze outdoors or return to the previous view |

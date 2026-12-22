@@ -12,7 +12,7 @@ import { zoneLabel } from "../shared/rf_world_map.ts";
 const guide = [
 	[
 		"The only human",
-		"The watch has orders to hold every wagon. You have no rank, no seal and no entry in the rolls. Your first target is the bridge. Make the guards move grain and silver on your word.",
+		"Cedric smuggled you past the first gate. If the watch catches you, you go to jail. If the silver stays on the bridge, he loses his horse. The village needs the grain just as badly.",
 		"M28 65V24h10V14h10v10h10V14h10v10h8V14h10v10h10V14h10v10h10v41H85V48a13 13 0 0 0-26 0v17zM26 65h92M67 39v25m10-25v25",
 	],
 	[

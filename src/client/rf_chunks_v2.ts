@@ -44,7 +44,7 @@ if (instanceColor.g > instanceColor.r * 1.14 && instanceColor.g > instanceColor.
 			`#include <clipping_planes_fragment>
 if (isOrthographic && vViewPosition.z < 29.0) {
   float radius = length(vViewPosition.xy * vec2(1.0, 0.85));
-  float opacity = mix(0.14, 1.0, smoothstep(0.85, 1.85, radius));
+  float opacity = mix(0.055, 1.0, smoothstep(1.25, 2.35, radius));
   vec2 px = floor(gl_FragCoord.xy);
   float threshold = mod(dot(px, vec2(5., 3.)), 8.) / 8.;
   if (threshold >= opacity) discard;
