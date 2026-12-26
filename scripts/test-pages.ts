@@ -24,7 +24,23 @@ try {
 		errors.push(error.message);
 		console.error(error.message);
 	});
+	const staticContext = await browser.newContext({ javaScriptEnabled: false });
+	const staticPage = await staticContext.newPage();
+	await staticPage.goto(base);
+	assert.equal(await staticPage.locator("#panel-board").isVisible(), true);
+	assert.equal(await staticPage.locator("#panel-spec").isVisible(), true);
+	assert.equal(await staticPage.locator("#panel-action").isVisible(), true);
+	await staticContext.close();
+
 	await page.goto(base);
+	await page.setViewportSize({ width: 390, height: 844 });
+	await page.getByRole("button", { name: "Menu", exact: true }).click();
+	await page.locator("#site-nav").getByRole("link", { name: "Missions" }).click();
+	await page.getByRole("tab", { name: /Public Board/ }).click();
+	assert.equal(await page.locator("#panel-board").isVisible(), true);
+	assert.equal(await page.locator("#panel-story").isVisible(), false);
+	assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
+	await page.setViewportSize({ width: 1280, height: 800 });
 	await page.getByText(/Ready offline/).waitFor();
 	await page.waitForFunction(() => !!navigator.serviceWorker.controller);
 	await context.setOffline(true);

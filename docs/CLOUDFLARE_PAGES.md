@@ -14,7 +14,7 @@ npm run preview:pages
 
 Open [the landing page](http://127.0.0.1:4174), wait for “Ready offline”, then click Play now. The preview is a small Node static server (`scripts/preview-pages.ts`) that serves `dist/rootfall` with the same headers as production. Stop it with Ctrl+C. Run the browser checks in [testing](TESTING.md) while it is running.
 
-`npm run build:pages` alone writes `dist/rootfall/`: the landing page, `play.html`, `game.js`, `campaign.js`, `terrain.js`, the service worker, manifest, icons, `_headers` and `licenses.txt`. Upload only this folder. Never upload the repository, the whole `dist` folder or an environment file.
+`npm run build:pages` alone writes `dist/rootfall/`: the landing page (`index.html`, `landing.js`, `clear-storage.js`, `install.js`, `404.html`), gallery images (`crossing.jpg`, `shot-tavern.jpg`, `shot-townhall.jpg`, `shot-caverns.jpg`), `play.html`, `game.js`, `campaign.js`, `terrain.js`, `sw.js`, `manifest.webmanifest`, vector/PNG icons (`valley.svg`, `lantern.svg`, `icon-192.png`, `icon-512.png`), `_headers` and `licenses.txt`. The landing page registers `sw.js` for offline readiness; the campaign worker and optional AI requests start only on `/play`. Upload only this folder. Never upload the repository, the whole `dist` folder or an environment file.
 
 ## Publish
 

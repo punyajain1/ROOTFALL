@@ -41,13 +41,11 @@ Flood-fill reachable outdoor area from legacy spawn `(0, 33)` with vault unlocke
 | Northern Foothills | `ruined_observatory` | Ruined Observatory | `(-56, -72)` | West switchback, high ridge stair |
 | Northern Foothills | `echo_caverns` | Echo Caverns | `(58, -74)` | East ravine path, watchfire ledge |
 
-## Density Budget
-- Named destinations: **20** (+ Roadside Camp & Abandoned House = 22 physical sites)
-- Distinct encounters: **20** (Section 7 list)
-- Optional quests: **15** (3 per district)
-- Hidden finds: **40** (8 per district)
-- Every major road includes a landmark, clue, decision, or encounter within ~45s of walking (`4.8 u/s` ≈ `216u` per 45s).
+## Kingdom content and road graph
+- Named sites: **22** physical locations across five districts (20 named destinations plus Roadside Camp and House with Two Cups).
+- Autonomous core agents: **18** (seven paired institutions plus four independents).
+- Scripted specialists: **6** (`src/shared/rf_specialists.ts`).
+- Notice boards: **6** (`BOARDS` in `src/shared/rf_minds.ts`).
+- Decorative roadside scenery vignettes: **20** (`SCENERY` in `src/shared/rf_catalog.ts`).
 
-## Road graph for agents
-
-`src/shared/rf_roads.ts` samples every road segment about every 3 units, joins nearby points, adds the Disputed Bridge link and connects each door threshold to its nearest road points. The graph has about 560 nodes. Edges that cross the Disputed Bridge or the archive passage carry their gate and are skipped while it is closed. `tests/rf_world.test.ts` routes from the market to every location door with the crossing closed and checks every waypoint is walkable.
+`src/shared/rf_roads.ts` samples every road segment about every 3 units, joins nearby points, adds the Disputed Bridge link and connects each door threshold to its nearest road points. The graph has **559 nodes**. Edges that cross the Disputed Bridge or the archive passage carry their gate and are skipped while it is closed. `tests/rf_world.test.ts` routes from the market to every location door with the crossing closed and checks every waypoint is walkable.

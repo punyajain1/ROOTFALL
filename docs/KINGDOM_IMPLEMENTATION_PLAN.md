@@ -72,9 +72,9 @@ Use isolated fresh saves. Ask one player to open the tower without claiming ever
 
 [Memory retrieval](../src/campaign/memory.ts) ranks tagged kingdom events by word overlap, recency and importance. The 20-entry actor buffer preferentially evicts chatter. A forwarded report shares a versioned source ID across both hops. An actor ignores duplicates while retained. Opposing reports from separate events remain separate. Chat uses the last six dialogue lines and up to five distinct event excerpts. Confidence is an authored indication of source trust. It grants no rights. Ask “What do you remember?” or “Why did you tell Sable?” for local recall and testimony. These use the speaker’s highest-ranked event or latest decision.
 
-### C. Personal AI access on Pages
+### C. Personal AI access
 
-Offline is the default. Choose Groq or Gemini in **P → Live AI**. The campaign worker keeps a personal key in memory, sends it directly to one fixed provider endpoint and forgets it on disconnect or reload. The separate host option still uses the capped Pages Function. See [setup and privacy](CLOUDFLARE_PAGES.md). All provider tests use fixtures.
+Offline is the default. Choose Groq or Gemini in **P → Live AI**. The campaign worker keeps a personal key in memory, sends it directly to one fixed provider endpoint and forgets it on disconnect or reload. See [setup and privacy](CLOUDFLARE_PAGES.md). All provider tests use fixtures.
 
 ### D. Decisions and trade
 
@@ -82,15 +82,28 @@ Each recipient handles at most one report per six simulation seconds. Loyalty an
 
 Vex’s audit delay and Rowan’s work slip normally cost two crowns, plus one each for an active alarm and full suspicion from Vex. With three outside seats, ask a sworn Aldric to cap fees at one crown. A vote follows after 30 simulation seconds. Four outside seats with both members sworn and the leader below two suspicion keep the law. Otherwise normal prices return. This motion is available once per run. The council ledger shows the countdown and result.
 
+## Exposure, custody, Treasury entry and charter laws
+
+Implemented in [street.ts](../src/campaign/street.ts), [dominion.ts](../src/campaign/dominion.ts) and [rf_court.ts](../src/shared/rf_court.ts):
+
+- **Private bonds.** Any agent can accept a 90-second promise of payment after you hear their private lead. Defaulting creates a lasting memory, suspicion and exposure.
+- **Exposure (0–5).** Levels are `Unknown`, `Questioned`, `Watched`, `Wanted`, `Hunted` and `Detained`. Lina sells sanctuary to reduce exposure for one crown. At level 4 (or during First Bell pursuit), a visible guard close enough can detain you, placing your purse and items into recoverable escrow. Use the guard register to pay, call a sworn witness or use a key impression, or wait 45 simulation seconds for parole back to level 1.
+- **Treasury entry.** Enter the Memory House through a sworn Maren/Nyra, a lured Maren (single entry), an inspector cloak plus Elowen's backing, a forged decree, Nyra's altered tax roll, sworn Bram's diversion (single entry), sworn Vex's testimony, an unguarded night shift gap (20s window, single entry), or the `permit` charter law. Entry never grants vault funds by itself.
+- **ROOT charter laws.** With the throne and all six outside seats, ratify the ROOT charter with the Architect. Call a 20-second vote for one law at a time: `toll` (abolish guild fees), `permit` (open Treasury and Archive passage) or `orders` (delegate royal orders to Aldric, enabling royal pardons). Repealing restores the previous law.
+
 ## 5. Verification handoff
 
 Run on Node 24.13 or later. Use isolated browser profiles and disposable saves.
 
 | Command | Expected coverage |
 | --- | --- |
-| `npm run check` | Types, lint, all rules and persistence suites including `tests/rf_court.test.ts` |
-| `npm run preview:pages` | Build and serve the local preview on 4174 |
-| `npm run test:pages` | Offline start, forged notice, spying tools, lessons, backup, stale tabs, Sandbox restoration, mocked personal AI |
+| `npm run check` | Types, Biome lint, all 14 Node suites (103 tests) including `tests/rf_court.test.ts` and `tests/rf_seat_guide.test.ts` |
+| `npm run preview:pages` | Build and serve the local preview on `127.0.0.1:4174` |
+| `npm run test:pages` | Offline start, forged notice, spying tools, lessons, backup, stale tabs, Sandbox restoration, mocked personal AI, no-JS landing and 390 px layout |
+| `node scripts/test-first-bell.ts` | Fresh kingdom, sight, theft and reload |
+| `node scripts/test-harvest.ts` | Full grain escort on foot with reloads |
+| `node scripts/test-npc.ts` (`first`, `overhead`) | Bram tap/wheel/dialogue/supper and private orders in both cameras |
+| `node scripts/test-contracts.ts` (`--specialist`, `--wolf`, `--escort`) | Board, specialist, real-time wolf combat and escort |
 | `node scripts/test-kingdom.ts` | Prepared 17-pledge fixture, throne, assembly, reload and 18 relationship entries |
 | `node scripts/test-upgrade.mjs` | Old offline cache replacement and IndexedDB retention |
 | `node scripts/test-world.ts` | Travel, interiors, chunk release, cameras, presets and agents moving |

@@ -14,11 +14,11 @@ Optional: campaign worker → Groq or Gemini with the player's own session key
 
 | Layer | Files | Role |
 | --- | --- | --- |
-| Shared data | `src/shared/` | World map, collision, `heightAt()`, road graph, catalogue, court graph, offices, specialists, mind and technique shapes, graphics tiers. Runs in the page and the worker. |
+| Shared data | `src/shared/` | World map, collision, `heightAt()`, road graph (559 nodes), catalogue, court graph, offices, seat guidance (`rf_seat_guide.ts`), specialists (`rf_specialists.ts`), mind and technique shapes, graphics tiers. Runs in the page and the worker. |
 | Rules | `src/campaign/` | `rules.ts` dispatches every operation and checks proximity, floor, revision and stage. `crossing.ts`, `first_bell.ts`, `dominion.ts`, `court.ts`, `street.ts`, `ledger.ts`, `contracts.ts`, `business.ts` hold the kingdom. `minds.ts` moves and decides for agents. `dialogue.ts` and `turn.ts` handle talk and the bounded model contract. |
 | Worker | `src/local/` | Request schema validation (`requests.ts`), one queued request at a time, optimistic revision checks, IndexedDB commits inside one transaction, backup validation, the personal provider session. |
-| Client | `src/client/` | Rendering, chunk streaming (5×5 window of 12-unit chunks), interiors, rigs predicted along agent paths, HUD, map, ledger, spying tools, audio, controls, post-processing. |
-| Release | `scripts/build-pages.ts`, `pages/` | esbuild bundles `game.js`, `campaign.js` and `terrain.js` into `dist/rootfall` with a landing page, manifest, headers and service worker. `scripts/preview-pages.ts` serves it on 127.0.0.1:4174. |
+| Client | `src/client/` | Rendering, chunk streaming (5×5 window of 12-unit chunks), terrain generation (`rf_terrain.ts`), night sky (`rf_sky.ts`), interiors, rigs predicted along agent paths, HUD, map, ledger, spying tools, audio, controls, post-processing. |
+| Release | `scripts/build-pages.ts`, `pages/` | esbuild bundles `game.js`, `campaign.js` and `terrain.js` into `dist/rootfall` with a standalone landing page (`landing.js`, `clear-storage.js`, `install.js`), gallery images, manifest, headers and service worker. The landing page registers the offline service worker; the campaign worker and AI requests start on `/play`. `scripts/preview-pages.ts` serves it on `127.0.0.1:4174`. |
 
 ## Saves
 

@@ -1,6 +1,6 @@
-# ROOTFALL · Project summary · 2026-12-22
+# ROOTFALL · Project summary · 2026-12-26
 
-[Agent handoff](AGENT_HANDOFF.md) · [Roadmap](ROADMAP.md) · [Development log](DEVELOPMENT_LOG.md)
+[Roadmap](ROADMAP.md) · [Development log](DEVELOPMENT_LOG.md) · [Testing](docs/TESTING.md)
 
 ## Objective
 
@@ -8,19 +8,19 @@ A lightweight, single-player browser game. The only human takes over a medieval 
 
 ## Current state
 
-- **One story.** Seize the Kingdom. The Clock Tower Mystery, the original chapter game, the Node and SQLite edition, MCP and A2A adapters, InkJS and the shared chat Function were removed on the owner's instruction. World visuals (terrain, buildings, interiors, caves, scenery vignettes, sky, audio) were kept. Legacy modules still used by the renderer moved to `src/client/` (`audio`, `controls`, `estates`, `regions`, `hud`, `post`, `textures`).
+- **One story.** Seize the Kingdom. The Clock Tower Mystery, the original chapter game, the Node and SQLite edition, MCP and A2A adapters, InkJS and the shared chat Function were removed on the owner's instruction. World visuals (terrain, buildings, interiors, caves, scenery vignettes, sky, audio) were kept. Shared renderer modules live in `src/client/` (`audio`, `controls`, `estates`, `regions`, `hud`, `post`, `textures`).
 - **Browser runtime.** `src/local/campaign-worker.ts` runs every rule and agent and saves to IndexedDB `rootfall-kingdom` (`schemaVersion: 3`). The retired `rootfall-v2` database is deleted on first load (owner chose to discard old saves). The release is a static site in `dist/rootfall`.
 - **Autonomous agents** (`src/campaign/minds.ts`, `src/shared/rf_minds.ts`, `src/shared/rf_roads.ts`). Agents leave buildings on errands along a 559-node road graph with A*, notice a wanted human, witness crimes and walk to report them, read notices and decide to obey, ignore or report, find altered records and reverse them, search from the last sighting, realize they were fooled and learn defenses that spread to their confidant. Watch posts, sworn agents, chases, inquiries and assemblies keep fixed control.
 - **Hacking techniques** (`src/shared/rf_hacks.ts`). Twelve techniques with real-world explanation and defense, recorded as lessons in **J → Hacking techniques** from existing and new actions. New mechanics: forged notices on six boards (indirect injection), typed overrides with per-agent weakness offline or the model's verdict online (direct injection), walking witnesses with hush money and message interception (covering tracks), false complaints that stall Isolde twice (resource exhaustion), owner discovery of unseen record edits (data poisoning counter-move), and a fifth opening cover by luring Bram.
 - **Spying tools.** Hacker Vision (rule, trust, goal, alert), Record Lens, Whisperglass carrier markers on the scene and atlas, Memory Lantern (beliefs, sightings, learned guards).
 - **Optional Live AI.** Personal Groq or Gemini key only. Used for typed dialogue, spoken-override verdicts and notice decisions, applied only if the question is still open and only between planner-legal outcomes.
-- **Kept systems.** First bell, crossing, seven seats, court gossip and audits, exposure and custody, economy, 19 paid contracts, six scripted specialists, real-time combat, grain escort, ROOT laws, both cameras, adaptive graphics, map, backups, offline cache.
+- **Kept systems.** First bell, crossing, seven seats (with unfinished-seat contact guidance in `src/shared/rf_seat_guide.ts`), court gossip and audits, exposure and custody, economy, 19 paid contracts, six scripted specialists, real-time combat, grain escort, ROOT laws, both cameras, adaptive graphics, map, backups, offline cache.
 
-## Verified on 2026-12-22 (Node 24.13.0, Chrome, SwiftShader)
+## Verified baseline (2026-12-26, Node 24.13+, Chrome, SwiftShader)
 
-- `npm run check`: strict TypeScript, Biome, **99/99** Node tests (nine in `tests/rf_minds.test.ts`).
-- Offline browser journeys against the static preview: `test:pages` (notice lures Bram, spying tools, lessons, export, stale tab, imports, Sandbox restore, mocked Groq deciding a notice and a talk reply without saving the key), `test-world.ts` (fast travel, three interiors and caves, 182 chunks released, walking, both cameras, five presets, four agents moving on their own in 25 s), `test-first-bell`, `test-harvest`, `test-kingdom`, `test-contracts` (default, specialist, wolf, escort) and `test-upgrade`.
-- Gzipped JavaScript: **540,065 bytes**, down from 634,155.
+- `npm run check`: strict TypeScript clean, Biome passes with pre-existing style suggestions in `src/client/rf_game.ts`, **103/103** Node tests across 14 suites (including 12 in `tests/rf_minds.test.ts` and `tests/rf_seat_guide.test.ts`).
+- Offline browser journeys (see [docs/TESTING.md](docs/TESTING.md)): 13 invocations covering `test:pages` (forged notice, spying tools, backups, stale tab, Sandbox restore, mocked Groq, no-JS mission visibility and 390 px mobile layout), `test-world.ts`, `test-first-bell.ts`, `test-harvest.ts`, `test-npc.ts` (`default`, `first`, `overhead`), `test-contracts.ts` (`default`, `--specialist`, `--wolf`, `--escort`), `test-kingdom.ts` and `test-upgrade.mjs`. Earlier Dec 22 baseline passed all 10 then-current runs; Dec 26 landing-page follow-up re-verified `test:pages`, `test-upgrade.mjs` and Chrome responsive checks.
+- Gzipped JavaScript (`dist/rootfall/`): **546,210 bytes** for the game bundles (`game.js` 380,424 + `campaign.js` 160,755 + `terrain.js` 5,031); **551,531 bytes** total including `landing.js`, `clear-storage.js`, `install.js` and `sw.js`.
 
 ## Not verified or not built
 
@@ -34,7 +34,7 @@ npm run check
 npm run preview:pages   # then, in a second terminal, the journeys in docs/TESTING.md
 ```
 
-Key files: `src/campaign/rules.ts` (operations), `src/campaign/minds.ts` (agents), `src/campaign/crossing.ts`, `first_bell.ts`, `dominion.ts`, `court.ts`, `street.ts`, `ledger.ts`, `contracts.ts` (kingdom), `src/local/campaign-worker.ts` and `storage.ts` (authority and saves), `src/client/rf_game.ts` (client).
+Key files: `src/campaign/rules.ts` (operations), `src/campaign/minds.ts` (agents), `src/campaign/crossing.ts`, `first_bell.ts`, `dominion.ts`, `court.ts`, `street.ts`, `ledger.ts`, `contracts.ts` (kingdom), `src/shared/rf_seat_guide.ts` (seat guidance), `src/local/campaign-worker.ts` and `storage.ts` (authority and saves), `src/client/rf_game.ts` (client).
 
 ## NPC encounters
 
@@ -48,4 +48,4 @@ Eligible surface agents use a short audience errand to approach a visible human.
 
 ## Landing page (2026-12-26)
 
-`pages/index.html` and zero-network `pages/landing.js` stand apart from `/play` (no workers, game saves or AI RPCs on `/`). Standardized on **Seize the Kingdom** across the landing page and `pages/manifest.webmanifest`. Includes a 4-shot gallery, rank ladder, 3 reign endings, tabbed missions (story, 7 public board jobs, 6 specialists, escort/combat/economy), trust-chain diagram, 7 institutions + 4 independents, interactive offline order-scoring preview, 4 spying tools, filterable 12-technique codex, Live AI setup guide with pre-filled defaults (`openai/gpt-oss-20b`, `gemini-3.5-flash-lite`), controls, FAQ, and storage-clear dialog. `scripts/preview-pages.ts` now serves `.jpg`/`.jpeg`/`.webp` MIME types, and `scripts/test-upgrade.mjs` matches the current headline. Game JS gzip unchanged at 546,210 bytes (all JS gzip 551,310 bytes). Real Groq/Gemini keys remain unverified.
+`pages/index.html` and zero-network `pages/landing.js` stand apart from `/play` (the landing page registers the offline service worker. The campaign worker and AI requests start in the game). Standardized on **Seize the Kingdom** across the landing page and `pages/manifest.webmanifest`. Includes a 4-shot gallery, rank ladder, 3 reign endings, tabbed missions (story, 7 public board jobs, 6 specialists, escort/combat/economy), trust-chain diagram, 7 institutions + 4 independents, interactive offline order-scoring preview, 4 spying tools, filterable 12-technique codex, Live AI setup guide with pre-filled defaults (`openai/gpt-oss-20b`, `gemini-3.5-flash-lite`), controls, FAQ, and storage-clear dialog. `scripts/preview-pages.ts` now serves `.jpg`/`.jpeg`/`.webp` MIME types, and `scripts/test-upgrade.mjs` matches the current headline. The latest landing changes add no game JavaScript. Real Groq/Gemini keys remain unverified.

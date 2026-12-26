@@ -6,13 +6,16 @@ ROOTFALL is tuned for ordinary laptops (such as MacBook Air devices) using plain
 
 - Instanced voxel geometry and shared materials. Only the current interior is mounted. Leaving a floor disposes its geometry, materials and instances.
 - A 5×5 window of 12-unit chunks streams around the camera. A terrain worker prepares a 7×7 window. Out-of-range chunks release their GPU resources.
-- Agent minds run in the campaign worker at a few hertz with zero model calls. Routing uses a road graph of about 560 nodes built once (under 30 ms) and A* per goal change (about 0.3 ms for the longest route). 240 simulated seconds for 18 agents take about 30 ms in Node.
+- Agent minds run in the campaign worker at a few hertz with zero model calls. Routing uses a road graph of 559 nodes built once (under 30 ms) and A* per goal change (about 0.3 ms for the longest route). 240 simulated seconds for 18 agents take about 30 ms in Node.
 - The renderer extrapolates agent positions along their saved path between worker ticks, so agents walk smoothly without extra messages.
 - HUD text updates only when it changes. Optional model requests are asynchronous and never block input or rendering.
 
 ## Bundle
 
-Gzipped JavaScript (`gzip -c dist/rootfall/*.js | wc -c`): 634,155 bytes before the kingdom-only cleanup, 540,065 bytes after it, including the agent minds. Removed: the retired campaigns, InkJS, the server, protocol SDKs and the chat Function.
+Gzipped JavaScript (`gzip -c dist/rootfall/*.js | wc -c`, 2026-12-26):
+- Game bundles: **546,210 bytes** (`game.js` 380,424 + `campaign.js` 160,755 + `terrain.js` 5,031).
+- All JS in `dist/rootfall/` (including `landing.js`, `clear-storage.js`, `install.js`, `sw.js`): **551,531 bytes**.
+- Historical baseline: 634,155 bytes before the kingdom-only cleanup; 540,065 bytes immediately after it.
 
 ## Adaptive graphics and streaming
 The camera modes share the same rendering tiers. `rf_game.ts` caps the drawing buffer at about 3.8 megapixels, even on high-DPI displays. The CSS overlay stays at browser resolution.

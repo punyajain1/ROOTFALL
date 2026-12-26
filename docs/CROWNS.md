@@ -16,7 +16,7 @@ In **Seize the Kingdom**, approach an agent, press **F** and choose **Private bu
 
 - src/campaign/ledger.ts owns balances, the last 20 transaction entries, wages and reviews. src/campaign/business.ts builds available choices and checks them again on selection. The engine validates the speaker’s proximity and revision. Monetary offers use a small local grammar. Optional AI dialogue can refer to economic flags but cannot authorize a payment. No background model calls or new dependencies.
 - A kingdom has one current letter, one active quote, one financial review and at most one outstanding hush-money demand. One review groups overlapping transactions under the original witness. The economy is a compact simulation with a common market reserve. NPC purchases and wage payments are simulated without individual trips to shops.
-- The current book uses schema 3 in IndexedDB. The retired rootfall-v2 database is discarded on first load. Resetting the kingdom resets its economy. Campaign backup validation covers numeric balances, agent references, timers and history limits. The Node edition uses its existing SQLite campaign store. The Pages release uses IndexedDB.
+- The current book uses schema 3 in IndexedDB (`rootfall-kingdom`). The retired `rootfall-v2` database is discarded on first load. Resetting the kingdom resets its economy. Campaign backup validation covers numeric balances, agent references, timers and history limits. All saves live in IndexedDB.
 - See tests/rf_economy.test.ts, scripts/test-pages.ts and scripts/test-kingdom.ts. Balance tuning still needs first-time player feedback.
 
 ## Paid contracts

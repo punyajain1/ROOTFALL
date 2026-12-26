@@ -988,6 +988,10 @@ dialog button#erase{border-color:#c95863;background:var(--oxblood-soft);color:#f
 	.btn{transition:none}
 }
 </style>
+<noscript><style>
+.tablist,.filter-row,.menu-btn,.shot-thumbs,.composer,#manage{display:none}
+[data-panel][hidden]{display:block!important;margin-top:1.5rem}
+</style></noscript>
 </head>
 <body>
 <header>
@@ -1034,7 +1038,7 @@ dialog button#erase{border-color:#c95863;background:var(--oxblood-soft);color:#f
 			<h1>ROOTFALL</h1>
 			<p class="subtitle">Seize the Kingdom</p>
 			<p class="tagline">The king is dead. His orders still stand.</p>
-			<p class="lead">You are the only human left in a voxel medieval kingdom run by 18 autonomous AI agents. Forge their orders, poison their records, exploit who they trust, and capture seven institutions — solo and offline in your browser, with optional Live AI using your own key.</p>
+			<p class="lead">Bram has orders to stop you at the bridge. Cedric might vouch for you. Whose word will Bram take? You’re the only human in this kingdom. Learn who its agents trust, get inside their institutions, and make a bid for the throne.</p>
 			<div class="actions">
 				<a class="btn primary" href="/play">Play now →</a>
 				<a class="btn" href="#missions">Explore missions</a>
@@ -1044,9 +1048,9 @@ dialog button#erase{border-color:#c95863;background:var(--oxblood-soft);color:#f
 			<div class="spec-strip">
 				<span>18 autonomous agents</span>
 				<span>7 institutions</span>
-				<span>12 real AI attacks</span>
+				<span>12 in-game techniques</span>
 				<span>19 paid contracts</span>
-				<span>No account · no server</span>
+				<span>Play without an account</span>
 			</div>
 		</div>
 
@@ -1140,7 +1144,7 @@ dialog button#erase{border-color:#c95863;background:var(--oxblood-soft);color:#f
 		<div class="sec-head">
 			<span class="eyebrow">Missions &amp; activities</span>
 			<h2>Heists, contracts, escorts, fights, and a throne to steal.</h2>
-			<p>Beyond the main takeover, a living economy rotates paid jobs every 180 simulation seconds. Run up to two paid contracts alongside letters and shortage errands — press <code>Shift + F</code> at marked targets for the direct job step.</p>
+			<p>Start at the crossing. Once inside, decide which wagon gets through, take paid work when you need crowns, or go after a seat of power. The public board changes as supplies run short.</p>
 		</div>
 
 		<div class="tablist" role="tablist" aria-label="Mission categories">
@@ -1549,45 +1553,7 @@ dialog button#erase{border-color:#c95863;background:var(--oxblood-soft);color:#f
 		<div class="sec-head">
 			<span class="eyebrow mint">AI NPCs &amp; optional Live AI setup</span>
 			<h2>All 18 agents work offline. Add your own key whenever you want.</h2>
-			<p>This landing page is a separate static page served from the host — it never runs game workers or makes AI RPC calls. Only the game at <code>/play</code> starts the local campaign worker and (if you opt in) sends HTTPS requests directly to Groq or Gemini using your session-only key.</p>
-		</div>
-
-		<div class="diagram-box" aria-label="Separation between landing page, game worker, and optional AI RPC">
-			<svg viewBox="0 0 920 156" role="img" aria-label="Landing page at slash is static with zero RPC; game at slash play runs browser campaign worker and IndexedDB, optionally making HTTPS requests to Groq or Gemini only with player key">
-				<rect x="16" y="28" width="215" height="100" fill="#14201c" stroke="#9b7c49"/>
-				<text x="123" y="54" text-anchor="middle" fill="#e9bd77" font-family="system-ui" font-size="11" font-weight="700" letter-spacing="1.2">THIS LANDING PAGE (/)</text>
-				<text x="123" y="79" text-anchor="middle" fill="#f4e6c8" font-family="Georgia" font-size="14">Static Host Server</text>
-				<text x="123" y="99" text-anchor="middle" fill="#9da59a" font-family="system-ui" font-size="11">HTML · CSS · Order preview</text>
-				<text x="123" y="116" text-anchor="middle" fill="#d9b066" font-family="system-ui" font-size="10" font-weight="700">ZERO RPC · ZERO WORKERS</text>
-
-				<line x1="231" y1="78" x2="292" y2="78" stroke="#e9bd77" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arr)"/>
-				<text x="261" y="68" text-anchor="middle" fill="#9da59a" font-family="system-ui" font-size="10">link</text>
-
-				<rect x="298" y="18" width="290" height="120" fill="#0d2524" stroke="#81ebdc"/>
-				<text x="443" y="44" text-anchor="middle" fill="#81ebdc" font-family="system-ui" font-size="11" font-weight="700" letter-spacing="1.2">GAME RUNTIME (/play)</text>
-				<text x="443" y="69" text-anchor="middle" fill="#f4e6c8" font-family="Georgia" font-size="14">Browser Campaign Worker</text>
-				<text x="443" y="89" text-anchor="middle" fill="#d4d3c4" font-family="system-ui" font-size="11">Rules authority · 559-node A* minds</text>
-				<text x="443" y="106" text-anchor="middle" fill="#d4d3c4" font-family="system-ui" font-size="11">Saves in IndexedDB (rootfall-kingdom)</text>
-				<text x="443" y="124" text-anchor="middle" fill="#81ebdc" font-family="system-ui" font-size="10" font-weight="700">WORKS 100% OFFLINE BY DEFAULT</text>
-
-				<line x1="588" y1="78" x2="658" y2="78" stroke="#81ebdc" stroke-width="1.8" marker-end="url(#arr-m)"/>
-				<text x="623" y="66" text-anchor="middle" fill="#81ebdc" font-family="system-ui" font-size="10">optional</text>
-				<text x="623" y="94" text-anchor="middle" fill="#9da59a" font-family="system-ui" font-size="9.5">HTTPS RPC</text>
-
-				<rect x="664" y="28" width="240" height="100" fill="#101c1f" stroke="#539e95" stroke-dasharray="6 4"/>
-				<text x="784" y="54" text-anchor="middle" fill="#81ebdc" font-family="system-ui" font-size="11" font-weight="700" letter-spacing="1.2">YOUR OWN KEY (OPTIONAL)</text>
-				<text x="784" y="79" text-anchor="middle" fill="#f4e6c8" font-family="Georgia" font-size="14">Groq or Gemini API</text>
-				<text x="784" y="99" text-anchor="middle" fill="#9da59a" font-family="system-ui" font-size="11">Dialogue · overrides · board notices</text>
-				<text x="784" y="116" text-anchor="middle" fill="#9da59a" font-family="system-ui" font-size="10">In-memory only · never saved</text>
-			</svg>
-			<div class="flow-mobile">
-				<div class="flow-step"><strong>This Landing Page (/) · Static Host</strong>HTML, CSS, and local order preview. <strong>Zero RPC · zero workers.</strong></div>
-				<div class="flow-arrow">↓ link</div>
-				<div class="flow-step mint"><strong>Game Runtime (/play) · Browser Worker</strong>Rules authority, 559-node A* agent minds, IndexedDB saves (<code>rootfall-kingdom</code>). <strong>100% offline by default.</strong></div>
-				<div class="flow-arrow">↓ optional HTTPS RPC</div>
-				<div class="flow-step ok"><strong>Your Own Key · Groq or Gemini</strong>Dialogue, overrides, and board notice verdicts only. Key stays in memory and is never saved.</div>
-			</div>
-			<div class="diagram-cap">Strict separation: no game server, no backend key storage, and planner-bounded AI outcomes</div>
+			<p>You can cross the bridge, earn allies, and claim the throne without setting up AI. Add a key if you want to speak to agents in your own words and read their replies. The kingdom keeps running locally either way.</p>
 		</div>
 
 		<div class="grid-2" style="align-items:start">
@@ -1617,7 +1583,7 @@ dialog button#erase{border-color:#c95863;background:var(--oxblood-soft);color:#f
 				<ol class="steps">
 					<li><strong class="num">1</strong><span>Click <strong>Play now →</strong> to open <code>/play</code>, then press <kbd>P</kbd> to open the in-game Menu.</span></li>
 					<li><strong class="num">2</strong><span>Choose <strong>Live AI · Offline</strong> (or current mode), then pick <strong>Groq · use my key</strong> or <strong>Gemini · use my key</strong>.</span></li>
-					<li><strong class="num">3</strong><span>Paste your personal API key (issued from Groq Console or Google AI Studio). Provider terms and usage billing apply to your key.</span></li>
+					<li><strong class="num">3</strong><span>Create a key in <a href="https://console.groq.com/keys" rel="noreferrer">Groq Console</a> or <a href="https://aistudio.google.com/apikey" rel="noreferrer">Google AI Studio</a>. Paste it into the in-game API key field. Provider terms and usage billing apply to your key.</span></li>
 					<li><strong class="num">4</strong><span>Confirm or edit the pre-filled <strong>Model</strong> name and set <strong>Max requests</strong> (<code>1–100</code>, default <code>20</code>). Failed or timed-out calls (13 s) still count toward your cap.</span></li>
 					<li><strong class="num">5</strong><span>Click <strong>Use for this session</strong>. Return to <strong>Live AI</strong> anytime to <strong>Disconnect · play offline</strong>. Rate limits (<code>429</code>), bad keys (<code>401/403</code>), or errors fall back automatically to the offline planner.</span></li>
 				</ol>
@@ -1746,8 +1712,8 @@ dialog button#erase{border-color:#c95863;background:var(--oxblood-soft);color:#f
 	</div>
 </footer>
 
-<dialog id="confirm">
-	<h2>Erase this journey?</h2>
+<dialog id="confirm" aria-labelledby="erase-title">
+	<h2 id="erase-title">Erase all ROOTFALL data?</h2>
 	<p>This permanently deletes ROOTFALL saves, backups, preferences and offline files on this browser. Export any journey you want to keep from Saved Journeys first. Close other ROOTFALL tabs before continuing.</p>
 	<div class="dlg-btns">
 		<button id="cancel" type="button" autofocus>Keep my data</button>

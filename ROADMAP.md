@@ -1,6 +1,6 @@
 # ROOTFALL · Roadmap
 
-[Agent handoff](AGENT_HANDOFF.md) · [x] verified · [ ] open
+[Project summary](PROJECT_SUMMARY.md) · [Testing](docs/TESTING.md) · [x] verified · [ ] open
 
 ## Next
 
@@ -9,6 +9,7 @@
 - [x] NPC encounters in both cameras. Hold interact for the action wheel, tap for dialogue, move to leave. Offline browser coverage with Bram and Mira.
 - [ ] Check narration audibly on machines with local English voices, narrow-screen wheel labels, and conversations during moving patrols with fresh players.
 
+- [ ] Run the [landing-page comprehension check](docs/LANDING_PAGE_PLAN.md) with five new players before expanding the guide.
 - [ ] Five uncoached players from a fresh kingdom. Use the [playtest sheet](docs/FIRST_FIFTEEN.md#uncoached-playtest-sheet). Record time to the first successful trick, whether they can name the technique afterwards, whether an agent's own decision surprised them, and where they got stuck. Tune persona scores, decision intervals and alert decay before adding content.
 - [ ] Verify Live AI with a real restricted Groq and Gemini key: dialogue, spoken overrides, notice decisions, request cap, failures.
 - [ ] Facing-cone vision and footstep hearing for agents. Test behind walls, in both cameras and across chunk edges.
@@ -21,7 +22,6 @@
 
 ## Done
 
-- [x] Static release reviewed against [the change inventory](KINGDOM_ONLY_CHANGES.md). The local ZIP and freshly built folder have identical file names and contents. Production publishing remains open.
 - [x] Standalone indie landing page (`pages/index.html` + zero-network `pages/landing.js`, zero RPCs on `/`) standardized on Seize the Kingdom with 4-shot gallery, missions, institutions, interactive forged-order preview, 12-technique codex, Live AI setup guide, controls, FAQ and preserved storage-clear flow. Verified with `test:pages`, `test-upgrade.mjs` and responsive Chrome captures.
 - [x] Direct actions and interaction targets across 19 paid contracts. The market escort includes a repaired or hired cart, a favor route, shortage relief, overdue wages, a levy and a seal decision. [Route and limits](docs/CROWNS.md#the-grain-escort).
 
@@ -32,7 +32,8 @@
 - [x] Typed overrides with per-agent weakness offline and the model's verdict online.
 - [x] Hush money, message interception, false complaints to Isolde.
 - [x] Spying tools: Hacker Vision with goals and alert, Record Lens, Whisperglass, Memory Lantern.
-- [x] [Ten browser runs](docs/TESTING.md#browser-journeys) passed, including the offline upgrade, first-person wolf fight, overhead escort and mock-provider decisions.
+- [x] [Browser journeys](docs/TESTING.md#browser-journeys) documented across 13 invocations (`test:pages`, `test-world.ts`, `test-first-bell.ts`, `test-harvest.ts`, `test-npc.ts` ×3, `test-contracts.ts` ×4, `test-kingdom.ts`, `test-upgrade.mjs`), including the offline upgrade, first-person wolf fight, overhead escort and mock-provider decisions.
+- [x] Seat contact guidance (`src/shared/rf_seat_guide.ts` + `tests/rf_seat_guide.test.ts`), bringing `npm run check` to 103/103 tests.
 - [x] First bell, crossing, seven seats, gossip, audits, exposure and custody, ROOT laws.
 - [x] Crowns and corruption, 19 paid contracts, six specialists, real-time combat, grain escort.
 - [x] Both cameras, adaptive graphics, chunk streaming, interiors and caves, map, offline cache, backups.

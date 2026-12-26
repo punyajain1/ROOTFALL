@@ -8,7 +8,7 @@ The whole game runs in your browser, works offline after the first visit and nee
 | :---: | :---: | :---: |
 | ![Title](images/screenshots/title.png) | ![The opening at the Disputed Crossing](images/screenshots/kingdom-opening.png) | ![Bram leaves his post after reading a forged notice](images/screenshots/kingdom-lured.png) |
 
-[Agent handoff](AGENT_HANDOFF.md) · [Release changes](KINGDOM_ONLY_CHANGES.md) · [Verified work and open items](ROADMAP.md)
+[Project summary](PROJECT_SUMMARY.md) · [Roadmap](ROADMAP.md) · [Testing](docs/TESTING.md) · [Development log](DEVELOPMENT_LOG.md)
 
 ## How it plays
 
@@ -86,6 +86,6 @@ Open <http://127.0.0.1:4174>, wait for **Ready offline**, then **Play now**. Sav
 | `src/shared/` | World map, road graph, catalogue, relationships, techniques, graphics settings |
 | `src/local/` | Campaign worker, IndexedDB saves, personal AI session |
 | `src/client/` | Rendering, HUD, map, ledger, audio, controls |
-| `pages/` | Landing page, service worker, headers, manifest |
+| `pages/` | Standalone landing page (`landing.js`, `clear-storage.js`, `install.js`), gallery shots, service worker, headers, manifest |
 | `tests/`, `scripts/` | Node suites, build, preview and browser journeys |
 | `docs/` | Design and developer documentation |
