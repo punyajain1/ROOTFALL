@@ -33,7 +33,7 @@ export function beginBell(s: World) {
 	o.phase = "scan";
 	o.due = s.simTime + 60;
 	t.report = "Human detected. Get a cover identity before Ash arrives.";
-	s.lead = "Find cover · Ask Bram whose orders he follows";
+	s.lead = "Get past Bram · Ask whose orders he follows";
 }
 export function resolveBell(s: World) {
 	const t = s.trial,
@@ -104,7 +104,7 @@ export function resolveBell(s: World) {
 			}
 		}
 		if (o.phase === "scan") {
-			s.lead = "Find cover · Bram’s notice, Cedric’s word or Aldric’s roll";
+			s.lead = "Get past Bram · Inspect the watch notice beside the bridge";
 			return;
 		}
 	}

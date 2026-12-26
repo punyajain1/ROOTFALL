@@ -6,7 +6,7 @@ if ("serviceWorker" in navigator) {
 			if (document.querySelector("#cover") && !document.querySelector("dialog[open]")) location.reload();
 		}, {once:true});
 	}
-	workers.register("/sw.js", {updateViaCache:"none"})
+	window.rootfallInstallation = workers.register("/sw.js", {updateViaCache:"none"})
 		.then(() => navigator.serviceWorker.ready)
 		.then(() => {
 			if (status) status.textContent = "Ready offline. Your journeys are saved in this browser.";

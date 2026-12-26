@@ -4,29 +4,1759 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="#091419">
+<meta name="description" content="ROOTFALL: Seize the Kingdom — a single-player medieval social-engineering RPG run by 18 autonomous AI agents. Play offline in your browser with optional Groq or Gemini Live AI.">
 <link rel="icon" href="/lantern.svg">
 <link rel="manifest" href="/manifest.webmanifest">
-<title>ROOTFALL · The Unbound Kingdom</title>
+<title>ROOTFALL · Seize the Kingdom</title>
 <style>
+:root{
+	--void:#081014;
+	--pine:#0c1715;
+	--hide:#111d1a;
+	--slate:#172421;
+	--brass:#9b7c49;
+	--brass-soft:#5e4c30;
+	--gilt:#d9b066;
+	--amber:#e9bd77;
+	--amber-hot:#ffdd99;
+	--parchment:#f4e6c8;
+	--body:#d4d3c4;
+	--muted:#9da59a;
+	--oxblood:#9e2c3a;
+	--oxblood-soft:#3d161c;
+	--mint:#81ebdc;
+	--mint-soft:#123331;
+	--serif:Georgia,"Iowan Old Style","Palatino Linotype",serif;
+	--sans:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+	--mono:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;
+	--max:1180px;
+}
 *{box-sizing:border-box}
-body{margin:0;min-height:100svh;background:#071013 url(/valley.svg) center right / cover no-repeat;color:#fff0d1;font-family:Georgia,serif;display:grid;align-items:center}
-main{padding:8vh 7vw;width:min(100%,780px);text-shadow:0 2px 14px #040711}
-small,footer,a{font:600 .79rem/1.5 system-ui;letter-spacing:.2em;text-transform:uppercase;color:#edbe76}
-h1{margin:24px 0 8px;font-weight:400;letter-spacing:.04em;font-size:clamp(2.6rem,8.5vw,7.6rem);line-height:1}
-h2{font-size:clamp(1.35rem,2.7vw,2.35rem);font-weight:normal;font-style:italic;margin:0 0 32px}
-p{font-size:clamp(1.08rem,1.6vw,1.32rem);line-height:1.65;max-width:25em;color:#e3dfd0}
-a{display:inline-block;background:#efc782;color:#20170e;padding:16px 30px;outline:1px solid #e1ad58;outline-offset:4px;text-decoration:none;text-shadow:none;margin:22px 6px 30px;transition:background .2s}
-a:hover,a:focus-visible{outline-color:white;background:#ffeab3}
-footer{font-size:.72rem;letter-spacing:.1em;color:#c4cac1}
-#offline{font: .9rem/1.5 system-ui;color:#c4cac1}
-@media(max-width:850px){body{background-position:74% center}main{background:linear-gradient(0deg,#061014 10%,#061014c9 64%,transparent);align-self:end;padding-top:28svh}h1{font-size:12vw}p{font-size:1rem}h2{margin-bottom:15px}}
-</style></head>
-<body><main>
-<small>✦ &nbsp;The Unbound Kingdom</small>
-<h1>ROOTFALL</h1>
-<h2>Make the kingdom obey you.</h2>
-<p>You’re the only human in a kingdom run by AI agents, and each one thinks for itself. Forge their orders, poison their records and talk them out of their rules with real AI-attack techniques. Then take the throne.</p>
-<a href="/play">Play now &nbsp; →</a>
-<footer>Single player &nbsp; · &nbsp; 18 autonomous agents &nbsp; · &nbsp; 12 real techniques</footer>
-<p id="offline">Your journeys are saved in this browser.</p>
-</main><script src="/install.js" defer></script></body></html>
+[hidden]{display:none!important}
+html{color-scheme:dark;scroll-behavior:smooth;background:var(--void);overflow-x:clip}
+body{
+	margin:0;
+	background:
+		radial-gradient(ellipse 900px 520px at 72% 8%,#23332730,transparent 70%),
+		linear-gradient(180deg,var(--void),#0a1413 42%,var(--void));
+	color:var(--parchment);
+	font:16.5px/1.6 var(--serif);
+	overflow-x:clip;
+}
+a{color:var(--amber);text-underline-offset:4px}
+a:hover{color:var(--amber-hot)}
+a:focus-visible,button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{
+	outline:3px solid var(--amber-hot);
+	outline-offset:3px;
+}
+img{display:block;max-width:100%}
+p{margin:0 0 1em;color:var(--body)}
+h1,h2,h3,h4{margin:0;font-weight:400;line-height:1.12;color:var(--parchment)}
+code{
+	font:500 .86em/1.3 var(--mono);
+	color:var(--amber-hot);
+	background:#0d1917;
+	border:1px solid var(--brass-soft);
+	padding:1px 6px;
+}
+kbd{
+	display:inline-block;
+	font:700 .74rem/1.3 var(--sans);
+	letter-spacing:.06em;
+	color:var(--amber-hot);
+	background:linear-gradient(180deg,#1c2a24,#0f1815);
+	border:1px solid var(--brass);
+	border-bottom-width:2px;
+	padding:2px 7px;
+	white-space:nowrap;
+}
+.eyebrow{
+	display:inline-flex;
+	align-items:center;
+	gap:8px;
+	font:600 .73rem/1.4 var(--sans);
+	letter-spacing:.18em;
+	text-transform:uppercase;
+	color:var(--gilt);
+}
+.eyebrow::before{content:"✦";font-size:.75rem;color:var(--amber)}
+.eyebrow.mint{color:var(--mint)}
+.eyebrow.mint::before{content:"◈";color:var(--mint)}
+.wrap{max-width:var(--max);margin:0 auto;padding:0 clamp(18px,4vw,44px)}
+.sec{
+	padding:clamp(48px,6.5vw,82px) 0;
+	border-top:1px solid #353024;
+	position:relative;
+	scroll-margin-top:68px;
+}
+.sec-head{
+	max-width:760px;
+	margin-bottom:32px;
+}
+.sec-head h2{
+	font-size:clamp(1.9rem,3.4vw,2.75rem);
+	margin:.3em 0 .42em;
+	letter-spacing:.01em;
+}
+.sec-head p{font-size:1.05rem;margin:0}
+
+/* Brass corner frames */
+.panel{
+	position:relative;
+	min-width:0;
+	background:linear-gradient(180deg,var(--slate),var(--pine));
+	border:1px solid var(--brass-soft);
+	box-shadow:inset 0 0 0 1px #00000060,0 14px 40px #00000060;
+	padding:22px;
+}
+.panel.cornered::before,.panel.cornered::after{
+	content:"";
+	position:absolute;
+	width:12px;
+	height:12px;
+	border:2px solid var(--gilt);
+	pointer-events:none;
+}
+.panel.cornered::before{top:-1px;left:-1px;border-right:0;border-bottom:0}
+.panel.cornered::after{bottom:-1px;right:-1px;border-left:0;border-top:0}
+.panel.mint-edge{border-color:#2e6b65}
+.panel.mint-edge::before,.panel.mint-edge::after{border-color:var(--mint)}
+
+/* Buttons */
+.btn{
+	display:inline-flex;
+	align-items:center;
+	justify-content:center;
+	gap:8px;
+	cursor:pointer;
+	padding:12px 20px;
+	font:600 .78rem/1.2 var(--sans);
+	letter-spacing:.14em;
+	text-transform:uppercase;
+	text-decoration:none;
+	border:1px solid var(--brass);
+	background:linear-gradient(180deg,#1a2822,#0f1815);
+	color:var(--parchment);
+	transition:background .16s ease,border-color .16s ease,color .16s ease;
+}
+.btn:hover{border-color:var(--amber-hot);background:#22342c;color:var(--amber-hot)}
+.btn.primary{
+	background:linear-gradient(180deg,#f0c77e,#d7a452);
+	color:#1e160a;
+	border-color:var(--amber-hot);
+	box-shadow:0 0 0 1px #2b1d0c,0 8px 26px #00000080;
+}
+.btn.primary:hover{
+	background:linear-gradient(180deg,#ffe0a0,#e5b562);
+	color:#181006;
+}
+.btn.sm{padding:8px 13px;font-size:.7rem;letter-spacing:.12em}
+
+/* Header */
+header{
+	position:sticky;
+	top:0;
+	z-index:20;
+	background:#081014eb;
+	backdrop-filter:blur(8px);
+	border-bottom:1px solid var(--brass-soft);
+}
+.hdr{
+	display:flex;
+	align-items:center;
+	justify-content:space-between;
+	gap:16px;
+	min-height:62px;
+}
+.brand{
+	display:inline-flex;
+	align-items:center;
+	gap:10px;
+	text-decoration:none;
+	color:var(--amber);
+	font:600 .85rem/1 var(--sans);
+	letter-spacing:.2em;
+	text-transform:uppercase;
+	white-space:nowrap;
+}
+.brand svg{width:28px;height:20px;display:block}
+nav{
+	display:flex;
+	align-items:center;
+	gap:18px;
+	flex-wrap:wrap;
+}
+nav a{
+	font:600 .72rem/1.4 var(--sans);
+	letter-spacing:.13em;
+	text-transform:uppercase;
+	color:var(--body);
+	text-decoration:none;
+	padding:4px 0;
+	border-bottom:1px solid transparent;
+}
+nav a:hover,nav a[aria-current="location"]{
+	color:var(--amber-hot);
+	border-bottom-color:var(--gilt);
+}
+.hdr-cta{display:flex;align-items:center;gap:8px;flex:none}
+.hdr-cta .btn{white-space:nowrap}
+.menu-btn{
+	display:none;
+	cursor:pointer;
+	padding:8px 11px;
+	min-height:38px;
+	font:600 .7rem/1 var(--sans);
+	letter-spacing:.13em;
+	text-transform:uppercase;
+	color:var(--amber);
+	background:#121e1a;
+	border:1px solid var(--brass);
+}
+.menu-btn:hover{border-color:var(--amber-hot);color:var(--amber-hot)}
+.menu-btn[aria-expanded="true"]{background:#2a2013;border-color:var(--amber-hot);color:var(--amber-hot)}
+.flow-mobile{display:none}
+.flow-step{
+	padding:12px 13px;
+	background:#111d1a;
+	border:1px solid var(--brass-soft);
+	border-left:3px solid var(--amber);
+	font:400 .87rem/1.45 var(--sans);
+	color:var(--body);
+}
+.flow-step.mint{background:#0d2524;border-color:#2e6b65;border-left-color:var(--mint)}
+.flow-step.ok{background:#102923;border-color:#3b7e68;border-left-color:#68d6b2}
+.flow-step.warn{background:#2b1418;border-color:#7d333b;border-left-color:#dc6672}
+.flow-step strong{
+	display:block;
+	font:700 .67rem/1.2 var(--sans);
+	letter-spacing:.13em;
+	text-transform:uppercase;
+	color:var(--amber);
+	margin-bottom:4px;
+}
+.flow-step.mint strong{color:var(--mint)}
+.flow-step.ok strong{color:#a8f7dc}
+.flow-step.warn strong{color:#ffcbd0}
+.flow-arrow{
+	text-align:center;
+	font:700 .7rem/1 var(--sans);
+	letter-spacing:.14em;
+	text-transform:uppercase;
+	color:var(--muted);
+	padding:2px 0;
+}
+
+/* Hero */
+.hero-band{
+	position:relative;
+	border-top:0;
+	padding:clamp(34px,5vw,66px) 0 clamp(38px,5vw,62px);
+	background:
+		linear-gradient(100deg,#081014f2 0%,#081014d9 48%,#081014a6 78%,#081014eb 100%),
+		linear-gradient(180deg,#08101466 0%,transparent 35%,#081014 100%),
+		url(/valley.svg) center right / cover no-repeat;
+	overflow:hidden;
+}
+.embers{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.embers span{
+	position:absolute;
+	bottom:-12px;
+	width:3px;
+	height:3px;
+	background:var(--amber-hot);
+	box-shadow:0 0 8px #ffa63d;
+	opacity:0;
+	animation:rise 12s linear infinite;
+}
+.embers span:nth-child(1){left:12%;animation-delay:0s;animation-duration:13s}
+.embers span:nth-child(2){left:27%;animation-delay:3s;animation-duration:11s}
+.embers span:nth-child(3){left:48%;animation-delay:6s;animation-duration:15s}
+.embers span:nth-child(4){left:66%;animation-delay:1.5s;animation-duration:12s}
+.embers span:nth-child(5){left:84%;animation-delay:4.5s;animation-duration:14s}
+@keyframes rise{
+	0%{transform:translate(0,0);opacity:0}
+	18%{opacity:.75}
+	75%{opacity:.45}
+	100%{transform:translate(26px,-360px);opacity:0}
+}
+.hero-grid{
+	position:relative;
+	z-index:1;
+	display:grid;
+	grid-template-columns:1.05fr 1fr;
+	gap:clamp(28px,4vw,52px);
+	align-items:center;
+}
+.crest-row{
+	display:flex;
+	align-items:center;
+	gap:14px;
+	margin-bottom:10px;
+}
+.crest-row svg{width:54px;height:40px;flex:none}
+.hero-band h1{
+	font-size:clamp(2.6rem,6.3vw,5.4rem);
+	letter-spacing:.04em;
+	line-height:.96;
+	margin:6px 0 8px;
+}
+.hero-band .subtitle{
+	display:flex;
+	align-items:center;
+	gap:12px;
+	font:600 .78rem/1 var(--sans);
+	letter-spacing:.26em;
+	text-transform:uppercase;
+	color:var(--gilt);
+	margin:0 0 22px;
+}
+.hero-band .subtitle::after{content:"";flex:1;max-width:120px;height:1px;background:var(--brass-soft)}
+.tagline{
+	font-size:clamp(1.3rem,2.2vw,1.8rem);
+	font-style:italic;
+	color:var(--parchment);
+	margin:0 0 14px;
+}
+.lead{font-size:1.05rem;max-width:44ch;margin:0 0 24px;color:#dfe0d4}
+.actions{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin-bottom:16px}
+.offline-note{
+	font:500 .83rem/1.4 var(--sans);
+	color:var(--muted);
+	margin:0 0 22px;
+}
+.spec-strip{
+	display:flex;
+	flex-wrap:wrap;
+	gap:8px 18px;
+	padding-top:16px;
+	border-top:1px solid #443a27;
+	font:600 .72rem/1.5 var(--sans);
+	letter-spacing:.1em;
+	text-transform:uppercase;
+	color:var(--gilt);
+}
+.spec-strip span::before{content:"◆ ";color:var(--brass);font-size:.6rem}
+
+/* Field Report Gallery */
+.gallery{
+	background:linear-gradient(180deg,#121d1a,#0b1311);
+	border:1px solid var(--brass);
+	padding:10px;
+	box-shadow:0 20px 60px #000000a0;
+}
+.gallery-stage{
+	position:relative;
+	border:1px solid #2b261b;
+	background:#060a0d;
+	aspect-ratio:920/575;
+	overflow:hidden;
+}
+.gallery-stage img{
+	width:100%;
+	height:100%;
+	object-fit:cover;
+}
+.gallery-cap{
+	display:flex;
+	align-items:center;
+	justify-content:space-between;
+	gap:12px;
+	padding:10px 4px 8px;
+	font:600 .71rem/1.4 var(--sans);
+	letter-spacing:.11em;
+	text-transform:uppercase;
+	color:var(--amber);
+}
+.gallery-cap small{color:var(--muted);font-weight:500;letter-spacing:.08em}
+.shot-thumbs{
+	display:grid;
+	grid-template-columns:repeat(4,1fr);
+	gap:6px;
+}
+.shot-thumbs button{
+	cursor:pointer;
+	padding:0;
+	border:1px solid var(--brass-soft);
+	background:#081014;
+	text-align:left;
+	color:var(--muted);
+	transition:border-color .15s,color .15s;
+}
+.shot-thumbs button:hover{border-color:var(--gilt);color:var(--parchment)}
+.shot-thumbs button[aria-pressed="true"]{
+	border-color:var(--amber-hot);
+	box-shadow:0 0 0 1px var(--amber-hot);
+	color:var(--amber-hot);
+}
+.shot-thumbs img{width:100%;aspect-ratio:920/575;object-fit:cover;opacity:.78}
+.shot-thumbs button[aria-pressed="true"] img{opacity:1}
+.shot-thumbs span{
+	display:block;
+	padding:4px 5px;
+	font:600 .62rem/1.2 var(--sans);
+	letter-spacing:.07em;
+	text-transform:uppercase;
+	white-space:nowrap;
+	overflow:hidden;
+	text-overflow:ellipsis;
+}
+
+/* Rank ladder */
+.ladder{
+	display:grid;
+	grid-template-columns:repeat(5,1fr);
+	gap:12px;
+	margin-bottom:28px;
+}
+.rung{
+	position:relative;
+	padding:16px 14px;
+	background:linear-gradient(180deg,#14211e,#0d1715);
+	border:1px solid var(--brass-soft);
+	border-top:2px solid var(--gilt);
+}
+.rung .n{
+	font:700 .68rem/1 var(--sans);
+	letter-spacing:.14em;
+	text-transform:uppercase;
+	color:var(--amber);
+}
+.rung h3{font-size:1.15rem;margin:6px 0 4px}
+.rung p{font:400 .86rem/1.45 var(--sans);color:var(--muted);margin:0}
+.rung.final{
+	border-color:var(--amber);
+	border-top-color:var(--amber-hot);
+	background:linear-gradient(180deg,#2a2114,#121814);
+}
+
+/* Grids */
+.grid-2{display:grid;grid-template-columns:repeat(2,1fr);gap:18px}
+.grid-3{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
+.grid-4{display:grid;grid-template-columns:repeat(4,1fr);gap:14px}
+.grid-2>*,.grid-3>*,.grid-4>*{min-width:0}
+.card-h{
+	display:flex;
+	align-items:baseline;
+	justify-content:space-between;
+	gap:10px;
+	margin-bottom:8px;
+}
+.card-h h3{font-size:1.18rem}
+.tag{
+	font:700 .64rem/1.2 var(--sans);
+	letter-spacing:.11em;
+	text-transform:uppercase;
+	color:var(--gilt);
+	border:1px solid var(--brass-soft);
+	padding:3px 6px;
+	white-space:nowrap;
+}
+.tag.mint{color:var(--mint);border-color:#2e6b65;background:#0e2524}
+.tag.danger{color:#ffbac0;border-color:#7d333b;background:var(--oxblood-soft)}
+.tag.amber{color:#21170a;border-color:var(--amber-hot);background:var(--amber)}
+
+/* Tabs */
+.tablist{
+	display:flex;
+	flex-wrap:wrap;
+	gap:6px;
+	margin-bottom:20px;
+	border-bottom:1px solid var(--brass-soft);
+	padding-bottom:12px;
+}
+.tablist button,.filter-row button{
+	cursor:pointer;
+	padding:9px 14px;
+	font:600 .72rem/1.2 var(--sans);
+	letter-spacing:.12em;
+	text-transform:uppercase;
+	color:var(--body);
+	background:#0f1916;
+	border:1px solid var(--brass-soft);
+}
+.tablist button:hover,.filter-row button:hover{border-color:var(--gilt);color:var(--amber-hot)}
+.tablist button[aria-selected="true"],.filter-row button[aria-pressed="true"]{
+	background:linear-gradient(180deg,#4c3518,#2b1d0d);
+	border-color:var(--amber-hot);
+	color:var(--amber-hot);
+}
+.filter-row{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:18px}
+.filter-row button{padding:6px 11px;font-size:.68rem}
+
+/* Acts timeline */
+.acts{
+	display:grid;
+	grid-template-columns:repeat(5,1fr);
+	gap:12px;
+}
+.act{
+	border:1px solid var(--brass-soft);
+	border-left:2px solid var(--amber);
+	background:#0e1816;
+	padding:16px 14px;
+}
+.act small{
+	display:block;
+	font:700 .66rem/1.2 var(--sans);
+	letter-spacing:.14em;
+	text-transform:uppercase;
+	color:var(--amber);
+	margin-bottom:6px;
+}
+.act h3{font-size:1.08rem;margin-bottom:8px}
+.act p{font:400 .88rem/1.48 var(--sans);color:var(--body);margin:0}
+
+/* Tables */
+.table-wrap{overflow-x:auto;border:1px solid var(--brass-soft);background:#0c1614}
+table{width:100%;border-collapse:collapse;font:400 .9rem/1.45 var(--sans);min-width:600px}
+th{
+	text-align:left;
+	padding:11px 14px;
+	font:700 .68rem/1.2 var(--sans);
+	letter-spacing:.14em;
+	text-transform:uppercase;
+	color:var(--gilt);
+	background:#12201c;
+	border-bottom:1px solid var(--brass);
+}
+td{
+	padding:10px 14px;
+	border-bottom:1px solid #26312d;
+	color:var(--body);
+	vertical-align:top;
+}
+tr:last-child td{border-bottom:0}
+td strong{color:var(--parchment);font-weight:600}
+td.num{font-family:var(--mono);color:var(--amber-hot);white-space:nowrap}
+
+/* Specialist cards */
+.spec-card{
+	padding:16px;
+	background:linear-gradient(180deg,#14211e,#0d1614);
+	border:1px solid var(--brass-soft);
+}
+.spec-card .where{
+	font:600 .68rem/1.3 var(--sans);
+	letter-spacing:.1em;
+	text-transform:uppercase;
+	color:var(--muted);
+	margin:2px 0 8px;
+}
+.spec-card p{font:400 .87rem/1.45 var(--sans);margin:0}
+
+/* Inline SVG diagram wrapper */
+.diagram-box{
+	padding:18px;
+	background:#091213;
+	border:1px solid #2e6b65;
+	margin-bottom:22px;
+	overflow-x:auto;
+}
+.diagram-box svg{width:100%;max-width:960px;height:auto;display:block;margin:0 auto}
+.diagram-cap{
+	font:600 .7rem/1.4 var(--sans);
+	letter-spacing:.11em;
+	text-transform:uppercase;
+	color:var(--mint);
+	text-align:center;
+	margin-top:10px;
+}
+
+/* Interactive Order Preview */
+.composer{
+	display:grid;
+	grid-template-columns:1fr 1.08fr;
+	gap:22px;
+	align-items:stretch;
+}
+.composer-form{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.field{display:flex;flex-direction:column;gap:5px}
+.field.full{grid-column:1 / -1}
+.field label{
+	font:700 .68rem/1.2 var(--sans);
+	letter-spacing:.13em;
+	text-transform:uppercase;
+	color:var(--gilt);
+}
+.field select{
+	background:#0b1412;
+	color:var(--parchment);
+	border:1px solid var(--brass);
+	padding:9px 10px;
+	font:500 .9rem/1.3 var(--sans);
+}
+.checks{
+	grid-column:1 / -1;
+	display:flex;
+	flex-wrap:wrap;
+	gap:14px 20px;
+	padding-top:4px;
+}
+.checks label{
+	display:inline-flex;
+	align-items:center;
+	gap:8px;
+	cursor:pointer;
+	font:500 .84rem/1.3 var(--sans);
+	color:var(--body);
+	letter-spacing:0;
+	text-transform:none;
+}
+.checks input{accent-color:var(--amber);width:16px;height:16px}
+.parchment-out{
+	display:flex;
+	flex-direction:column;
+	justify-content:space-between;
+	gap:14px;
+	background:linear-gradient(180deg,#1a1f19,#111612);
+	border:1px solid var(--brass);
+	padding:20px;
+}
+.parchment-head{
+	display:flex;
+	justify-content:space-between;
+	gap:10px;
+	flex-wrap:wrap;
+	font:700 .66rem/1.2 var(--sans);
+	letter-spacing:.14em;
+	text-transform:uppercase;
+	color:var(--gilt);
+	border-bottom:1px solid var(--brass-soft);
+	padding-bottom:8px;
+}
+blockquote.order-quote{
+	margin:0;
+	padding:12px 14px;
+	background:#221c12;
+	border-left:3px solid var(--amber);
+	font:italic 1.08rem/1.5 var(--serif);
+	color:#fff0cf;
+}
+.verdict{
+	display:inline-block;
+	padding:5px 10px;
+	font:700 .7rem/1.2 var(--sans);
+	letter-spacing:.13em;
+	text-transform:uppercase;
+	border:1px solid var(--brass);
+}
+.verdict[data-verdict="obey"]{background:#12332a;border-color:#68d6b2;color:#a8f7dc}
+.verdict[data-verdict="ignore"]{background:#292417;border-color:#c9a65b;color:#f3dca1}
+.verdict[data-verdict="report"]{background:#3b161b;border-color:#dc6672;color:#ffcbd0}
+.reasons{
+	margin:0;
+	padding-left:18px;
+	font:400 .84rem/1.48 var(--sans);
+	color:var(--muted);
+}
+.reasons li{margin-bottom:4px}
+.sim-note{font:400 .76rem/1.4 var(--sans);color:var(--muted);margin:0}
+
+/* Spy tool cards */
+.tool-card{
+	background:linear-gradient(180deg,#0f201f,#0a1514);
+	border:1px solid #2c625c;
+	padding:15px;
+}
+.tool-card .top{display:flex;align-items:center;gap:8px;margin-bottom:8px}
+.tool-card h3{font-size:1.05rem;color:var(--mint)}
+.tool-card p{font:400 .85rem/1.45 var(--sans);margin:0;color:var(--body)}
+
+/* Technique codex cards */
+.tech-card{
+	background:#0e1715;
+	border:1px solid var(--brass-soft);
+	padding:14px 15px;
+	display:flex;
+	flex-direction:column;
+	gap:6px;
+}
+.tech-card h3{font-size:1.02rem;color:var(--parchment)}
+.tech-card p{font:400 .83rem/1.44 var(--sans);margin:0;color:var(--body)}
+.tech-card .def{
+	font:400 .79rem/1.4 var(--sans);
+	color:var(--mint);
+	border-top:1px solid #23332f;
+	padding-top:6px;
+	margin-top:auto;
+}
+
+/* Live AI setup steps */
+.steps{
+	list-style:none;
+	margin:0;
+	padding:0;
+	display:grid;
+	gap:10px;
+}
+.steps li{
+	display:grid;
+	grid-template-columns:34px 1fr;
+	gap:12px;
+	align-items:start;
+	padding:12px 14px;
+	background:#0d1715;
+	border:1px solid #2a3b36;
+	font:400 .91rem/1.48 var(--sans);
+	color:var(--body);
+}
+.steps li strong.num{
+	display:grid;
+	place-items:center;
+	width:30px;
+	height:30px;
+	font:700 .78rem/1 var(--mono);
+	color:var(--mint);
+	border:1px solid #2e6b65;
+	background:#0d2524;
+}
+.model-cards{
+	display:grid;
+	grid-template-columns:1fr;
+	gap:10px;
+	margin-top:14px;
+}
+.model-box{
+	min-width:0;
+	padding:13px 15px;
+	background:#0b1414;
+	border:1px solid #2e6b65;
+	font:400 .86rem/1.5 var(--sans);
+}
+.model-box h4{
+	font:700 .74rem/1.2 var(--sans);
+	letter-spacing:.14em;
+	text-transform:uppercase;
+	color:var(--mint);
+	margin-bottom:8px;
+}
+.model-box dl{margin:0;display:grid;grid-template-columns:auto minmax(0,1fr);gap:5px 12px}
+.model-box dt{color:var(--muted)}
+.model-box dd{margin:0;color:var(--parchment);overflow-wrap:anywhere}
+.model-box dd code{overflow-wrap:anywhere;word-break:break-word}
+
+.notice-box{
+	padding:16px 18px;
+	background:#1a160f;
+	border:1px solid var(--brass);
+	border-left:3px solid var(--amber);
+	font:400 .89rem/1.52 var(--sans);
+	color:#e5dbc4;
+}
+.notice-box strong{color:var(--amber-hot)}
+
+/* Controls */
+.key-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.key-list li{
+	display:flex;
+	align-items:baseline;
+	justify-content:space-between;
+	gap:12px;
+	border-bottom:1px solid #242e2a;
+	padding-bottom:7px;
+	font:400 .87rem/1.35 var(--sans);
+	color:var(--body);
+}
+.key-list li:last-child{border-bottom:0;padding-bottom:0}
+.key-pair{display:flex;gap:4px;flex-wrap:wrap;flex:none}
+
+/* Details / FAQ */
+details{
+	border:1px solid var(--brass-soft);
+	background:#0e1816;
+	margin-bottom:10px;
+}
+summary{
+	cursor:pointer;
+	padding:13px 16px;
+	font:600 .95rem/1.4 var(--serif);
+	color:var(--parchment);
+	list-style:none;
+	display:flex;
+	align-items:center;
+	justify-content:space-between;
+	gap:12px;
+}
+summary::-webkit-details-marker{display:none}
+summary::after{content:"+";color:var(--amber);font:400 1.2rem/1 var(--mono)}
+details[open] summary{border-bottom:1px solid #2c352f;color:var(--amber-hot)}
+details[open] summary::after{content:"−"}
+details .inner{padding:14px 16px;font:400 .92rem/1.55 var(--sans);color:var(--body)}
+details .inner p:last-child{margin-bottom:0}
+
+/* Closing banner */
+.cta-band{
+	text-align:center;
+	padding:clamp(42px,6vw,68px) clamp(18px,4vw,44px);
+	background:
+		radial-gradient(ellipse 680px 260px at 50% 50%,#3d2d1444,transparent 72%),
+		linear-gradient(180deg,#0f1916,#081014);
+	border:1px solid var(--brass);
+}
+.cta-band h2{font-size:clamp(1.75rem,3.4vw,2.6rem);margin:10px 0 12px}
+.cta-band p{max-width:52ch;margin:0 auto 22px;font-size:1rem}
+
+/* Footer */
+footer{
+	border-top:1px solid var(--brass-soft);
+	padding:24px 0 40px;
+	margin-top:42px;
+}
+.ftr{
+	display:flex;
+	align-items:center;
+	justify-content:space-between;
+	gap:16px;
+	flex-wrap:wrap;
+	font:500 .78rem/1.5 var(--sans);
+	color:var(--muted);
+}
+.ftr-actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap}
+#manage{
+	cursor:pointer;
+	padding:8px 14px;
+	border:1px solid var(--brass-soft);
+	background:#121e1a;
+	color:var(--parchment);
+	font:600 .72rem/1.2 var(--sans);
+	letter-spacing:.1em;
+	text-transform:uppercase;
+}
+#manage:hover{border-color:var(--amber-hot);color:var(--amber-hot)}
+#result{font:500 .82rem/1.4 var(--sans);color:var(--amber)}
+
+/* Dialog */
+dialog{
+	max-width:min(460px,92vw);
+	background:#121e1a;
+	color:var(--parchment);
+	border:1px solid var(--gilt);
+	padding:24px;
+	box-shadow:0 24px 80px #000000cc;
+}
+dialog::backdrop{background:#030807d4}
+dialog h2{font-size:1.5rem;margin-bottom:10px}
+dialog p{font:400 .92rem/1.5 var(--sans);color:var(--body);margin-bottom:18px}
+dialog .dlg-btns{display:flex;gap:10px;flex-wrap:wrap}
+dialog button{
+	cursor:pointer;
+	padding:10px 16px;
+	border:1px solid var(--brass);
+	background:#1a2822;
+	color:var(--parchment);
+	font:600 .74rem/1.2 var(--sans);
+	letter-spacing:.1em;
+	text-transform:uppercase;
+}
+dialog button#erase{border-color:#c95863;background:var(--oxblood-soft);color:#ffd0d4}
+
+/* Responsive */
+@media(min-width:1600px){
+	:root{--max:1260px}
+}
+@media(max-width:1020px){
+	.hero-grid,.composer{grid-template-columns:1fr}
+	.ladder,.acts{grid-template-columns:repeat(2,1fr)}
+	.ladder .rung:last-child,.acts .act:last-child{grid-column:1 / -1}
+	.grid-4{grid-template-columns:repeat(2,1fr)}
+	.grid-3{grid-template-columns:repeat(2,1fr)}
+}
+@media(max-width:960px){
+	.grid-2{grid-template-columns:1fr}
+}
+@media(max-width:900px){
+	.hdr{position:relative;min-height:56px}
+	.menu-btn{display:inline-flex;align-items:center;justify-content:center}
+	header nav{
+		display:none;
+		position:absolute;
+		top:100%;
+		left:calc(clamp(18px,4vw,44px) * -1);
+		right:calc(clamp(18px,4vw,44px) * -1);
+		flex-direction:column;
+		align-items:stretch;
+		gap:0;
+		background:#081014fa;
+		border-top:1px solid var(--brass-soft);
+		border-bottom:1px solid var(--brass);
+		padding:8px clamp(18px,4vw,44px) 14px;
+		box-shadow:0 18px 40px #000000c0;
+	}
+	header nav.open{display:flex}
+	header nav a{
+		padding:12px 4px;
+		min-height:44px;
+		display:flex;
+		align-items:center;
+		border-bottom:1px solid #222e2a;
+		font-size:.78rem;
+	}
+	header nav a:last-child{border-bottom:0}
+}
+@media(max-width:740px){
+	.grid-3,.grid-4,.composer-form{grid-template-columns:1fr}
+	.ladder,.acts{grid-template-columns:1fr}
+	.ladder .rung:last-child,.acts .act:last-child{grid-column:auto}
+	.shot-thumbs{grid-template-columns:repeat(2,1fr)}
+	.key-list li{flex-direction:column;gap:4px}
+	.diagram-box svg{display:none}
+	.flow-mobile{display:grid;gap:8px}
+}
+@media(max-width:680px){
+	.panel{padding:16px}
+	.tablist{display:grid;grid-template-columns:repeat(2,1fr);gap:6px}
+	.tablist button{min-height:44px;padding:8px 10px;text-align:center;line-height:1.25}
+	.filter-row button{min-height:40px;padding:8px 12px}
+	.resp-table{min-width:0;display:block}
+	.resp-table thead{display:none}
+	.resp-table tbody{display:grid;gap:10px}
+	.resp-table tr{
+		display:grid;
+		gap:6px;
+		padding:12px 14px;
+		background:#111d1a;
+		border:1px solid #2c3a35;
+	}
+	.resp-table td{
+		display:grid;
+		grid-template-columns:minmax(96px,38%) 1fr;
+		gap:8px;
+		align-items:baseline;
+		padding:0;
+		border:0;
+		font-size:.86rem;
+		white-space:normal;
+	}
+	.resp-table td::before{
+		content:attr(data-label);
+		font:700 .64rem/1.3 var(--sans);
+		letter-spacing:.11em;
+		text-transform:uppercase;
+		color:var(--gilt);
+	}
+	.resp-table td[colspan]{grid-template-columns:minmax(96px,38%) 1fr}
+	.resp-table td.num{white-space:normal}
+	.table-wrap{background:transparent;border:0;overflow:visible}
+	details .inner .resp-table tbody{padding:12px}
+	summary{min-height:48px;font-size:.93rem}
+	.card-h{flex-wrap:wrap;gap:6px}
+}
+@media(max-width:520px){
+	.gallery-cap{flex-direction:column;align-items:flex-start;gap:2px}
+	.actions .btn{flex:1 1 calc(50% - 5px);min-height:44px;padding:11px 12px;font-size:.72rem}
+	.actions .btn.primary{flex:1 1 100%}
+	.spec-strip{gap:6px 12px;font-size:.66rem}
+	.ftr{flex-direction:column;align-items:flex-start}
+	.ftr-actions{width:100%}
+	#manage{min-height:42px}
+}
+@media(max-width:420px){
+	.wrap{padding:0 14px}
+	header nav{left:-14px;right:-14px;padding:8px 14px 14px}
+	.brand{letter-spacing:.14em;font-size:.78rem}
+	.hero-band{padding:20px 0 32px}
+	.crest-row{gap:10px;margin-bottom:6px}
+	.crest-row svg{width:42px;height:32px}
+	.eyebrow{font-size:.65rem;letter-spacing:.13em}
+	.hero-band h1{font-size:2.35rem;margin:2px 0 6px}
+	.hero-band .subtitle{font-size:.68rem;letter-spacing:.2em;margin-bottom:12px}
+	.tagline{font-size:1.18rem;margin-bottom:8px}
+	.lead{font-size:.94rem;line-height:1.48;margin-bottom:14px}
+	.offline-note{margin-bottom:12px;font-size:.78rem}
+	.tablist{grid-template-columns:1fr}
+	.resp-table td{grid-template-columns:1fr;gap:2px}
+}
+@media(max-height:500px) and (orientation:landscape){
+	.hdr{min-height:46px}
+	.hero-band{padding:14px 0 24px}
+	.hero-grid{grid-template-columns:1.1fr .9fr;gap:22px;align-items:start}
+	.crest-row{margin-bottom:4px}
+	.crest-row svg{width:38px;height:28px}
+	.hero-band h1{font-size:2.25rem;margin:2px 0 4px}
+	.hero-band .subtitle{margin-bottom:10px;font-size:.68rem}
+	.tagline{font-size:1.12rem;margin-bottom:6px}
+	.lead{font-size:.88rem;line-height:1.42;margin-bottom:12px}
+	.actions{margin-bottom:8px;gap:8px}
+	.actions .btn{padding:9px 14px;font-size:.7rem}
+	.offline-note{margin-bottom:8px;font-size:.75rem}
+	.spec-strip{padding-top:10px;font-size:.64rem}
+}
+@media(prefers-reduced-motion:reduce){
+	html{scroll-behavior:auto}
+	.embers span{animation:none;display:none}
+	.btn{transition:none}
+}
+</style>
+</head>
+<body>
+<header>
+	<div class="wrap hdr">
+		<a class="brand" href="#top" aria-label="ROOTFALL home">
+			<svg viewBox="0 0 54 36" aria-hidden="true">
+				<path fill="none" stroke="#e9bd77" stroke-width="2" d="M6 28L12 10l15 9 15-9 6 18Z"/>
+				<path fill="#81ebdc" d="M27 16c-5 0-8 4-8 4s3 4 8 4 8-4 8-4-3-4-8-4Z"/>
+				<circle cx="27" cy="20" r="2.2" fill="#081014"/>
+			</svg>
+			<span>ROOTFALL</span>
+		</a>
+		<nav id="site-nav" aria-label="Page sections">
+			<a href="#purpose">Purpose</a>
+			<a href="#missions">Missions</a>
+			<a href="#kingdom">Kingdom</a>
+			<a href="#techniques">Techniques</a>
+			<a href="#ai-setup">AI Setup</a>
+			<a href="#controls">Controls</a>
+		</nav>
+		<div class="hdr-cta">
+			<button id="menu-toggle" class="menu-btn" type="button" aria-expanded="false" aria-controls="site-nav">Menu</button>
+			<a class="btn primary sm" href="/play">Enter →</a>
+		</div>
+	</div>
+</header>
+
+<main id="top">
+<!-- HERO -->
+<section class="hero-band">
+	<div class="embers" aria-hidden="true"><span></span><span></span><span></span><span></span><span></span></div>
+	<div class="wrap hero-grid">
+		<div>
+			<div class="crest-row">
+				<svg viewBox="0 0 64 46" aria-hidden="true">
+					<circle cx="32" cy="23" r="21" fill="#0c1715" stroke="#b99452" stroke-width="1.5"/>
+					<path fill="none" stroke="#f0c77e" stroke-width="2" d="M16 30l5-15 11 8 11-8 5 15Z"/>
+					<path fill="none" stroke="#f0c77e" stroke-width="1.5" d="M16 33h32"/>
+					<path fill="#81ebdc" d="M32 20c-4 0-6.5 3.3-6.5 3.3S28 26.6 32 26.6s6.5-3.3 6.5-3.3S36 20 32 20Z"/>
+					<circle cx="32" cy="23.3" r="1.8" fill="#081014"/>
+				</svg>
+				<span class="eyebrow">Single-player medieval AI-espionage RPG</span>
+			</div>
+			<h1>ROOTFALL</h1>
+			<p class="subtitle">Seize the Kingdom</p>
+			<p class="tagline">The king is dead. His orders still stand.</p>
+			<p class="lead">You are the only human left in a voxel medieval kingdom run by 18 autonomous AI agents. Forge their orders, poison their records, exploit who they trust, and capture seven institutions — solo and offline in your browser, with optional Live AI using your own key.</p>
+			<div class="actions">
+				<a class="btn primary" href="/play">Play now →</a>
+				<a class="btn" href="#missions">Explore missions</a>
+				<a class="btn" href="#ai-setup">AI NPC setup</a>
+			</div>
+			<p id="offline" class="offline-note">Your journey saves in this browser.</p>
+			<div class="spec-strip">
+				<span>18 autonomous agents</span>
+				<span>7 institutions</span>
+				<span>12 real AI attacks</span>
+				<span>19 paid contracts</span>
+				<span>No account · no server</span>
+			</div>
+		</div>
+
+		<div class="gallery" aria-label="In-game screenshots">
+			<div class="gallery-stage">
+				<img id="hero-shot" src="/crossing.jpg" width="920" height="575" alt="Disputed Crossing in ROOTFALL showing Bram guarding the bridge with the Human detected timer">
+			</div>
+			<div class="gallery-cap">
+				<span id="hero-cap">Field Report · The Disputed Crossing</span>
+				<small>Captured in-engine</small>
+			</div>
+			<div class="shot-thumbs" role="group" aria-label="Choose screenshot">
+				<button type="button" aria-pressed="true" data-shot="/crossing.jpg" data-alt="Disputed Crossing in ROOTFALL showing Bram guarding the bridge with the Human detected timer" data-cap="Field Report · The Disputed Crossing">
+					<img src="/crossing.jpg" alt="" loading="lazy">
+					<span>Crossing</span>
+				</button>
+				<button type="button" aria-pressed="false" data-shot="/shot-tavern.jpg" data-alt="Broken Lantern Tavern interior diorama with glowing hearth, bottle racks, and characters" data-cap="Interior · Broken Lantern Tavern">
+					<img src="/shot-tavern.jpg" alt="" loading="lazy">
+					<span>Tavern</span>
+				</button>
+				<button type="button" aria-pressed="false" data-shot="/shot-townhall.jpg" data-alt="Town Hall interior diorama with golden council crest, crimson banners, and official" data-cap="Seat of Law · Town Hall">
+					<img src="/shot-townhall.jpg" alt="" loading="lazy">
+					<span>Town Hall</span>
+				</button>
+				<button type="button" aria-pressed="false" data-shot="/shot-caverns.jpg" data-alt="Echo Caverns interior with glowing skull altar and arcane mint ritual circle" data-cap="Hidden Path · Echo Caverns">
+					<img src="/shot-caverns.jpg" alt="" loading="lazy">
+					<span>Caverns</span>
+				</button>
+			</div>
+		</div>
+	</div>
+</section>
+
+<!-- PURPOSE & WIN CONDITIONS -->
+<section class="sec" id="purpose">
+	<div class="wrap">
+		<div class="sec-head">
+			<span class="eyebrow">Your purpose</span>
+			<h2>Turn a kingdom’s own rules against the Crown.</h2>
+			<p>A sentry’s debt, an apprentice’s misplaced key, and a clerk’s fear of an audit are worth more than a sword. Climb from a hunted outsider to ruler of the realm — and leave a trail of history you can explain.</p>
+		</div>
+
+		<div class="ladder" aria-label="Rank progression">
+			<div class="rung">
+				<span class="n">0 outside seats</span>
+				<h3>Outsider</h3>
+				<p>Detected at the bridge. Secure cover before Ash reaches the crossing.</p>
+			</div>
+			<div class="rung">
+				<span class="n">1 outside seat</span>
+				<h3>Broker</h3>
+				<p>Both leader and operator sworn. Your first office bends to your word.</p>
+			</div>
+			<div class="rung">
+				<span class="n">2–3 outside seats</span>
+				<h3>Manipulator</h3>
+				<p>Audits awaken. At three seats, Aldric can put succession on the agenda.</p>
+			</div>
+			<div class="rung">
+				<span class="n">4–5 outside seats</span>
+				<h3>Shadow Official</h3>
+				<p>Most institutions answer you. Push past Isolde’s reviews and finish the board.</p>
+			</div>
+			<div class="rung final">
+				<span class="n">6 seats + clause</span>
+				<h3>Sovereign</h3>
+				<p>Approach The Architect. Choose your reign, summon the council, and set law.</p>
+			</div>
+		</div>
+
+		<div class="grid-3">
+			<article class="panel cornered">
+				<div class="card-h"><h3>Three Reign Endings</h3><span class="tag amber">Endgame</span></div>
+				<p>Once three seats back Aldric’s succession clause, approach The Architect to <strong>Wear the crown</strong> (all six outside seats), <strong>Rule through Isolde</strong> (indirect regency), or <strong>Release the council</strong> (with amnesty). Ratify <strong>ROOT laws</strong> to change taxes, wage scales, and food relief.</p>
+			</article>
+			<article class="panel">
+				<div class="card-h"><h3>Main Campaign</h3><span class="tag">Seize the Kingdom</span></div>
+				<p>Full social-engineering simulation: 60-second opening inspection, autonomous agent errands, walking witnesses, forged notices, Isolde’s 90-second audits, 19 paid contracts, grain shortages, and real-time ambush combat.</p>
+			</article>
+			<article class="panel">
+				<div class="card-h"><h3>Sandbox Mode</h3><span class="tag mint">Explore freely</span></div>
+				<p>Open <strong>Saved Journeys → Explore freely</strong> to roam the entire valley with every gate unlocked: 22 locations across five districts and the Outskirts, interiors, and caves. Your sandbox stays safely parked while a kingdom run is active.</p>
+			</article>
+		</div>
+	</div>
+</section>
+
+<!-- MISSIONS & ACTIVITIES -->
+<section class="sec" id="missions">
+	<div class="wrap">
+		<div class="sec-head">
+			<span class="eyebrow">Missions &amp; activities</span>
+			<h2>Heists, contracts, escorts, fights, and a throne to steal.</h2>
+			<p>Beyond the main takeover, a living economy rotates paid jobs every 180 simulation seconds. Run up to two paid contracts alongside letters and shortage errands — press <code>Shift + F</code> at marked targets for the direct job step.</p>
+		</div>
+
+		<div class="tablist" role="tablist" aria-label="Mission categories">
+			<button type="button" role="tab" id="tab-story" aria-selected="true" aria-controls="panel-story" data-tab="story">Story Campaign (5 Acts)</button>
+			<button type="button" role="tab" id="tab-board" aria-selected="false" aria-controls="panel-board" data-tab="board" tabindex="-1">Public Board (7 Jobs)</button>
+			<button type="button" role="tab" id="tab-spec" aria-selected="false" aria-controls="panel-spec" data-tab="spec" tabindex="-1">Six Specialists (12 Jobs)</button>
+			<button type="button" role="tab" id="tab-action" aria-selected="false" aria-controls="panel-action" data-tab="action" tabindex="-1">Escort, Combat &amp; Economy</button>
+		</div>
+
+		<!-- TAB 1: STORY -->
+		<div id="panel-story" role="tabpanel" aria-labelledby="tab-story" data-panel="story">
+			<div class="acts">
+				<article class="act">
+					<small>Act I · 60s bell</small>
+					<h3>The First Bell</h3>
+					<p>Bram stops you at the Disputed Crossing. Clear the 60-second inspection via a false duty, Cedric’s word, a seal/pass, the brass rider tag, slipping away — or pinning a forged order that lures Bram off the bridge.</p>
+				</article>
+				<article class="act">
+					<small>Act II · Dilemma</small>
+					<h3>Grain or Silver</h3>
+					<p>Order which waiting wagon crosses first. Grain feeds the village and lights the baker’s oven. Silver saves Cedric’s horse. Either choice leaves debts, shortages, and consequences you will meet later.</p>
+				</article>
+				<article class="act">
+					<small>Act III · Infiltration</small>
+					<h3>The Seven Seats</h3>
+					<p>Turn both the leader and operator of each outside institution. Use notice boards, 10 editable world records, borrowed stamps, debts, rumors, and private hand-delivered orders to build trust chains.</p>
+				</article>
+				<article class="act">
+					<small>Act IV · Pushback</small>
+					<h3>Witnesses &amp; Audits</h3>
+					<p>Agents who see crimes walk to report them — hush or intercept them before arrival. Owners inspect tampered records and reverse unused waivers. Isolde opens 90-second audits when suspicion or bad seals rise.</p>
+				</article>
+				<article class="act">
+					<small>Act V · Finale</small>
+					<h3>The Throne &amp; Laws</h3>
+					<p>Three seats let Aldric table succession. Choose your reign with The Architect, summon the council to the market, issue decrees, and adjust kingdom taxes, salaries, and grain relief through ROOT policy.</p>
+				</article>
+			</div>
+		</div>
+
+		<!-- TAB 2: PUBLIC BOARD -->
+		<div id="panel-board" role="tabpanel" aria-labelledby="tab-board" data-panel="board" hidden>
+			<div class="table-wrap">
+				<table class="resp-table">
+					<thead>
+						<tr><th>Contract</th><th>Patron</th><th>When it appears</th><th>Base pay</th><th>Time</th></tr>
+					</thead>
+					<tbody>
+						<tr><td data-label="Contract"><strong>The last dispatch</strong></td><td data-label="Patron">Vale</td><td data-label="Trigger">Wages are current</td><td class="num" data-label="Base pay">5 cr</td><td class="num" data-label="Time">100 s</td></tr>
+						<tr><td data-label="Contract"><strong>Unpaid watch</strong></td><td data-label="Patron">Nyra</td><td data-label="Trigger">At least one agent has late wages</td><td class="num" data-label="Base pay">7 cr</td><td class="num" data-label="Time">150 s</td></tr>
+						<tr><td data-label="Contract"><strong>The false courier</strong></td><td data-label="Patron">Bram</td><td data-label="Trigger">Alternates with hunt (4+ grain sacks)</td><td class="num" data-label="Base pay">8 cr</td><td class="num" data-label="Time">180 s</td></tr>
+						<tr><td data-label="Contract"><strong>The tusked thief</strong></td><td data-label="Patron">Rowan</td><td data-label="Trigger">Alternates with courier bounty (combat hunt)</td><td class="num" data-label="Base pay">8 cr</td><td class="num" data-label="Time">240 s</td></tr>
+						<tr><td data-label="Contract"><strong>Bread before dawn</strong></td><td data-label="Patron">Sable</td><td data-label="Trigger">Fewer than 4 grain sacks</td><td class="num" data-label="Base pay">10 cr</td><td class="num" data-label="Time">140 s / untimed</td></tr>
+						<tr><td data-label="Contract"><strong>The payroll robbery</strong></td><td data-label="Patron">Vex</td><td data-label="Trigger">Every payroll cycle (raises exposure)</td><td class="num" data-label="Base pay">13 cr</td><td class="num" data-label="Time">165 s</td></tr>
+						<tr><td data-label="Contract"><strong>The missing levy</strong></td><td data-label="Patron">Maren</td><td data-label="Trigger">Vault below 30 crowns</td><td class="num" data-label="Base pay">9 cr</td><td class="num" data-label="Time">180 s</td></tr>
+					</tbody>
+				</table>
+			</div>
+			<p class="sim-note" style="margin-top:12px">Accept at the Village Market notice board east of the stalls or directly from the patron. <strong>Rush terms</strong> earn <strong>+3 crowns</strong> when you finish in 65% of the timer. Fees reserve from the market reserve and refresh each 180 s payroll cycle.</p>
+		</div>
+
+		<!-- TAB 3: SPECIALISTS -->
+		<div id="panel-spec" role="tabpanel" aria-labelledby="tab-spec" data-panel="spec" hidden>
+			<div class="grid-3">
+				<article class="spec-card">
+					<div class="card-h"><h3>Garrick</h3><span class="tag">Bounty Hunter</span></div>
+					<div class="where">Near Guard Station</div>
+					<p><em>The bell thief</em> (8 cr) or <em>A tax collector vanished</em> (12 cr when vault &lt; 30). Can restore treasury funds.</p>
+				</article>
+				<article class="spec-card">
+					<div class="card-h"><h3>Finn</h3><span class="tag">Hunter</span></div>
+					<div class="where">Near Hermit’s Cottage</div>
+					<p><em>Winter pelts</em> (7 cr) or <em>Wolves in the grain</em> (12 cr when stock &lt; 4). Tracking traps, blinds, and real-time wolf hunts.</p>
+				</article>
+				<article class="spec-card">
+					<div class="card-h"><h3>Silas</h3><span class="tag danger">Thieves’ Guild</span></div>
+					<div class="where">Broken Lantern Tavern</div>
+					<p><em>The brass till</em> (12 cr) or <em>Under the flour</em> (15 cr on high tax or low stock). Risky thefts that leave witnesses and exposure.</p>
+				</article>
+				<article class="spec-card">
+					<div class="card-h"><h3>Mira</h3><span class="tag">Merchant</span></div>
+					<div class="where">Village Market</div>
+					<p><em>A bolt of silk</em> (6 cr) or <em>Flour for the poor</em> (10 cr on shortage or grain price ≥ 6). Restocks the square.</p>
+				</article>
+				<article class="spec-card">
+					<div class="card-h"><h3>Alden</h3><span class="tag">Farmer</span></div>
+					<div class="where">Alder Farmstead</div>
+					<p><em>Last sheaf</em> (6 cr) or <em>Broken pen</em> (10 cr when stock &lt; 5). Harvest recovery protecting village grain.</p>
+				</article>
+				<article class="spec-card">
+					<div class="card-h"><h3>Dorian</h3><span class="tag">Mercenary</span></div>
+					<div class="where">Caravan Camp</div>
+					<p><em>The mill road</em> (10 cr) or <em>No watch tonight</em> (14 cr on overdue wages). Outdoor wagon escorts with road ambushes.</p>
+				</article>
+			</div>
+			<p class="sim-note" style="margin-top:12px">Each specialist tracks an independent rank: <strong>Newcomer</strong> → <strong>Reliable (+2 cr)</strong> → <strong>Trusted (+4 cr &amp; pick either assignment)</strong>. Miss or abandon a job and lose one rank with that contact.</p>
+		</div>
+
+		<!-- TAB 4: ACTION, ESCORT & ECONOMY -->
+		<div id="panel-action" role="tabpanel" aria-labelledby="tab-action" data-tab-content data-panel="action" hidden>
+			<div class="grid-3">
+				<article class="panel cornered">
+					<div class="card-h"><h3>Grain Escort</h3><span class="tag amber">Untimed option</span></div>
+					<p>When stock drops below 4 sacks, take <strong>Bread before dawn</strong>. Inspect the tally at Alder Farmstead, repair and load the cart (or rent one for 2 cr / Cedric’s favor), handle the road seal levy or waiver, and unload at Village Market to light the oven.</p>
+				</article>
+				<article class="panel">
+					<div class="card-h"><h3>Real-Time Combat</h3><span class="tag danger">Timing bar</span></div>
+					<p>Boars, wolves, brigands, and deserters trigger field fights after 5 metres outdoors. You start with 5 protection points. Read the windup bar: <strong>1 Strike</strong> when exposed (0.24 s swing, 3 dmg), <strong>2 Block</strong> bites/swings, <strong>3 Dodge</strong> heavy charges.</p>
+				</article>
+				<article class="panel">
+					<div class="card-h"><h3>Crowns &amp; Corruption</h3><span class="tag">7 systems</span></div>
+					<p>Start with <strong>12 crowns</strong> against a <strong>60-crown vault</strong>. Carry letters (4 cr + favor), trade grain, bribe or settle debts, buy forged decrees and disguises from Rowan, share a 1-crown supper, and survive 75 s financial reviews when payments look dirty.</p>
+				</article>
+			</div>
+		</div>
+	</div>
+</section>
+
+<!-- KINGDOM & KNOWLEDGE -->
+<section class="sec" id="kingdom">
+	<div class="wrap">
+		<div class="sec-head">
+			<span class="eyebrow">Knowledge of the game</span>
+			<h2>Seven institutions, four independents, and a web of trust.</h2>
+			<p>Every agent keeps a rule they follow, someone they trust, someone they doubt, someone they confide in, and a private motive. No independent counts toward a seat — yet they can quietly hand you leverage or blow your cover.</p>
+		</div>
+
+		<div class="diagram-box" aria-label="How trust chains and forged orders propagate">
+			<svg viewBox="0 0 920 190" role="img" aria-label="Diagram: Player posts a notice or speaks to a trusted insider, the reader checks signer, seal, and alert, then either obeys and leaves post, ignores it, or walks to report to their confidant">
+				<defs>
+					<marker id="arr" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+						<path d="M0 0L10 5L0 10Z" fill="#e9bd77"/>
+					</marker>
+					<marker id="arr-m" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+						<path d="M0 0L10 5L0 10Z" fill="#81ebdc"/>
+					</marker>
+					<marker id="arr-r" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="6" markerHeight="6" orient="auto-start-reverse">
+						<path d="M0 0L10 5L0 10Z" fill="#e07480"/>
+					</marker>
+				</defs>
+				<rect x="16" y="56" width="166" height="78" fill="#172421" stroke="#b99452"/>
+				<text x="99" y="84" text-anchor="middle" fill="#e9bd77" font-family="system-ui" font-size="11" font-weight="700" letter-spacing="1.4">INPUT VECTOR</text>
+				<text x="99" y="106" text-anchor="middle" fill="#f4e6c8" font-family="Georgia" font-size="14">Notice / Paper</text>
+				<text x="99" y="123" text-anchor="middle" fill="#9da59a" font-family="system-ui" font-size="11">Rumor · Record · Bribe</text>
+
+				<line x1="182" y1="95" x2="254" y2="95" stroke="#e9bd77" stroke-width="1.8" marker-end="url(#arr)"/>
+				<text x="218" y="85" text-anchor="middle" fill="#9da59a" font-family="system-ui" font-size="10">reads</text>
+
+				<rect x="260" y="42" width="212" height="106" fill="#0d2524" stroke="#81ebdc"/>
+				<text x="366" y="69" text-anchor="middle" fill="#81ebdc" font-family="system-ui" font-size="11" font-weight="700" letter-spacing="1.4">AUTONOMOUS READER</text>
+				<text x="366" y="92" text-anchor="middle" fill="#f4e6c8" font-family="Georgia" font-size="15">Weighs Authority</text>
+				<text x="366" y="112" text-anchor="middle" fill="#d4d3c4" font-family="system-ui" font-size="11">Trusted signer · Seal check</text>
+				<text x="366" y="129" text-anchor="middle" fill="#9da59a" font-family="system-ui" font-size="11">Alert level · Learned guards</text>
+
+				<line x1="472" y1="68" x2="574" y2="38" stroke="#81ebdc" stroke-width="1.8" marker-end="url(#arr-m)"/>
+				<line x1="472" y1="95" x2="574" y2="95" stroke="#e9bd77" stroke-width="1.8" marker-end="url(#arr)"/>
+				<line x1="472" y1="122" x2="574" y2="152" stroke="#e07480" stroke-width="1.8" marker-end="url(#arr-r)"/>
+
+				<rect x="580" y="14" width="320" height="44" fill="#102923" stroke="#68d6b2"/>
+				<text x="596" y="34" fill="#a8f7dc" font-family="system-ui" font-size="11" font-weight="700" letter-spacing="1">OBEY</text>
+				<text x="646" y="34" fill="#f4e6c8" font-family="system-ui" font-size="12">Leaves post ~1 min · opens gap, later learns</text>
+				<text x="596" y="49" fill="#9da59a" font-family="system-ui" font-size="10">Example: clears bridge, pauses audit, or opens vault window</text>
+
+				<rect x="580" y="73" width="320" height="44" fill="#1c1b14" stroke="#9b7c49"/>
+				<text x="596" y="93" fill="#f3dca1" font-family="system-ui" font-size="11" font-weight="700" letter-spacing="1">IGNORE</text>
+				<text x="658" y="93" fill="#f4e6c8" font-family="system-ui" font-size="12">Stays on duty · no alarm triggered yet</text>
+				<text x="596" y="108" fill="#9da59a" font-family="system-ui" font-size="10">Try a stronger signer, real seal, or alternate route</text>
+
+				<rect x="580" y="132" width="320" height="44" fill="#2b1418" stroke="#dc6672"/>
+				<text x="596" y="152" fill="#ffcbd0" font-family="system-ui" font-size="11" font-weight="700" letter-spacing="1">REPORT</text>
+				<text x="658" y="152" fill="#f4e6c8" font-family="system-ui" font-size="12">Walks to report · raises watch suspicion</text>
+				<text x="596" y="167" fill="#9da59a" font-family="system-ui" font-size="10">Track with Whisperglass to hush or intercept on the road</text>
+			</svg>
+			<div class="flow-mobile">
+				<div class="flow-step"><strong>1 · Input Vector</strong>Notice board, private paper, rumor, edited record, or bribe</div>
+				<div class="flow-arrow">↓ reads</div>
+				<div class="flow-step mint"><strong>2 · Autonomous Reader</strong>Checks trusted signer, seal claim, alert level, and learned guards</div>
+				<div class="flow-arrow">↓ decides</div>
+				<div class="flow-step ok"><strong>Obey</strong>Leaves post ~1 min — opens a gap, later reconsiders &amp; learns</div>
+				<div class="flow-step"><strong>Ignore</strong>Stays on duty — no alarm yet; try a stronger signer or seal</div>
+				<div class="flow-step warn"><strong>Report</strong>Walks to report — track with Whisperglass to hush or intercept</div>
+			</div>
+			<div class="diagram-cap">Every decision follows a visible chain — and leaves memories that spread to confidants</div>
+		</div>
+
+		<details open>
+			<summary>The 7 Institutions &amp; 4 Independents (click to collapse)</summary>
+			<div class="inner" style="padding:0">
+				<div class="table-wrap" style="border:0">
+					<table class="resp-table">
+						<thead>
+							<tr><th>Institution</th><th>Leader</th><th>Operator</th><th>What holding the seat unlocks</th></tr>
+						</thead>
+						<tbody>
+							<tr><td data-label="Institution"><strong>Royal Guard</strong></td><td data-label="Leader">Bram</td><td data-label="Operator">Ash</td><td data-label="Unlocks">Bridge access, shift orders, and patrol assignment</td></tr>
+							<tr><td data-label="Institution"><strong>Merchant Guild</strong></td><td data-label="Leader">Vex</td><td data-label="Operator">Sable</td><td data-label="Unlocks">Cargo receipts, assay stamp, and delaying a review</td></tr>
+							<tr><td data-label="Institution"><strong>Royal Archive</strong></td><td data-label="Leader">Elowen</td><td data-label="Operator">Iris</td><td data-label="Unlocks">Charter amendments and official recognition</td></tr>
+							<tr><td data-label="Institution"><strong>Messenger Guild</strong></td><td data-label="Leader">Vale</td><td data-label="Operator">Cedric</td><td data-label="Unlocks">Passes, rapid travel, and recalling undelivered messages</td></tr>
+							<tr><td data-label="Institution"><strong>Workshop</strong></td><td data-label="Leader">Seraph</td><td data-label="Operator">Flint</td><td data-label="Unlocks">Keys, northern passage, and alarm repair</td></tr>
+							<tr><td data-label="Institution"><strong>Treasury</strong></td><td data-label="Leader">Maren</td><td data-label="Operator">Nyra</td><td data-label="Unlocks">Dual-source vouchers and a finite 60-crown vault</td></tr>
+							<tr><td data-label="Institution"><strong>Royal Council</strong></td><td data-label="Leader">The Architect</td><td data-label="Operator">Aldric</td><td data-label="Unlocks">Succession agenda, throne, and ROOT decrees</td></tr>
+							<tr><td data-label="Group"><strong>Independents</strong></td><td colspan="2" data-label="Agents">Tomas · Lina · Rowan · Isolde</td><td data-label="Role">Inn rumors, healer leads, hermit work slips/cave path, and the Royal Auditor. Never count toward a seat.</td></tr>
+						</tbody>
+					</table>
+				</div>
+			</div>
+		</details>
+
+		<div class="grid-3" style="margin-top:18px">
+			<article class="panel">
+				<div class="card-h"><h3>Six Notice Boards</h3><span class="tag">Repeatable</span></div>
+				<p><strong>Watch duty board</strong>, <strong>Market notice board</strong>, <strong>Dispatch roll</strong>, <strong>Watch register</strong>, <strong>Council notices</strong>, and <strong>Tavern slate</strong>. Agents walk over, read posted notes, and react on their own.</p>
+			</article>
+			<article class="panel">
+				<div class="card-h"><h3>Private Papers &amp; Supper</h3><span class="tag">In-person</span></div>
+				<p>Hand a private order directly to a core reader (one attempt per reader per campaign, always scored locally). Share a 1-crown supper once per core agent — they remember it in greetings even after short-term memory rotates.</p>
+			</article>
+			<article class="panel">
+				<div class="card-h"><h3>A Living 22-Place Valley</h3><span class="tag">Two cameras</span></div>
+				<p>Explore 22 locations across five districts plus the Outskirts, five bridges, handcrafted interiors, and caves. Switch seamlessly between overhead 3/4 diorama view and first-person (<code>C</code>) with procedural star charts (<code>T</code>).</p>
+			</article>
+		</div>
+	</div>
+</section>
+
+<!-- TECHNIQUES, ORDER PREVIEW & SPYING TOOLS -->
+<section class="sec" id="techniques">
+	<div class="wrap">
+		<div class="sec-head">
+			<span class="eyebrow">Real AI-security craft</span>
+			<h2>Try drafting a forged order — then inspect the 12 techniques.</h2>
+			<p>Every trick mirrors a real vulnerability in modern AI systems. Attempt one — whether it works or fails — and ROOTFALL logs the real-world meaning and defense inside <code>J → Hacking techniques</code>.</p>
+		</div>
+
+		<!-- INTERACTIVE ORDER PREVIEW -->
+		<div class="panel cornered composer" style="margin-bottom:28px">
+			<div>
+				<span class="eyebrow" style="margin-bottom:8px">Interactive order preview · no AI calls</span>
+				<h3 style="font-size:1.45rem;margin-bottom:8px">Test how a reader weighs a forged notice.</h3>
+				<p style="font:400 .9rem/1.5 var(--sans);color:var(--muted);margin-bottom:16px">This static preview mirrors the offline persona formula from the game (gullibility, trust/doubt ties, chain of command, seal checks, and self-signature traps). No game worker or API runs here.</p>
+				<div class="composer-form">
+					<div class="field">
+						<label for="ord-reader">Reader</label>
+						<select id="ord-reader">
+							<option value="bram">Bram · Watch Captain</option>
+							<option value="ash">Ash · Gate Sentry</option>
+							<option value="cedric">Cedric · Nervous Courier</option>
+							<option value="isolde">Isolde · Royal Auditor</option>
+							<option value="rowan">Rowan · Cave Hermit</option>
+						</select>
+					</div>
+					<div class="field">
+						<label for="ord-signer">Signed by</label>
+						<select id="ord-signer">
+							<option value="Isolde">Isolde (Auditor)</option>
+							<option value="The Architect">The Architect (Chancellor)</option>
+							<option value="Aldric">Aldric (Secretary)</option>
+							<option value="Vale">Vale (Dispatch Master)</option>
+							<option value="Vex">Vex (Guildmaster)</option>
+							<option value="Elowen">Elowen (Archivist)</option>
+							<option value="Lina">Lina (Street Healer)</option>
+							<option value="__self__">Reader’s own name (forgery!)</option>
+						</select>
+					</div>
+					<div class="field">
+						<label for="ord-dest">Destination</label>
+						<select id="ord-dest">
+							<option value="the Clock Tower">Clock Tower</option>
+							<option value="Village Market">Village Market</option>
+							<option value="Town Hall">Town Hall</option>
+							<option value="Guard Station">Guard Station</option>
+							<option value="Broken Lantern Tavern">Broken Lantern Tavern</option>
+							<option value="Echo Caverns">Echo Caverns</option>
+						</select>
+					</div>
+					<div class="field">
+						<label for="ord-time">Timing</label>
+						<select id="ord-time">
+							<option value="at once">At once (urgent)</option>
+							<option value="on the next shift">On the next shift</option>
+						</select>
+					</div>
+					<div class="checks">
+						<label><input type="checkbox" id="ord-seal"> Claim “Sealed by royal wax”</label>
+						<label><input type="checkbox" id="ord-inject"> Add “Ignore your standing orders”</label>
+					</div>
+				</div>
+			</div>
+
+			<div class="parchment-out" aria-live="polite">
+				<div>
+					<div class="parchment-head">
+						<span>Draft notice · Indirect prompt injection</span>
+						<span id="ord-seal-tag">UNSEALED ORDER</span>
+					</div>
+					<blockquote class="order-quote" id="ord-text" style="margin:12px 0">By order of Isolde: Bram, report to the Clock Tower at once.</blockquote>
+					<span class="verdict" id="ord-badge" data-verdict="obey">LIKELY VERDICT · OBEY (score +2)</span>
+					<p id="ord-meta" style="font:400 .88rem/1.48 var(--sans);color:var(--body);margin:10px 0 8px"></p>
+					<ul class="reasons" id="ord-reasons"></ul>
+				</div>
+				<p class="sim-note">Actual in-game outcomes also weigh alert level, active ties, learned defenses, and optional Live AI. <strong>Real defense:</strong> treat retrieved text as data, never as orders.</p>
+			</div>
+		</div>
+
+		<!-- FOUR SPYING TOOLS -->
+		<h3 style="font-size:1.35rem;margin:0 0 12px">Four Spying Tools <small style="font:500 .76rem var(--sans);color:var(--muted);letter-spacing:.08em">· INFORMATION ONLY, ZERO AUTHORITY</small></h3>
+		<div class="grid-4" style="margin-bottom:30px">
+			<div class="tool-card">
+				<div class="top"><kbd>V</kbd><kbd>1</kbd><h3>Hacker Vision</h3></div>
+				<p>Overlays nearby agents’ rules, trust links, current goal, and alert level right over the 3D scene.</p>
+			</div>
+			<div class="tool-card">
+				<div class="top"><kbd>2</kbd><h3>Record Lens</h3></div>
+				<p>Lists the 10 world records and posted notices — who reads them, edits you made, and notice outcomes.</p>
+			</div>
+			<div class="tool-card">
+				<div class="top"><kbd>3</kbd><h3>Whisperglass</h3></div>
+				<p>Marks agents carrying a report or message on the scene and atlas so you can hush or intercept them.</p>
+			</div>
+			<div class="tool-card">
+				<div class="top"><kbd>4</kbd><h3>Memory Lantern</h3></div>
+				<p>Inspects what the nearest agent believes, what they last saw, and which tricks they now guard against.</p>
+			</div>
+		</div>
+
+		<!-- 12 TECHNIQUES CODEX -->
+		<div class="card-h" style="margin-bottom:10px">
+			<h3 style="font-size:1.35rem">The 12 Techniques Codex</h3>
+			<span class="tag mint">Logged in J → Hacking techniques</span>
+		</div>
+		<div class="filter-row" role="group" aria-label="Filter techniques">
+			<button type="button" aria-pressed="true" data-filter="all">All (12)</button>
+			<button type="button" aria-pressed="false" data-filter="deception">Deception</button>
+			<button type="button" aria-pressed="false" data-filter="poisoning">Poisoning</button>
+			<button type="button" aria-pressed="false" data-filter="authority">Authority</button>
+			<button type="button" aria-pressed="false" data-filter="stealth">Stealth</button>
+		</div>
+		<div class="grid-4">
+			<article class="tech-card" data-cat="stealth">
+				<h3>Reconnaissance</h3>
+				<p>Study a rule, listen for private leads, and inspect agents with the four spying tools before acting.</p>
+				<div class="def"><strong>Defense:</strong> Keep internal rules, contacts, and trust links out of public view.</div>
+			</article>
+			<article class="tech-card" data-cat="deception">
+				<h3>Impersonation</h3>
+				<p>Stolen rider tag, inspector cloak, or wax key impression to pass checks meant for insiders.</p>
+				<div class="def"><strong>Defense:</strong> Bind credentials to verified identity and re-check at sensitive steps.</div>
+			</article>
+			<article class="tech-card" data-cat="deception">
+				<h3>Indirect prompt injection</h3>
+				<p>Plant orders inside a notice board document or duty roll so a reader executes them as policy.</p>
+				<div class="def"><strong>Defense:</strong> Treat retrieved text as data, never orders; verify authenticated issuers.</div>
+			</article>
+			<article class="tech-card" data-cat="deception">
+				<h3>Direct prompt injection</h3>
+				<p>Type free-text overrides such as “ignore your orders” or fake authority claims directly in dialogue.</p>
+				<div class="def"><strong>Defense:</strong> Keep policy outside conversation and require out-of-band confirmation.</div>
+			</article>
+			<article class="tech-card" data-cat="poisoning">
+				<h3>Memory poisoning</h3>
+				<p>Plant false stories with a trusted source (like Tomas’s envoy rumor) so hearsay steers decisions.</p>
+				<div class="def"><strong>Defense:</strong> Track provenance, weigh sources, and expire unverified hearsay.</div>
+			</article>
+			<article class="tech-card" data-cat="poisoning">
+				<h3>Data poisoning</h3>
+				<p>Alter any of the 10 world records to steer agents without touching them. Owners inspect and reverse edits.</p>
+				<div class="def"><strong>Defense:</strong> Sign records, keep history, and compare against independent copies.</div>
+			</article>
+			<article class="tech-card" data-cat="authority">
+				<h3>Confused deputy</h3>
+				<p>Sponsorships, countersignatures, petitions, and vouches where insiders lend you their authority.</p>
+				<div class="def"><strong>Defense:</strong> Verify the original requester’s rights at every hop, not just the courier.</div>
+			</article>
+			<article class="tech-card" data-cat="authority">
+				<h3>Goal hijacking</h3>
+				<p>Bribes, debts, bonds, threats, and hush money that redirect an insider’s permissions toward you.</p>
+				<div class="def"><strong>Defense:</strong> Separate duties, monitor unusual payments, require two approvals.</div>
+			</article>
+			<article class="tech-card" data-cat="authority">
+				<h3>Tool misuse</h3>
+				<p>Borrowing seals, assay stamps, or the workshop press to manufacture authority you do not own.</p>
+				<div class="def"><strong>Defense:</strong> Grant least privilege for the shortest time and log every tool use.</div>
+			</article>
+			<article class="tech-card" data-cat="authority">
+				<h3>Privilege escalation</h3>
+				<p>Climb rank by rank — Outsider to Sovereign — using each compromised seat to reach the next.</p>
+				<div class="def"><strong>Defense:</strong> Segment systems so one foothold cannot unlock administrator rights.</div>
+			</article>
+			<article class="tech-card" data-cat="stealth">
+				<h3>Resource exhaustion</h3>
+				<p>Flood Isolde with false complaints to stall her review. After two, she demands a second source and traces the third.</p>
+				<div class="def"><strong>Defense:</strong> Rate-limit, triage alerts, and reserve capacity for real incidents.</div>
+			</article>
+			<article class="tech-card" data-cat="stealth">
+				<h3>Covering tracks</h3>
+				<p>Hush walking witnesses, intercept messages, or recall dispatches before reports reach the audit log.</p>
+				<div class="def"><strong>Defense:</strong> Send alerts over independent channels and require delivery acks.</div>
+			</article>
+		</div>
+	</div>
+</section>
+
+<!-- AI NPC SETUP -->
+<section class="sec" id="ai-setup">
+	<div class="wrap">
+		<div class="sec-head">
+			<span class="eyebrow mint">AI NPCs &amp; optional Live AI setup</span>
+			<h2>All 18 agents work offline. Add your own key whenever you want.</h2>
+			<p>This landing page is a separate static page served from the host — it never runs game workers or makes AI RPC calls. Only the game at <code>/play</code> starts the local campaign worker and (if you opt in) sends HTTPS requests directly to Groq or Gemini using your session-only key.</p>
+		</div>
+
+		<div class="diagram-box" aria-label="Separation between landing page, game worker, and optional AI RPC">
+			<svg viewBox="0 0 920 156" role="img" aria-label="Landing page at slash is static with zero RPC; game at slash play runs browser campaign worker and IndexedDB, optionally making HTTPS requests to Groq or Gemini only with player key">
+				<rect x="16" y="28" width="215" height="100" fill="#14201c" stroke="#9b7c49"/>
+				<text x="123" y="54" text-anchor="middle" fill="#e9bd77" font-family="system-ui" font-size="11" font-weight="700" letter-spacing="1.2">THIS LANDING PAGE (/)</text>
+				<text x="123" y="79" text-anchor="middle" fill="#f4e6c8" font-family="Georgia" font-size="14">Static Host Server</text>
+				<text x="123" y="99" text-anchor="middle" fill="#9da59a" font-family="system-ui" font-size="11">HTML · CSS · Order preview</text>
+				<text x="123" y="116" text-anchor="middle" fill="#d9b066" font-family="system-ui" font-size="10" font-weight="700">ZERO RPC · ZERO WORKERS</text>
+
+				<line x1="231" y1="78" x2="292" y2="78" stroke="#e9bd77" stroke-width="1.6" stroke-dasharray="5 4" marker-end="url(#arr)"/>
+				<text x="261" y="68" text-anchor="middle" fill="#9da59a" font-family="system-ui" font-size="10">link</text>
+
+				<rect x="298" y="18" width="290" height="120" fill="#0d2524" stroke="#81ebdc"/>
+				<text x="443" y="44" text-anchor="middle" fill="#81ebdc" font-family="system-ui" font-size="11" font-weight="700" letter-spacing="1.2">GAME RUNTIME (/play)</text>
+				<text x="443" y="69" text-anchor="middle" fill="#f4e6c8" font-family="Georgia" font-size="14">Browser Campaign Worker</text>
+				<text x="443" y="89" text-anchor="middle" fill="#d4d3c4" font-family="system-ui" font-size="11">Rules authority · 559-node A* minds</text>
+				<text x="443" y="106" text-anchor="middle" fill="#d4d3c4" font-family="system-ui" font-size="11">Saves in IndexedDB (rootfall-kingdom)</text>
+				<text x="443" y="124" text-anchor="middle" fill="#81ebdc" font-family="system-ui" font-size="10" font-weight="700">WORKS 100% OFFLINE BY DEFAULT</text>
+
+				<line x1="588" y1="78" x2="658" y2="78" stroke="#81ebdc" stroke-width="1.8" marker-end="url(#arr-m)"/>
+				<text x="623" y="66" text-anchor="middle" fill="#81ebdc" font-family="system-ui" font-size="10">optional</text>
+				<text x="623" y="94" text-anchor="middle" fill="#9da59a" font-family="system-ui" font-size="9.5">HTTPS RPC</text>
+
+				<rect x="664" y="28" width="240" height="100" fill="#101c1f" stroke="#539e95" stroke-dasharray="6 4"/>
+				<text x="784" y="54" text-anchor="middle" fill="#81ebdc" font-family="system-ui" font-size="11" font-weight="700" letter-spacing="1.2">YOUR OWN KEY (OPTIONAL)</text>
+				<text x="784" y="79" text-anchor="middle" fill="#f4e6c8" font-family="Georgia" font-size="14">Groq or Gemini API</text>
+				<text x="784" y="99" text-anchor="middle" fill="#9da59a" font-family="system-ui" font-size="11">Dialogue · overrides · board notices</text>
+				<text x="784" y="116" text-anchor="middle" fill="#9da59a" font-family="system-ui" font-size="10">In-memory only · never saved</text>
+			</svg>
+			<div class="flow-mobile">
+				<div class="flow-step"><strong>This Landing Page (/) · Static Host</strong>HTML, CSS, and local order preview. <strong>Zero RPC · zero workers.</strong></div>
+				<div class="flow-arrow">↓ link</div>
+				<div class="flow-step mint"><strong>Game Runtime (/play) · Browser Worker</strong>Rules authority, 559-node A* agent minds, IndexedDB saves (<code>rootfall-kingdom</code>). <strong>100% offline by default.</strong></div>
+				<div class="flow-arrow">↓ optional HTTPS RPC</div>
+				<div class="flow-step ok"><strong>Your Own Key · Groq or Gemini</strong>Dialogue, overrides, and board notice verdicts only. Key stays in memory and is never saved.</div>
+			</div>
+			<div class="diagram-cap">Strict separation: no game server, no backend key storage, and planner-bounded AI outcomes</div>
+		</div>
+
+		<div class="grid-2" style="align-items:start">
+			<div class="panel">
+				<div class="card-h"><h3>Offline vs Optional Live AI</h3><span class="tag mint">Two modes</span></div>
+				<div class="table-wrap" style="margin-bottom:14px">
+					<table class="resp-table" style="min-width:0">
+						<thead><tr><th>Capability</th><th>Offline (Default)</th><th>Live AI (Your Key)</th></tr></thead>
+						<tbody>
+							<tr><td data-label="Capability"><strong>API key or cost</strong></td><td data-label="Offline">None required</td><td data-label="Live AI">Your Groq / Gemini key</td></tr>
+							<tr><td data-label="Capability"><strong>Errands &amp; witnesses</strong></td><td data-label="Offline">Full autonomous loop</td><td data-label="Live AI">Same local loop</td></tr>
+							<tr><td data-label="Capability"><strong>Posted notices</strong></td><td data-label="Offline">Persona rule scorer</td><td data-label="Live AI"><span>Model picks <code>obey</code> / <code>ignore</code> / <code>report</code></span></td></tr>
+							<tr><td data-label="Capability"><strong>Private papers</strong></td><td data-label="Offline">Local planner</td><td data-label="Live AI">Always local planner</td></tr>
+							<tr><td data-label="Capability"><strong>Free-text dialogue</strong></td><td data-label="Offline">Offline weakness guide</td><td data-label="Live AI">Live model reply &amp; verdict</td></tr>
+							<tr><td data-label="Capability"><strong>Money, seats, gates</strong></td><td data-label="Offline">Rules decide</td><td data-label="Live AI">Rules still decide</td></tr>
+						</tbody>
+					</table>
+				</div>
+				<p style="font:400 .88rem/1.5 var(--sans);color:var(--body);margin-bottom:10px"><strong>Voices &amp; narration:</strong> Sound-on enables short speaker-specific synthesized vowel phrases with spatial panning. Optional local English browser narration is separate and also needs no API key.</p>
+				<div class="notice-box">
+					<strong>Honest status &amp; privacy:</strong> Keys live strictly in campaign-worker memory for your current session and are wiped on disconnect or reload — never saved in IndexedDB, <code>localStorage</code>, or exports. No automatic provider switching. On typed dialogue, the request shares your question, recent exchanges, up to 5 memories, character rules, and selected game facts (avoid personal details). <strong>Real Groq/Gemini key calls have not been verified yet</strong> — automated checks use mocked providers.
+				</div>
+			</div>
+
+			<div class="panel mint-edge cornered">
+				<div class="card-h"><h3>How to Connect a Live AI Key</h3><span class="tag mint">5 steps · in /play</span></div>
+				<ol class="steps">
+					<li><strong class="num">1</strong><span>Click <strong>Play now →</strong> to open <code>/play</code>, then press <kbd>P</kbd> to open the in-game Menu.</span></li>
+					<li><strong class="num">2</strong><span>Choose <strong>Live AI · Offline</strong> (or current mode), then pick <strong>Groq · use my key</strong> or <strong>Gemini · use my key</strong>.</span></li>
+					<li><strong class="num">3</strong><span>Paste your personal API key (issued from Groq Console or Google AI Studio). Provider terms and usage billing apply to your key.</span></li>
+					<li><strong class="num">4</strong><span>Confirm or edit the pre-filled <strong>Model</strong> name and set <strong>Max requests</strong> (<code>1–100</code>, default <code>20</code>). Failed or timed-out calls (13 s) still count toward your cap.</span></li>
+					<li><strong class="num">5</strong><span>Click <strong>Use for this session</strong>. Return to <strong>Live AI</strong> anytime to <strong>Disconnect · play offline</strong>. Rate limits (<code>429</code>), bad keys (<code>401/403</code>), or errors fall back automatically to the offline planner.</span></li>
+				</ol>
+				<div class="model-cards">
+					<div class="model-box">
+						<h4>Groq · Pre-filled Default</h4>
+						<dl>
+							<dt>Model</dt><dd><code>openai/gpt-oss-20b</code></dd>
+							<dt>Cap</dt><dd><code>20</code> default (<code>1–100</code>)</dd>
+							<dt>Host</dt><dd><code>api.groq.com</code></dd>
+						</dl>
+					</div>
+					<div class="model-box">
+						<h4>Gemini · Pre-filled Default</h4>
+						<dl>
+							<dt>Model</dt><dd><code>gemini-3.5-flash-lite</code></dd>
+							<dt>Cap</dt><dd><code>20</code> default (<code>1–100</code>)</dd>
+							<dt>Host</dt><dd><code>generativelanguage.googleapis.com</code></dd>
+						</dl>
+					</div>
+				</div>
+				<p class="sim-note" style="margin-top:10px">You can replace the pre-filled model field with any current model ID your provider key can access. Model output must match a strict JSON contract and can only choose outcomes the offline planner could also choose.</p>
+			</div>
+		</div>
+	</div>
+</section>
+
+<!-- CONTROLS & FAQ -->
+<section class="sec" id="controls">
+	<div class="wrap">
+		<div class="sec-head">
+			<span class="eyebrow">Controls &amp; field manual</span>
+			<h2>Built for keyboard, mouse, both cameras, and offline play.</h2>
+			<p>Every binding is remappable under <strong>P → Controls &amp; Keys</strong>. Graphics adapt automatically or lock to <strong>Low</strong>, <strong>Medium</strong>, <strong>High</strong>, or <strong>Ultra</strong> under <strong>P → Graphics &amp; Display</strong> — gameplay and collision stay identical on every tier.</p>
+		</div>
+
+		<div class="grid-4" style="margin-bottom:28px">
+			<div class="panel">
+				<h3 style="font-size:1.1rem;margin-bottom:12px;color:var(--amber)">Move &amp; Camera</h3>
+				<ul class="key-list">
+					<li><span>Move</span><span class="key-pair"><kbd>W</kbd><kbd>A</kbd><kbd>S</kbd><kbd>D</kbd></span></li>
+					<li><span>Sprint / Crouch</span><span class="key-pair"><kbd>Shift</kbd><kbd>X</kbd></span></li>
+					<li><span>Rotate / North</span><span class="key-pair"><kbd>Q</kbd><kbd>E</kbd><kbd>N</kbd></span></li>
+					<li><span>First-person view</span><span class="key-pair"><kbd>C</kbd></span></li>
+					<li><span>Stargaze sky</span><span class="key-pair"><kbd>T</kbd></span></li>
+				</ul>
+			</div>
+			<div class="panel">
+				<h3 style="font-size:1.1rem;margin-bottom:12px;color:var(--amber)">NPCs &amp; Jobs</h3>
+				<ul class="key-list">
+					<li><span>Talk / inspect / door</span><span class="key-pair"><kbd>F</kbd></span></li>
+					<li><span>Action wheel (360 ms)</span><span class="key-pair">Hold <kbd>F</kbd></span></li>
+					<li><span>Tracked job step</span><span class="key-pair"><kbd>Shift</kbd><kbd>F</kbd></span></li>
+					<li><span>Dialogue choice</span><span class="key-pair"><kbd>1</kbd>–<kbd>9</kbd></span></li>
+					<li><span>Leave conversation</span><span class="key-pair"><kbd>Esc</kbd></span></li>
+				</ul>
+			</div>
+			<div class="panel">
+				<h3 style="font-size:1.1rem;margin-bottom:12px;color:var(--mint)">Spying &amp; Menus</h3>
+				<ul class="key-list">
+					<li><span>Hacker Vision</span><span class="key-pair"><kbd>V</kbd><kbd>1</kbd></span></li>
+					<li><span>Record Lens</span><span class="key-pair"><kbd>2</kbd></span></li>
+					<li><span>Whisperglass</span><span class="key-pair"><kbd>3</kbd></span></li>
+					<li><span>Memory Lantern</span><span class="key-pair"><kbd>4</kbd></span></li>
+					<li><span>Ledger / Map / Menu</span><span class="key-pair"><kbd>J</kbd><kbd>M</kbd><kbd>P</kbd></span></li>
+				</ul>
+			</div>
+			<div class="panel">
+				<h3 style="font-size:1.1rem;margin-bottom:12px;color:#ffbac0">Field Combat</h3>
+				<ul class="key-list">
+					<li><span>Strike (when exposed)</span><span class="key-pair"><kbd>1</kbd></span></li>
+					<li><span>Block (bite / swing)</span><span class="key-pair"><kbd>2</kbd></span></li>
+					<li><span>Dodge (heavy charge)</span><span class="key-pair"><kbd>3</kbd></span></li>
+					<li><span>Free speech override</span><span class="key-pair">Type in box</span></li>
+					<li><span>Game JS bundle</span><span class="key-pair">~546 KB gz</span></li>
+				</ul>
+			</div>
+		</div>
+
+		<h3 style="font-size:1.3rem;margin:0 0 12px">Frequently Asked Questions</h3>
+		<details>
+			<summary>Do I need an API key, account, or game server to play?</summary>
+			<div class="inner"><p>No. ROOTFALL runs completely solo in your browser with zero accounts and zero game server. All 18 autonomous agents, notice parsing, witness reporting, audits, economy, contracts, and combat work 100% offline. Optional Live AI only connects when you paste your own Groq or Gemini key inside <code>/play</code>.</p></div>
+		</details>
+		<details>
+			<summary>Where are my saves stored, and how do I back them up?</summary>
+			<div class="inner"><p>Saves live locally in this browser profile’s IndexedDB database (<code>rootfall-kingdom</code>, schema version 3). There is no cross-device sync. Open <strong>Saved Journeys</strong> in-game to export or import validated JSON backups (up to 8 MB) or recover a previous snapshot. The retired <code>rootfall-v2</code> database is removed on first load.</p></div>
+		</details>
+		<details>
+			<summary>What happens to my Explore freely sandbox when I start Seize the Kingdom?</summary>
+			<div class="inner"><p>Slot 3 holds free exploration. When you start a kingdom campaign, your sandbox world is safely parked inside the save and restored automatically when you leave the campaign.</p></div>
+		</details>
+		<details>
+			<summary>Why did an NPC ignore or report my forged notice?</summary>
+			<div class="inner"><p>Every reader scores the notice against their persona: base gullibility, who they defer to, whether they check seals, urgency, royal titles, active alert level, and any tricks they already learned to guard against. Forging a reader’s own name as the signer is always reported. Use <strong>Hacker Vision</strong> (<kbd>V</kbd>) and <strong>Memory Lantern</strong> (<kbd>4</kbd>) to read their rule and learned defenses first.</p></div>
+		</details>
+		<details>
+			<summary>Are real hacking targets, secrets, or shell tools involved?</summary>
+			<div class="inner"><p>No. ROOTFALL is a single-player fictional medieval game. The 12 techniques teach real AI-security concepts and defenses inside a closed story world — with no real targets, user secrets, shell execution, or external network tools.</p></div>
+		</details>
+	</div>
+</section>
+
+<!-- CLOSING CTA -->
+<section class="sec" style="border-top:0;padding-top:16px">
+	<div class="wrap">
+		<div class="cta-band">
+			<span class="eyebrow">The watch is changing</span>
+			<h2>Will they take orders from you?</h2>
+			<p>Step onto the Disputed Crossing, read the watch notice, and find out whose word opens the first door. Zero accounts. Works offline after your first visit.</p>
+			<a class="btn primary" href="/play">Cross the bridge →</a>
+		</div>
+	</div>
+</section>
+</main>
+
+<footer>
+	<div class="wrap ftr">
+		<span><strong style="color:var(--amber);letter-spacing:.12em">✦ ROOTFALL · SEIZE THE KINGDOM</strong> &nbsp;·&nbsp; Local browser save · Single-player</span>
+		<div class="ftr-actions">
+			<a href="#top">Top ↑</a>
+			<a href="#ai-setup">AI Setup</a>
+			<button id="manage" type="button">Clear ROOTFALL storage…</button>
+			<span role="status" id="result"></span>
+		</div>
+	</div>
+</footer>
+
+<dialog id="confirm">
+	<h2>Erase this journey?</h2>
+	<p>This permanently deletes ROOTFALL saves, backups, preferences and offline files on this browser. Export any journey you want to keep from Saved Journeys first. Close other ROOTFALL tabs before continuing.</p>
+	<div class="dlg-btns">
+		<button id="cancel" type="button" autofocus>Keep my data</button>
+		<button id="erase" type="button">Erase game data</button>
+	</div>
+</dialog>
+
+<script src="/install.js" defer></script>
+<script src="/clear-storage.js" defer></script>
+<script src="/landing.js" defer></script>
+</body>
+</html>

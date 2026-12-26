@@ -37,6 +37,12 @@ for (const path of Object.keys(result.metafile.inputs)) {
 }
 for (const name of [
 	"_headers",
+	"crossing.jpg",
+	"shot-tavern.jpg",
+	"shot-townhall.jpg",
+	"shot-caverns.jpg",
+	"landing.js",
+	"clear-storage.js",
 	"404.html",
 	"index.html",
 	"install.js",

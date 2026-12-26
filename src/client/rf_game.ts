@@ -1,3 +1,4 @@
+import {seatGuide,type HouseName} from "../shared/rf_seat_guide.ts";
 import {specialists,specialist,positionAt,ranks,standing} from "../shared/rf_specialists.ts";
 import {freightStops,recovery,fight,foe,intent,taskText,trail,commissions as postings,issuer,fee,shortages,patrons,authority,danger,laws,forgeLead,ties,rank,titles,houses,wildcards,seats,nameOf,clause,quorum} from "../shared/rf_court.ts";
 import {countSworn,sworn,offices,missing,people} from "../shared/rf_dominion.ts";
@@ -376,6 +377,62 @@ const projection=new T.Vector3();
 function trackedJob(){
  const jobs=s.trial?.court?.economy?.active;
  return jobs?.find(a=>a.battle?.hp)??jobs?.find(a=>a.key===preferredJob)??jobs?.[0];
+}
+const guide=document.createElement("aside");
+guide.id="mission-guide";guide.hidden=true;
+const bearingIcon=document.createElement("span"),goalLabel=document.createElement("strong"),hintButton=document.createElement("button"),hintLine=document.createElement("small");
+bearingIcon.textContent="↑";hintButton.textContent="?";hintButton.title="Show next mission hint";hintButton.setAttribute("aria-label",hintButton.title);
+guide.append(bearingIcon,goalLabel,hintButton,hintLine);document.body.append(guide);
+let trackedHouse:HouseName|undefined;
+let guideKey="",hintLevel=0,guideSince=0,nearest=Infinity,nextGuide=0;
+hintButton.onclick=()=>{hintLevel=Math.min(2,hintLevel+1);nextGuide=0;};
+function missionDirection(now:number,playing:boolean){
+ const t=s.trial,o=t?.opening,job=trackedJob();
+ if(!playing||!t||fight(s)||t.court?.street?.cell||stargazing){guide.hidden=true;return;}
+ if(now<nextGuide)return;
+ nextGuide=now+125;
+ const person=(id:NpcId)=>{
+ const a=s.actors[id];
+ if(a.floorId===s.floorId)return {x:a.x,z:a.z,label:nameOf(id)};
+ if(s.floorId!=="surface")return {x:0,z:5,label:"Exit to find "+nameOf(id)};
+ const door=LOCATIONS.find(l=>l.interiorFloor===a.floorId);
+ if(door)return {x:door.x,z:door.z+.9,label:door.name+" · "+nameOf(id)};
+ };
+ const failed=t.court?.economy?.flags.includes("paper_bram")&&!t.tokens.includes("lured");
+ let clue="Move toward the marker.",example="Use the highlighted interaction when you arrive.";
+ const postCrossing=sworn(s,"bram")||!!s.trial?.rule&&s.trial.rule!=="unclaimed";
+ const institution=postCrossing?seatGuide(s,trackedHouse):undefined;
+ let caption="";
+ let target=job?nextJobPoint(s,job):undefined;
+ if(institution&&(!job||trackedHouse)&&!t.court?.inquiry){
+ target=person(institution.id);clue=institution.clue;example=institution.example;caption=institution.name;
+ }else if(t.court?.inquiry&&(!job||trackedHouse)){
+ target=person("isolde");clue="Isolde is investigating "+nameOf(t.court.inquiry.target);example="Check the witness in the ledger before the inquiry ends.";
+ }else if(job){clue=taskText(job);example="At the named target, follow the interaction prompt.";}
+ else if(o?.phase==="pursuit"&&s.floorId==="surface"){
+ target={x:-47,z:39,label:"Rider’s tag"};clue="Ash is closing in. Look for the crate.";example="Take the brass tag or flee the crossing.";
+ }else if(o&&(o.phase==="scan"||o.phase==="caught"||o.route==="escaped"&&!t.tokens.includes("witness"))){
+ const id=failed||o.phase==="caught"||o.route==="escaped"?"cedric":"bram";
+ target=person(id);clue=id==="cedric"?"Cedric can vouch for you.":"Bram follows written orders.";
+ example=id==="cedric"?"Ask Cedric to stand surety.":"Present an order with a signer Bram trusts and a destination.";
+ }else if(!job){
+ const actor=NPC_DEFS.find(n=>s.lead.toLowerCase().includes(nameOf(n.id).toLowerCase()));
+ if(actor)target=person(actor.id);
+ if(o?.route==="lured"&&s.lead.startsWith("Bram is away")&&s.crossingOpen)
+ target={x:-42,z:38,label:"Disputed Crossing"};
+ if(s.lead.includes("Village Market board")&&s.floorId==="surface")target={...BOARDS.market_board,label:"Market notice board"};
+ clue=s.lead;
+ }
+ if(!target){guide.hidden=true;return;}
+ guide.hidden=false;
+ const key=[s.floorId,job?.key,job?.step,job?.freight?.stage,o?.phase,target.label,clue].join("/");
+ const dx=target.x-s.x,dz=target.z-s.z,d=Math.hypot(dx,dz);
+ if(key!==guideKey){guideKey=key;hintLevel=0;guideSince=now;nearest=d;}
+ if(d<nearest-2){nearest=d;guideSince=now;}
+ const tier=Math.max(hintLevel,now-guideSince>32000?2:now-guideSince>14000?1:0);
+ bearingIcon.style.transform=`rotate(${Math.atan2(dx,-dz)+angle}rad)`;
+ goalLabel.textContent=`${caption?caption+" · ":""}${target.label} · ${Math.ceil(d)} m`;
+ hintLine.textContent=tier===2?example:tier===1||caption?clue:"";
 }
 function drawJob(view:T.Camera,playing:boolean){
  const a=trackedJob();
@@ -1112,7 +1169,13 @@ function renderReplyDialog(res: ActionReplyV2, repeatFn: (choiceId: string) => v
  next(action);
  };
  const a=s.actors[speaker];
- if(!wheel)respondInScene(speaker,res.line);
+ const short=res.line.match(/^.{1,150}?[.!?](?=\s)/)?.[0];
+ if(short&&res.line.length>180){
+ bodyEl.textContent=short;
+ const details=document.createElement("details"),summary=document.createElement("summary");
+ summary.textContent="Hear the rest";details.append(summary,document.createTextNode(res.line.slice(short.length).trim()));bodyEl.append(details);
+ }
+ if(!wheel)respondInScene(speaker,bodyEl.firstChild?.textContent||res.line);
  if(wheel){
  panel.classList.add("radial");
  roleEl.textContent=disposition(speaker);titleEl.textContent=nameOf(speaker);
@@ -1132,7 +1195,14 @@ function renderReplyDialog(res: ActionReplyV2, repeatFn: (choiceId: string) => v
  const warning=document.createElement("small");warning.className="warning";titleEl.after(warning);
  roleEl.textContent=`${res.role||NPC_BY_ID[speaker].role} · ${disposition(speaker)}`;
  }
- for (const c of choices) addBtn(c.label,()=>repeatFn(c.id));
+ const compact=speaker&&choices.length>4&&choices.some(c=>c.id==="draft_order");
+ const visible=compact?choices.slice(0,3):choices;
+ for(const c of visible)addBtn(c.label,()=>repeatFn(c.id));
+ if(compact)addBtn("More actions…",()=>{
+ optionsEl.replaceChildren();
+ for(const c of choices)addBtn(c.label,()=>repeatFn(c.id));
+ addBtn("Back",()=>renderReplyDialog(res,repeatFn));
+ });
 	if(activeNpcTalk && s.trial && s.actors[activeNpcTalk as NpcId].floorId!==s.floorId){
 		activeNpcTalk="";
 		optionsEl.replaceChildren();
@@ -1223,6 +1293,10 @@ function triggerInteract(direct=false,wheel=false): void {
  if(activeNpcTalk!==speaker)return;
  if(action!=="greet"&&/lift|snatch|hush|give|coin|pass|seal|notice|witness/.test(action))actionUntil=performance.now()+650;
  renderReplyDialog(res, (c) => askActor(c),openWheel&&action==="greet");
+ const house=houses.find(([,chief,operator])=>chief===speaker||operator===speaker);
+ if(house&&sworn(s,"bram")&&!sworn(s,speaker)&&action!=="greet"){
+ addBtn("Track next step",()=>{trackedHouse=house[0];closePanel();guideKey="";nextGuide=0;missionDirection(performance.now(),true);hintLevel=2;});
+ }
  openWheel=false;
  },
 			);
@@ -1276,7 +1350,7 @@ promptEl.onclick = event=>triggerInteract(event.shiftKey);
 
 // Full-screen UI screens
 function openMap(): void {
-	showPanel(`Atlas · ${bindings.map.toUpperCase()}`, "Whispering Village & Beyond", "");
+	showPanel(`Atlas · ${bindings.map.toUpperCase()}`, s.trial?`Kingdom · ${seats(s).length}/7 seats secured`:"Whispering Village & Beyond", "");
 	panel.classList.add("wide");
 	const closeWrap = () => {
 		panel.classList.remove("wide");
@@ -1302,6 +1376,24 @@ function openMap(): void {
 		onAddNote: (note) =>
 			void runOp({ op: "map_add_note", note }, () => openMap()),
 	});
+ if(s.trial){
+ const overview=document.createElement("details"),heading=document.createElement("summary");
+ heading.textContent="Who controls the kingdom?";overview.append(heading);
+ for(const [house,leader,operator] of houses){
+ const members=[leader,operator].filter(id=>sworn(s,id));
+ const row=document.createElement("div");
+ row.textContent=`${house} · ${members.length===2?"Seat secured":members.length===1?nameOf(members[0])+" sworn":"Independent"}`;
+ if(members.length<2&&sworn(s,"bram")){
+ const track=document.createElement("button");
+ track.textContent=trackedHouse===house?"Stop tracking":"Track seat";
+ track.onclick=()=>{trackedHouse=trackedHouse===house?undefined:house;guideKey="";nextGuide=0;closePanel();};
+ row.append(" ",track);
+ }
+ overview.append(row);
+ }
+ bodyEl.prepend(overview);
+ }
+
 }
 
 function refreshWork(jobs:HTMLDetailsElement,s:WorldSlotV2){
@@ -1503,8 +1595,12 @@ function openComposer(board: string,recipient?:NpcId): void {
  const reader=pick("Reader",recipient?[nameOf(recipient)]:b.readers.map(nameOf));
  const destination=pick("Destination",LOCATIONS.map(l=>l.name));
  destination.value=LOCATIONS.find(l=>l.id==="clock_tower")?.name??destination.value;
+ const urgency=pick("Timing",["At once","On the next shift"]);
+ for(const el of [signer,reader,destination,urgency]){
+ const label=document.createElement("label");label.textContent=`${el.getAttribute("aria-label")} `;el.before(label);label.append(el);
+ }
  const stamp=document.createElement("button");stamp.textContent="Draft order";
- stamp.onclick=()=>{area.value=`By order of ${signer.value}: ${reader.value}, report to ${destination.value} at once.`;area.focus();};
+ stamp.onclick=()=>{area.value=`By order of ${signer.value}: ${reader.value}, report to ${destination.value} ${urgency.value.toLowerCase()}.`;area.focus();};
  tools.append(stamp);bodyEl.append(tools,area);
 	const canSeal = !!v && (v.flags.includes("blank") || v.flags.includes("decree") || !!s.trial?.tokens.includes("pass"));
 	let sealed = false;
@@ -1534,6 +1630,13 @@ function openComposer(board: string,recipient?:NpcId): void {
                     if(inspection!==scene)return;
                     inspection=res.inspection?{...scene,outcome:res.inspection}:undefined;
                     renderReplyDialog(res,()=>undefined);
+                    const institution=houses.find(([,leader,operator])=>leader===recipient||operator===recipient);
+                    if(institution&&sworn(s,"bram")&&res.inspection&&res.inspection!=="obey"){
+                        addBtn("Find another route",()=>{trackedHouse=institution[0];closePanel();guideKey="";nextGuide=0;missionDirection(performance.now(),true);hintLevel=2;});
+                    }
+                    if(recipient==="bram"&&res.inspection&&res.inspection!=="obey"&&["scan","caught","pursuit"].includes(s.trial?.opening?.phase??"")){
+                        addBtn("Track a way out",()=>{closePanel();nextGuide=0;guideKey="";missionDirection(performance.now(),true);hintLevel=2;});
+                    }
                 });
             },1350);
             return;
@@ -2504,7 +2607,7 @@ function animate(now: number): void {
 	}
 	const playing = !coverOpen && !activeIntro?.active && panel.hidden;
  drawFight(playing,fp);
- view.updateMatrixWorld();drawIntel(view,playing);encounters(now,view,playing);
+ missionDirection(now,playing);view.updateMatrixWorld();drawIntel(view,playing);encounters(now,view,playing);
 	const mode = fp ? (stargazing ? "sky" : "first") : "overhead";
 	if (document.body.dataset.view !== mode) {
 		document.body.dataset.view = mode;

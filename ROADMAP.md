@@ -22,6 +22,7 @@
 ## Done
 
 - [x] Static release reviewed against [the change inventory](KINGDOM_ONLY_CHANGES.md). The local ZIP and freshly built folder have identical file names and contents. Production publishing remains open.
+- [x] Standalone indie landing page (`pages/index.html` + zero-network `pages/landing.js`, zero RPCs on `/`) standardized on Seize the Kingdom with 4-shot gallery, missions, institutions, interactive forged-order preview, 12-technique codex, Live AI setup guide, controls, FAQ and preserved storage-clear flow. Verified with `test:pages`, `test-upgrade.mjs` and responsive Chrome captures.
 - [x] Direct actions and interaction targets across 19 paid contracts. The market escort includes a repaired or hired cart, a favor route, shortage relief, overdue wages, a levy and a seal decision. [Route and limits](docs/CROWNS.md#the-grain-escort).
 
 - [x] Kingdom-only release: retired the Clock Tower Mystery, original chapter game, Node and SQLite edition, MCP and A2A adapters, InkJS and the shared chat Function. Kept all world visuals. Static preview server without Wrangler. Old saves discarded on first load. JS gzip 634,155 → 540,065 bytes.

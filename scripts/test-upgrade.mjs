@@ -61,10 +61,10 @@ try {
 	await page.evaluate(async () => {
 		await (await navigator.serviceWorker.ready).update();
 	});
-	await page.getByText("Make the kingdom obey you.").waitFor();
+	await page.getByText("The king is dead. His orders still stand.").waitFor();
 	await page.context().setOffline(true);
 	await page.reload();
-	await page.getByText("Make the kingdom obey you.").waitFor();
+	await page.getByText("The king is dead. His orders still stand.").waitFor();
 	assert.equal(
 		await page.evaluate(
 			() =>

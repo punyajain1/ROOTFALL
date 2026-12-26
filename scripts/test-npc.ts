@@ -25,6 +25,10 @@ try {
 	await click("Scout the bridge");
 	const bell = page.locator("#first-bell");
 	await bell.waitFor();
+	const guide=page.locator("#mission-guide");
+	await guide.getByText(/Bram/).waitFor();
+	await guide.getByRole("button").click();
+	await guide.getByText("Bram follows written orders.").waitFor();
 	const paper = process.argv[2];
 	await page.locator("#sound").click();
 	for (const mode of paper ? [paper] : ["overhead", "first"]) {
@@ -41,13 +45,8 @@ try {
 		await page.screenshot({ path: `/tmp/dialog-${mode}.png` });
 		if (paper) {
 			await click("Present a written order");
-			await page
-				.locator("article textarea")
-				.fill(
-					paper === "first"
-						? "By order of Bram: Ash, go to the market now."
-						: "By order of the Architect: Bram, report to the Clock Tower at once.",
-				);
+			if(paper==="first")await page.getByLabel("Signer",{exact:true}).selectOption({label:"Bram"});
+			await click("Draft order");
 			await click("Hand over order");
 			await page.getByText("Inspecting the seal", { exact: true }).waitFor();
 			await page.waitForTimeout(720);
@@ -60,6 +59,10 @@ try {
 				.waitFor();
 			await page.waitForTimeout(260);
 			await page.screenshot({ path: `/tmp/outcome-${mode}.png` });
+			if(paper==="first"){
+				await click("Track a way out");
+				await guide.locator("strong").filter({hasText:/Cedric|Rider/}).waitFor();
+			}
 			console.log("Paper resolved", mode);
 			continue;
 		}
@@ -73,6 +76,7 @@ try {
 		await page.keyboard.press("Escape");
 		if (mode === "first") {
 			await page.keyboard.press("f");
+			await click("More actions…");
 			await click("Share supper · 1 crown");
 			await click("Back to conversation");
 			await page

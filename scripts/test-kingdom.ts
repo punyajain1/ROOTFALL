@@ -83,6 +83,7 @@ try {
 	await page.locator("#cover").waitFor();
 
 	await click("Resume the Kingdom");
+ await page.locator("#mission-guide").filter({hasText:/Royal Council/}).waitFor();
 	await page
 		.locator("#prompt")
 		.filter({ hasText: /Enter The Clock Tower/i })
