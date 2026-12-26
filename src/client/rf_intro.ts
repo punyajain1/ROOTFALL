@@ -103,7 +103,7 @@ export function startIntroMontage(
 	const pause = button("pause");
 	const next = button("next");
 	const inspect = button("inspect");
-	inspect.textContent = "Speak to Bram";
+	inspect.textContent = "Talk to Cedric";
 	const skip = button("skip");
 	const keys = element(".rf-intro-keys");
 	const heading = element("h2");
@@ -157,7 +157,7 @@ export function startIntroMontage(
 			: `0${index + 1}  /  0${last}   ·   ${beat.place}`;
 		heading.textContent = end ? "Take command of the crossing" : beat.title;
 		element("p").textContent = end
-			? `${travelerName}, you have 60 seconds before Ash arrives. Get a name on the roll, pin a forged order on the duty board to lure Bram away, or steal the brass tag west of him. Then decide who gets the first wagon.`
+			? `${travelerName}, you’re beside Cedric at the wagons. Ask how to get past the watch. The inspection begins when you approach Bram.`
 			: beat.text;
 		keys.hidden = !end;
 		back.disabled = index === 0;

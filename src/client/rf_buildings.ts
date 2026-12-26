@@ -1097,24 +1097,42 @@ export function combatKit(){
  return {blade,shield};
 }
 
-export function grainProps(){
+export function grainProps(): [T.Group,T.Group,T.Group,T.Group,T.Group]{
  const sacks=new T.Group(),cart=new T.Group(),seal=new T.Group();
  const blocks:Block[]=[];
  for(let i=0;i<6;i++)blocks.push([(i%3)*.67,.4+Math.floor(i/3)*.8,0,.65,.78,.8,0xe4b56c]);
  makeBatch(blocks,[],sacks);
  const wood:Block[]=[[0,.55,0,1.6,.18,2,OAK],[0,.4,.4,2,.16,.16,TIMBER]];
+ const wheelMat=new T.MeshLambertMaterial({color:0x452821});
  for(const d of [-1,1]){
  wood.push([d*.74,.88,0,.13,.6,2,OAK],[d*.4,.55,1.45,.11,.12,1,TIMBER]);
- const wheel=new T.Mesh(new T.CylinderGeometry(.49,.49,.19,12),new T.MeshLambertMaterial({color:0x452821}));
- wheel.rotation.z=Math.PI/2;wheel.position.set(d*.95,.43,.4);cart.add(wheel);
+ for(const z of [-.62,.62]){
+ const wheel=new T.Mesh(new T.CylinderGeometry(.49,.49,.19,12),wheelMat);
+ wheel.rotation.z=Math.PI/2;wheel.position.set(d*.95,.43,z);
+ if(d===1&&z===.62)wheel.name="wheelFrontRight";
+ cart.add(wheel);
+ }
  }
  makeBatch(wood,[],cart);
+ // A snapped front axle, the dropped wheel and a spilled sack make the
+ // breakdown readable from either camera until the player repairs or hires.
+ const broken=new T.Group();broken.name="brokenAxle";
+ const axleMat=new T.MeshLambertMaterial({color:0x7a5230});
+ const stub=new T.Mesh(new T.BoxGeometry(.86,.16,.16),axleMat);
+ stub.position.set(.62,.35,.62);stub.rotation.z=-.34;broken.add(stub);
+ const splinter=new T.Mesh(new T.BoxGeometry(.28,.11,.13),axleMat);
+ splinter.position.set(1.18,.27,.64);splinter.rotation.z=.88;broken.add(splinter);
+ const dropped=new T.Mesh(new T.CylinderGeometry(.49,.49,.19,12),wheelMat);
+ dropped.position.set(1.52,.12,1.04);dropped.rotation.z=.22;broken.add(dropped);
+ const spilled=new T.Mesh(new T.BoxGeometry(.62,.52,.7),new T.MeshLambertMaterial({color:0xe4b56c}));
+ spilled.position.set(.72,.27,1.22);spilled.rotation.x=.28;broken.add(spilled);
+ cart.add(broken);
  makeBatch([[0,.96,0,.23,1.92,.23,TIMBER],[0,1.6,0,1.3,.75,.25,OAK]],[[0,1.6,.15,.36,.36,.08,0xffc868,.78]],seal);
  const oven=new T.Group();
  const stone:Block[]=[[0,.43,0,2,.86,1.5,0x645654],[0,1.66,0,2,.35,1.5,0x817269],[.58,2.32,-.3,.49,1.2,.58,0x62463e]];
  for(const d of [-1,1])stone.push([d*.82,1.2,0,.36,.7,1.5,0x955036]);
  makeBatch(stone,[[0,1.11,.36,1.22,.5,.1,0xff8c32],[-.39,1.96,.32,.64,.22,.48,0xe3a551],[.38,1.96,.32,.6,.22,.46,0xf2ba63]],oven);
- return [sacks,cart,seal,oven];
+ return [sacks,cart,seal,oven,broken];
 }
 export function buildDispatchCrate(){
  const g=new T.Group(),blocks:Block[]=[[0,.43,0,1.16,.86,.85,OAK]];

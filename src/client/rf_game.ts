@@ -194,24 +194,43 @@ function tow(dt:number){
  cart.position.y=heightAt(cart.position.x,cart.position.z,"surface");
 }
 const freight=new T.MeshLambertMaterial({color:0xdca144});
-function wagon(){
+function wagon(group=cart,cargoMaterial=freight){
  const wood=new T.MeshLambertMaterial({color:0x693e28});
  const brass=new T.MeshLambertMaterial({color:0xdca456});
  const box=(x:number,y:number,z:number,w:number,h:number,d:number,mat:T.Material)=>{
- const block=new T.Mesh(new T.BoxGeometry(w,h,d),mat);block.position.set(x,y,z);cart.add(block);
+ const block=new T.Mesh(new T.BoxGeometry(w,h,d),mat);block.position.set(x,y,z);group.add(block);
  };
  box(0,.56,0,1.45,.22,2.2,wood);
  for(const side of [-1,1]){
  box(side*.68,.85,0,.11,.55,2.18,wood);
  for(const end of [-1,1]){
  const wheel=new T.Mesh(new T.CylinderGeometry(.44,.44,.18,10),wood);
- wheel.rotation.z=Math.PI/2;wheel.position.set(side*.83,.44,end*.7);cart.add(wheel);
+ wheel.rotation.z=Math.PI/2;wheel.position.set(side*.83,.44,end*.7);group.add(wheel);
  box(side*.94,.44,end*.7,.07,.2,.2,brass);
- box(side*.31,1,end*.51,.57,.72,.94,freight);
+ box(side*.31,1,end*.51,.57,.72,.94,cargoMaterial);
  box(side*.31,1.38,end*.51,.1,.05,.97,wood);
  }
  }
- scene.add(cart);
+ scene.add(group);
+}
+const bridgeWagons = {
+ grain: new T.Group(),
+ silver: new T.Group(),
+};
+function showBridgeWagons(visible:boolean){
+ const trial=s.trial;
+ for(const cargo of ["grain","silver"] as const){
+ const group=bridgeWagons[cargo];
+ const moving=!!(trial?.cargo===cargo&&trial.order&&trial.next&&battleTime()<trial.next);
+ group.visible=!!(visible&&trial?.opening&&(moving||!trial.tokens.includes(cargo)));
+ if(!group.visible)continue;
+ if(!group.children.length)wagon(group,new T.MeshLambertMaterial({color:cargo==="grain"?0xdca144:0xb5cad7}));
+ const x=cargo==="grain"?-43.15:-40.85;
+ const left=trial?.next?Math.max(0,trial.next-battleTime()):12;
+ const z=41-(moving?T.MathUtils.clamp(1-left/12,0,1)*17:0);
+ group.position.set(x,heightAt(x,z,"surface"),z);
+ group.rotation.y=Math.PI;
+ }
 }
 const enemies=new Map<string,T.Group>();
 const duel=document.createElement("div");
@@ -332,7 +351,8 @@ let sightOn=false;
 const crate=buildDispatchCrate();
 crate.position.set(-47,heightAt(-47,39),39);
 scene.add(crate);
-const [reserves,farmCart,sealPost,oven]=grainProps();
+const [reserves,farmCart,sealPost,oven,brokenAxle]=grainProps();
+const farmWheel=farmCart.getObjectByName("wheelFrontRight");
 const counter=buildDispatchCrate();
 scene.add(counter);
 
@@ -409,12 +429,14 @@ function missionDirection(now:number,playing:boolean){
  }else if(t.court?.inquiry&&(!job||trackedHouse)){
  target=person("isolde");clue="Isolde is investigating "+nameOf(t.court.inquiry.target);example="Check the witness in the ledger before the inquiry ends.";
  }else if(job){clue=taskText(job);example="At the named target, follow the interaction prompt.";}
- else if(o?.phase==="pursuit"&&s.floorId==="surface"){
- target={x:-47,z:39,label:"Rider’s tag"};clue="Ash is closing in. Look for the crate.";example="Take the brass tag or flee the crossing.";
+ else if(o?.phase==="ready"){
+ target=person("cedric");clue="Ask Cedric how to get past the watch — he can vouch for you or lend his seal.";example="Tap F beside Cedric at the wagons.";caption="Talk to";
+ }else if(o?.phase==="pursuit"&&s.floorId==="surface"){
+ target={x:-47,z:39,label:"Rider’s tag"};clue="Ash is closing in. Look for the crate.";example="Take the brass tag or flee the crossing.";caption="Evade";
  }else if(o&&(o.phase==="scan"||o.phase==="caught"||o.route==="escaped"&&!t.tokens.includes("witness"))){
- const id=failed||o.phase==="caught"||o.route==="escaped"?"cedric":"bram";
- target=person(id);clue=id==="cedric"?"Cedric can vouch for you.":"Bram follows written orders.";
- example=id==="cedric"?"Ask Cedric to stand surety.":"Present an order with a signer Bram trusts and a destination.";
+ const needCedric=failed||o.phase==="caught"||o.route==="escaped";
+ if(needCedric){target=person("cedric");clue="Cedric can vouch for you.";example="Ask Cedric to vouch for you.";caption="Find cover";}
+ else{target={...BOARDS.crossing_notice,label:"Watch duty board"};clue="Add a field inspection to the notice, or ask Cedric to vouch for you.";example="Read the watch notice, then append a field inspection.";caption="Get cover";}
  }else if(!job){
  const actor=NPC_DEFS.find(n=>s.lead.toLowerCase().includes(nameOf(n.id).toLowerCase()));
  if(actor)target=person(actor.id);
@@ -462,7 +484,7 @@ function drawIntel(view:T.Camera,playing:boolean){
  if(bell.textContent!==text)bell.textContent=text;
  bell.classList.toggle("urgent",seconds<=12);
  }
- crate.visible=!!danger&&!coverOpen&&s.floorId==="surface"&&Math.hypot(s.x+47,s.z-39)<34;
+ crate.visible=(!!danger||o?.phase==="ready")&&!coverOpen&&s.floorId==="surface"&&Math.hypot(s.x+47,s.z-39)<34;
  for(const p of pins){p.line.visible=false;p.el.hidden=true;}
  if(!playing||!s.trial||!sightOn||fight(s))return;
  let n=0;
@@ -1060,8 +1082,9 @@ function syncResponse(res: ActionReplyV2): void {
     if(res.s.trial?.court?.economy?.flags.includes(key)&&!s.trial?.court?.economy?.flags.includes(key))
         rebuff={id:activeNpcTalk,start:performance.now()};
  }
- if(s?.trial?.court?.economy?.active?.some(a=>a.freight?.stage==="deliver")&&res.line?.startsWith("Earned")&&!res.s.trial?.court?.economy?.active?.some(a=>a.key==="grain")){
+ if(s?.trial?.court?.economy?.active?.some(a=>a.freight?.stage==="deliver")&&res.line?.startsWith("Market receipt")&&!res.s.trial?.court?.economy?.active?.some(a=>a.key==="grain")){
  unloadingUntil=performance.now()+1600;
+ showCaption("Market receipt · grain unloaded at the village ovens");
  }
     if(Boolean(s?.trial)!==Boolean(res.s.trial)||s?.trial?.decree!==res.s.trial?.decree) currentFloorRendered="";
     watchChanged(res.s);
@@ -1155,8 +1178,21 @@ function respondInScene(speaker:NpcId,line:string){
 }
 function renderReplyDialog(res: ActionReplyV2, repeatFn: (choiceId: string) => void,wheel=false): void {
 	showPanel(res.role || "Whispering Village", res.title || "Note", res.line || "");
-	const choices=res.choices??[];
- const speaker=activeNpcTalk;
+	const speaker=activeNpcTalk;
+ const opening=s.trial?.opening;
+ const tokens=s.trial?.tokens??[];
+ let primary:string[]=[];
+ if(speaker==="cedric"&&opening?.phase==="ready")primary=["witness","pass"];
+ else if(speaker==="bram"&&opening&&!opening.first){
+ const covered=["rider","notice","witness","crossed"].some(id=>tokens.includes(id));
+ primary=covered?["grain","silver"]:tokens.includes("watch")?["notice","draft_order"]:["watch","draft_order"];
+ }else if(speaker==="aldric"&&opening&&!opening.first)primary=tokens.includes("roll")?["edit","draft_order"]:["roll","draft_order"];
+ const choices=[...(res.choices??[])];
+ const preferred=primary.map(id=>choices.find(c=>c.id===id)).filter((c):c is {id:string;label:string}=>Boolean(c));
+ if(primary.length){
+ const weight=(id:string)=>primary.includes(id)?primary.indexOf(id):primary.length;
+ choices.sort((a,b)=>weight(a.id)-weight(b.id));
+ }
  if(speaker){
  const next=repeatFn;
  repeatFn=(action)=>{
@@ -1195,8 +1231,8 @@ function renderReplyDialog(res: ActionReplyV2, repeatFn: (choiceId: string) => v
  const warning=document.createElement("small");warning.className="warning";titleEl.after(warning);
  roleEl.textContent=`${res.role||NPC_BY_ID[speaker].role} · ${disposition(speaker)}`;
  }
- const compact=speaker&&choices.length>4&&choices.some(c=>c.id==="draft_order");
- const visible=compact?choices.slice(0,3):choices;
+ const visible=preferred.length?preferred.slice(0,2):speaker&&choices.length>4&&choices.some(c=>c.id==="draft_order")?choices.slice(0,3):choices;
+ const compact=!!speaker&&choices.length>visible.length;
  for(const c of visible)addBtn(c.label,()=>repeatFn(c.id));
  if(compact)addBtn("More actions…",()=>{
  optionsEl.replaceChildren();
@@ -1291,6 +1327,15 @@ function triggerInteract(direct=false,wheel=false): void {
 				{ op: "actor_action", actorId: target.id, action },
 				(res) => {
  if(activeNpcTalk!==speaker)return;
+ if(speaker==="bram"&&(action==="grain"||action==="silver")&&res.line.startsWith("Raise the bar")&&s.trial?.opening){
+ closePanel();audio.sfx("allow");respondInScene(speaker,res.line);showCaption(`Bram · ${res.line}`);
+ const closer=action==="grain"?"Cedric · “Grain first? The ovens burn, and I’ll need three crowns.”":"Cedric · “Silver first. My horse is safe.”";
+ setTimeout(()=>{if(s.trial&&panel.hidden)showCaption(closer);},1700);
+ return;
+ }
+ if(speaker==="cedric"&&action==="witness"&&s.trial?.opening?.route==="witness"&&!s.trial.opening.first){
+ closePanel();respondInScene(speaker,res.line);showCaption(`Cedric · ${res.line}`);return;
+ }
  if(action!=="greet"&&/lift|snatch|hush|give|coin|pass|seal|notice|witness/.test(action))actionUntil=performance.now()+650;
  renderReplyDialog(res, (c) => askActor(c),openWheel&&action==="greet");
  const house=houses.find(([,chief,operator])=>chief===speaker||operator===speaker);
@@ -1630,11 +1675,16 @@ function openComposer(board: string,recipient?:NpcId): void {
                     if(inspection!==scene)return;
                     inspection=res.inspection?{...scene,outcome:res.inspection}:undefined;
                     renderReplyDialog(res,()=>undefined);
+                    if(res.inspection==="obey"){
+                        audio.sfx("allow");
+                        showCaption(`${nameOf(recipient)} accepts the order and steps aside.`);
+                        setTimeout(()=>{if(activeNpcTalk===recipient&&inspection?.outcome==="obey")closePanel();},1400);
+                    }
                     const institution=houses.find(([,leader,operator])=>leader===recipient||operator===recipient);
                     if(institution&&sworn(s,"bram")&&res.inspection&&res.inspection!=="obey"){
                         addBtn("Find another route",()=>{trackedHouse=institution[0];closePanel();guideKey="";nextGuide=0;missionDirection(performance.now(),true);hintLevel=2;});
                     }
-                    if(recipient==="bram"&&res.inspection&&res.inspection!=="obey"&&["scan","caught","pursuit"].includes(s.trial?.opening?.phase??"")){
+                    if(recipient==="bram"&&res.inspection&&res.inspection!=="obey"&&["scan","caught","pursuit","ready"].includes(s.trial?.opening?.phase??"")){
                         addBtn("Track a way out",()=>{closePanel();nextGuide=0;guideKey="";missionDirection(performance.now(),true);hintLevel=2;});
                     }
                 });
@@ -1884,7 +1934,7 @@ function launchIntro(name: string, persistSeen = true): void {
 			zoom = previousView.zoom;
 			angle = previousView.angle;
 			applyGraphicsConfig();
-			if (persistSeen && hasV2Saves) {
+			if (persistSeen && hasV2Saves && !s.trial) {
 				apiChain = apiChain
 					.then(async () => {
 						const r = await apiV2({ op: "intro_seen" });
@@ -2669,7 +2719,8 @@ function animate(now: number): void {
     bundle.scale.set(passing.coin?.28:.48,.09,passing.coin?.4:.65);
     bundle.material.color.setHex(passing.coin?0xffc453:0xffe7b6);
  }
- if(unloadingUntil>now&&isSurface&&!reduceMotion.matches&&!coverOpen){
+ const unloading=unloadingUntil>now&&isSurface&&!reduceMotion.matches&&!coverOpen;
+ if(unloading){
  const progress=1-(unloadingUntil-now)/1600;
  bundle.visible=true;bundle.scale.y=1;
  bundle.position.set(T.MathUtils.lerp(cart.position.x,6.6,progress),1.1+Math.sin(progress*Math.PI)*1.5,T.MathUtils.lerp(cart.position.z,6,progress));
@@ -2680,22 +2731,19 @@ function animate(now: number): void {
  reserves.scale.y=Math.min(1,stock/5);
  sealPost.visible=isSurface&&load?.stage==="check"&&Math.hypot(s.x-25,s.z-45)<35;
  if(s.floorId==="int_farmstead"){
- farmCart.visible=!load||load.stage==="axle"||load.stage==="tally"||load.stage==="load"||load.stage==="carry";
- farmCart.rotation.z=load?.stage==="load"||load?.stage==="carry"?0:-.16;
- }else farmCart.visible=false;
+ const broken=!load||load.stage==="tally"||load.stage==="axle";
+ farmCart.visible=true;
+ brokenAxle.visible=broken;
+ if(farmWheel)farmWheel.visible=!broken;
+ farmCart.rotation.z=broken?-.18:0;
+ }else{farmCart.visible=false;brokenAxle.visible=false;}
  if(!escort||!isSurface)track.length=0;
- cart.visible=!!(!coverOpen && isSurface && (escort||watch?.order && watch.next && s.crossingOpen));
-    if(cart.visible&&watch){
-        if(!cart.children.length)wagon();
-        freight.color.setHex(load||watch.cargo==="grain"?0xdca144:0xb5cad7);
-        const z=25+seconds*1.6;
-        if(escort){
+ showBridgeWagons(!coverOpen&&isSurface&&Math.hypot(s.x+42,s.z-36)<38);
+ cart.visible=!!(!coverOpen&&isSurface&&(escort||unloading));
+ if(cart.visible&&escort){
+ if(!cart.children.length)wagon();
  tow(dt);
- }else{
- cart.rotation.y=0;
- cart.position.set(-41,heightAt(-41,z,"surface"),z);
  }
-    }
     const tracking=watch?.court?.economy?.active?.find(a=>a.battle?.hp);
  const phase=watch?.opening?.phase;
  const sideText=phase==="scan"?`${bindings.sight.toUpperCase()} · Hacker Vision   ◆   Duty board or brass tag west of Bram`:phase==="pursuit"?"Evade Ash · Run west to the brass tag":tracking?taskText(tracking):watch?.court?.inquiry ? `Audit · ${Math.max(0,Math.ceil(watch.court.inquiry.due-s.simTime))}s · ${bindings.journal.toUpperCase()} Respond` : watch && sworn(s,"bram") && !watch.next ? `${bindings.journal.toUpperCase()} Ledger · ${bindings.map.toUpperCase()} Offices · ${bindings.menu.toUpperCase()} Orders` : watch?`Alarm ${watch.heat}/2 · ${watch.next?`${Math.ceil(seconds)}s · `:""}${watch.shift} delivered · ${bindings.menu.toUpperCase()} Orders`:"";

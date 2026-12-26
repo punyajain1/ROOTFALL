@@ -24,19 +24,29 @@ try {
 	for (let i = 0; i < 3; i++) await click("Next →");
 	await click("Scout the bridge");
 	const bell = page.locator("#first-bell");
-	await bell.waitFor();
+	await bell.waitFor({state:"hidden"});
 	const guide=page.locator("#mission-guide");
-	await guide.getByText(/Bram/).waitFor();
+	await guide.locator("strong").filter({ hasText: /Cedric/ }).waitFor();
 	await guide.getByRole("button").click();
-	await guide.getByText("Bram follows written orders.").waitFor();
+	await guide.getByText(/Ask Cedric how to get past the watch/).waitFor();
 	const paper = process.argv[2];
 	await page.locator("#sound").click();
+	await page.keyboard.down("d");
+	await page.waitForFunction(() => Number(document.body.dataset.pos?.split(",")[0]) >= -42.6);
+	await page.keyboard.up("d");
+	await page.keyboard.down("w");
+	try {
+		await page.locator("#prompt").filter({ hasText: /Talk to Bram/ }).waitFor();
+	} finally {
+		await page.keyboard.up("w");
+	}
 	for (const mode of paper ? [paper] : ["overhead", "first"]) {
 		if (mode === "first") await page.keyboard.press("c");
 		await page.waitForSelector(`body[data-view="${mode}"]`);
 		await page.locator("#prompt").filter({ hasText: /Bram/ }).waitFor();
 		await page.keyboard.down("f");
 		await page.locator("article.radial").waitFor();
+		await bell.waitFor();
 		await page.keyboard.up("f");
 		await page.screenshot({ path: `/tmp/wheel-${mode}.png` });
 		await page.keyboard.press("1");

@@ -219,7 +219,7 @@ export function contract(s: World, place: string, action: string) {
 		choices.push(...work(s, place));
 		return reply(
 			place === "grain_axle"
-				? "A spare rail fits the crack. A hired cart comes loaded."
+				? "The front axle has split under the load. Splint it with the spare rail and carry the sacks, hire a loaded cart for 2 crowns, or call in Cedric’s favor."
 				: place === "grain_check"
 					? [
 							e.stock < 2
@@ -571,7 +571,7 @@ export function contract(s: World, place: string, action: string) {
 			effect += ` ${issuer(p)} · ${ranks[level]} · +${level * 2} crowns on future jobs.`;
 		}
 		return reply(
-			`Earned ${betrayal ? pay * 2 : pay} crowns. ${betrayal || a.key === "robbery" ? "A witness saw the payment." : effect}`,
+			`${a.key === "grain" ? "Market receipt · " : ""}Earned ${betrayal ? pay * 2 : pay} crowns. ${betrayal || a.key === "robbery" ? "A witness saw the payment." : effect}`,
 			p.title,
 		);
 	}

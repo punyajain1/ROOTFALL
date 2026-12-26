@@ -7,7 +7,7 @@ npm ci --ignore-scripts
 npm run check
 ```
 
-`npm run check` runs strict TypeScript, Biome lint over `src`, `tests` and `scripts`, and all 14 `tests/*.test.ts` suites (103 tests).
+`npm run check` runs strict TypeScript, Biome lint over `src`, `tests` and `scripts`, and all 14 `tests/*.test.ts` suites (104 tests).
 
 ## Node suites
 
@@ -26,10 +26,10 @@ Start `npm run preview:pages` (builds, then serves `dist/rootfall` on 127.0.0.1:
 
 | Command | Covers |
 | --- | --- |
-| `npm run test:pages` | Offline title, landing-page no-JS mission visibility and 390 px mobile layout, opening, walking to the duty board, posting a forged notice, Bram leaving, all four spying tools, the techniques ledger, export, stale-tab refusal, invalid and valid import, return to free exploration, and the worker with mocked Groq deciding a notice and a talk reply without storing the key |
+| `npm run test:pages` | Offline title, landing-page no-JS mission visibility and 390 px mobile layout, opening at the wagons, walking to the duty board, posting a forged notice, Bram leaving, all four spying tools, the techniques ledger, export, stale-tab refusal, invalid and valid import, return to free exploration, and the worker with mocked Groq deciding a notice and a talk reply without storing the key |
 | `node scripts/test-world.ts` | Free exploration, fast travel, three interiors and caves, chunk release, walking, both cameras, every graphics preset, agents moving on their own in a new kingdom. Screenshots in `screenshots_v2/` |
-| `node scripts/test-first-bell.ts` | Fresh kingdom, sight, theft, reload |
-| `node scripts/test-harvest.ts` | Full grain escort on foot with reloads |
+| `node scripts/test-first-bell.ts` | Fresh kingdom beside Cedric, untimed opening, Cedric’s cover, sight, tag theft, reload mid-shipment and first grain wagon |
+| `node scripts/test-harvest.ts` | Full Bread Before Dawn grain escort on foot with reloads, broken axle choice and market receipt |
 | `node scripts/test-npc.ts` | Offline Chrome, Bram in both views, tap, wheel, numbered choice and typed response. First-person supper, greeting and walk-away. Screens in /tmp. |
 | `node scripts/test-contracts.ts` (`--specialist`, `--wolf`, `--escort`) | Board and negotiation, Mira, real-time combat in both views |
 | `node scripts/test-kingdom.ts` | Prepared 17-pledge save to the throne, assembly and reload |

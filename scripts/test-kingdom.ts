@@ -8,6 +8,11 @@ import { offices, countSworn } from "../src/shared/rf_dominion.ts";
 // Exercise the last succession in Chrome using an isolated, pre-played save.
 const s = freshV2(3);
 startTrial(s);
+Object.assign(s, {
+	floorId: s.actors.bram.floorId,
+	x: s.actors.bram.x + 1,
+	z: s.actors.bram.z,
+});
 audience(s, "bram", "watch");
 audience(s, "bram", "notice");
 for (const cargo of ["grain", "silver"]) {

@@ -20,11 +20,24 @@ async function begin() {
 	await act(s, "intro_seen", {});
 	return s;
 }
-test("First bell starts after the intro, Ash pursues on foot and parole restores the purse", async () => {
+test("Opening waits beside Cedric until Bram spots you; Ash pursues on foot and parole restores the purse", async () => {
 	const s = await begin(),
 		coins = s.coins;
+	assert.equal(s.x, -45);
+	assert.equal(s.z, 42);
+	assert.equal(s.trial?.opening?.phase, "ready");
 	tick(s, 59);
 	await act(s, "intro_seen", {});
+	tick(s, 1);
+	// Walking away from the staging area and finishing the intro are untimed.
+	await act(s, "walk", { steps: Array.from({ length: 6 }, () => [0, -0.4]) });
+	assert.equal(s.trial?.opening?.phase, "ready");
+	const bram = s.actors.bram;
+	Object.assign(s, { x: bram.x + 1.4, z: bram.z, floorId: "surface" });
+	await act(s, "walk", { steps: [[-0.05, 0]] });
+	assert.equal(s.trial?.opening?.phase, "scan");
+	tick(s, 59);
+	assert.equal(s.trial?.opening?.phase, "scan");
 	tick(s, 1);
 	assert.equal(s.trial?.opening?.phase, "pursuit");
 	const x = s.actors.ash.x;
@@ -42,6 +55,9 @@ test("Tag checks proximity, floor, revision, can interrupt pursuit and cannot be
 	const take = (expectedRev = s.rev) =>
 		act(s, "interact_prop", { propId: "rider_tag", expectedRev });
 	await assert.rejects(take());
+	Object.assign(s, { x: s.actors.bram.x, z: s.actors.bram.z, floorId: "surface" });
+	await act(s, "actor_action", { actorId: "bram", action: "greet" });
+	assert.equal(s.trial?.opening?.phase, "scan");
 	tick(s, 61);
 	s.x = -47;
 	s.z = 39;
@@ -53,7 +69,7 @@ test("Tag checks proximity, floor, revision, can interrupt pursuit and cannot be
 	assert.equal(s.trial?.opening?.route, "tag");
 	await assert.rejects(take());
 	tick(s, 20);
-	s.x = -42;
+	Object.assign(s, { x: -42, z: 39 });
 	audience(s, "bram", "silver");
 	assert(s.trial?.order);
 });
@@ -61,6 +77,7 @@ for (const route of ["pass", "witness", "rider", "notice"]) {
 	test(`Cover via ${route} and lasting first cargo consequences`, async () => {
 		const s = await begin();
 		if (route === "notice") {
+			Object.assign(s, { x: -42, z: 39 });
 			audience(s, "bram", "watch");
 			audience(s, "bram", "notice");
 		} else if (route === "rider") {
@@ -72,7 +89,7 @@ for (const route of ["pass", "witness", "rider", "notice"]) {
 			audience(s, "cedric", route);
 		}
 		assert.equal(s.trial?.opening?.route, route);
-		s.x = -42;
+		Object.assign(s, { x: -42, z: 39 });
 		if (route === "pass") audience(s, "bram", "gate");
 		const grain = route === "notice" || route === "witness";
 		const e = economy(s),
@@ -105,3 +122,36 @@ for (const route of ["pass", "witness", "rider", "notice"]) {
 		assert.equal(copy.coins, coins - 3);
 	});
 }
+
+test("Scouting and meeting Cedric are untimed; the chosen wagon pays off only on arrival", async () => {
+	for (const cargo of ["grain", "silver"] as const) {
+		const s = freshV2(3);
+		await act(s, "crossing_trial", { mode: "start", expectedRev: s.rev });
+		const trial = s.trial;
+		assert(trial);
+		tick(s, 90);
+		assert.equal(trial.opening?.phase, "ready");
+
+		const cedric = s.actors.cedric;
+		Object.assign(s, { x: cedric.x, z: cedric.z, floorId: cedric.floorId });
+		const greeting = await act(s, "actor_action", { actorId: "cedric", action: "greet" });
+		assert.match(greeting.line, /Keep your head down. Bram’s checking the bridge/);
+		assert.match(greeting.line, /watch notice|watch duty/);
+		assert.match(greeting.line, /I can vouch for you/);
+		assert.equal(trial.opening?.phase, "ready");
+		await act(s, "actor_action", { actorId: "cedric", action: "witness" });
+		assert.equal(trial.opening?.phase, "clear");
+
+		const bram = s.actors.bram;
+		Object.assign(s, { x: bram.x, z: bram.z, floorId: bram.floorId });
+		await act(s, "actor_action", { actorId: "bram", action: cargo });
+		assert.equal(s.crossingOpen, true);
+		assert.equal(trial.opening?.first, undefined);
+		tick(s, 12);
+		assert.equal(trial.opening?.first, cargo);
+		assert.equal(trial.shift, 1);
+		assert.match(trial.report, cargo === "grain" ? /ovens are lit/ : /Cedric owes you a favor/);
+		tick(s, 12);
+		assert.equal(trial.shift, 1);
+	}
+});

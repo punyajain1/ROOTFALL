@@ -71,7 +71,7 @@ export const WORLD_PROPS: readonly {
 	radius: number;
 }[] = [
 	{
-	id:"grain_axle",floorId:"int_farmstead",x:-3,z:1,label:"Check cart axle",radius:2},
+	id:"grain_axle",floorId:"int_farmstead",x:-3,z:1,label:"Inspect broken axle",radius:2},
  {id:"grain_load",floorId:"int_farmstead",x:3,z:1,label:"Load grain",radius:2},
  {id:"grain_check",floorId:"surface",x:25,z:45,label:"Inspect road seal",radius:2.6},
  {id:"crossing_notice",floorId:"surface",x:-45.5,z:39.5,label:"Read the watch duty board",radius:2.4},
@@ -189,7 +189,7 @@ export function nextJobPoint(s:WorldSlotV2,a:Contract){
 }
 export function nearbyInteractions(s: WorldSlotV2): InteractiveTarget[] {
 	const candidates: InteractiveTarget[] = [];
- if(s.floorId==="surface"&&["scan","pursuit"].includes(s.trial?.opening?.phase??"")){
+ if(s.floorId==="surface"&&["ready","scan","pursuit"].includes(s.trial?.opening?.phase??"")){
  const dist=Math.hypot(s.x+47,s.z-39);
  if(dist<2.3)candidates.push({kind:"prop",id:"rider_tag",label:"Steal dispatch rider’s tag",dist});
  }

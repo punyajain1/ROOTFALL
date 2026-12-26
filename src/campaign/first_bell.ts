@@ -32,13 +32,28 @@ export function beginBell(s: World) {
 	if (!o || !t || o.phase !== "ready") return;
 	o.phase = "scan";
 	o.due = s.simTime + 60;
-	t.report = "Human detected. Get a cover identity before Ash arrives.";
-	s.lead = "Get past Bram · Ask whose orders he follows";
+	t.report = "Bram spotted you. Get cover before the inspection ends.";
+	s.lead = "Get cover · Read the watch notice or ask Cedric to vouch";
 }
 export function resolveBell(s: World) {
 	const t = s.trial,
 		o = t?.opening;
-	if (!o || !t || o.phase === "ready" || o.phase === "caught") return;
+	if (!o || !t || o.phase === "caught") return;
+	if (o.phase === "ready") {
+		const route = ["rider", "witness", "pass"].find((k) => t.tokens.includes(k));
+		if (!route) {
+			s.lead = "Talk to Cedric · Ask how to get past the watch";
+			return;
+		}
+		o.phase = "clear";
+		o.route = route;
+		t.report =
+			route === "witness"
+				? "Cedric vouched for you. His wages are on the line."
+				: route === "pass"
+					? "The seal cleared your name. Demand passage from Bram."
+					: "The watch recognizes you as a dispatch rider.";
+	}
 	if (o.phase !== "clear") {
 		const route =
 			o.route ??
@@ -104,7 +119,7 @@ export function resolveBell(s: World) {
 			}
 		}
 		if (o.phase === "scan") {
-			s.lead = "Get past Bram · Inspect the watch notice beside the bridge";
+			s.lead = "Get cover · Read the watch notice or ask Cedric to vouch";
 			return;
 		}
 	}

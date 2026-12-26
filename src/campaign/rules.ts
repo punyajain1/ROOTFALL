@@ -6,7 +6,7 @@
 import { economy, transfer } from "./ledger.ts";
 import { retain, eventId } from "./memory.ts";
 import { specialist, positionAt } from "../shared/rf_specialists.ts";
-import { beginBell } from "./first_bell.ts";
+import { beginBell, resolveBell } from "./first_bell.ts";
 import { fight, admitted, canRide, ties } from "../shared/rf_court.ts";
 import { advanceCombat, advanceTrail, combat, work, contract } from "./contracts.ts";
 import { sworn, records } from "../shared/rf_dominion.ts";
@@ -142,7 +142,7 @@ async function act(
 		if (s.trial) {
 			s.trial.opening = { phase: "ready", due: 0, last: 0 };
 			if (typeof payload.scenario === "number") street(s).seed = payload.scenario;
-			else beginBell(s);
+			resolveBell(s);
 			minds(s);
 		}
 		return { s, line: s.lead };
@@ -167,14 +167,16 @@ async function act(
 		if (!s.trial || !nearBoard(s, board) || payload.expectedRev !== s.rev || street(s).cell)
 			throw Error("Stand at the notice board to post.");
 		const line = postNote(s, board, String(payload.text ?? ""), payload.sealed === true);
+		if (board === "crossing_notice") beginBell(s);
 		return { ...boardReply(s, board), line };
 	}
 	if (s.trial && op === "interact_prop") {
 		const key = String(payload.propId);
 		if (key === "rider_tag") {
 			const o = s.trial.opening;
-			if (!o || !["scan", "pursuit"].includes(o.phase) || payload.expectedRev !== s.rev || s.floorId !== "surface" || !(Math.hypot(s.x + 47, s.z - 39) < 2.4) || street(s).cell)
+			if (!o || !["ready", "scan", "pursuit"].includes(o.phase) || payload.expectedRev !== s.rev || s.floorId !== "surface" || !(Math.hypot(s.x + 47, s.z - 39) < 2.4) || street(s).cell)
 				throw Error("The tag is out of reach.");
+			beginBell(s);
 			o.route = "tag";
 			s.trial.tokens.push("rider");
 			updateTrial(s);
@@ -243,13 +245,11 @@ async function act(
 	if (s.trial && !["walk", "actor_action", "tick", "intro_seen", "door", "fast_travel", "map_add_marker", "map_remove_marker", "map_add_note"].includes(op))
 		throw Error("That action is not part of the kingdom.");
 	if (op === "intro_seen") {
-		beginBell(s);
 		s.introSeen = true;
 		return { s, line: "" };
 	}
 
 	if (op === "walk") {
-		beginBell(s);
 		const steps = payload.steps as [number, number][];
 		for (const [dx, dz] of steps) {
 			if (Math.hypot(dx, dz) > 0.62) throw Error("Step too large");
@@ -257,6 +257,7 @@ async function act(
 			const x = s.x,
 				z = s.z;
 			if (movePlayerV2(s, dx, dz)) advanceTrail(s, Math.hypot(x - s.x, z - s.z));
+			if (nearActor("bram", 1.55)) beginBell(s);
 		}
 		discoverChunks(s);
 		if (s.trial && street(s).exposure >= 4) updateKingdom(s);
@@ -355,9 +356,10 @@ async function act(
 		if(action==="present_order"){
 			const e=economy(s);
 			if(payload.expectedRev!==s.rev || e.flags.includes(paper) || e.flags.length>=256 || fight(s) || typeof payload.text!=="string" || typeof payload.sealed!=="boolean") throw Error("Cannot present that order.");
+			if(actorId==="bram")beginBell(s);
 			const inspection=presentOrder(s,actorId,payload.text,payload.sealed);
 			e.flags.push(paper);
-			const line=inspection==="obey"?"The order stands. I’ll leave now.":inspection==="report"?"A forgery. The watch will hear of this.":"Take it back. I need a destination and a name I trust.";
+			const line=inspection==="obey"?"The order stands. I’ll step aside and go.":inspection==="report"?"A forgery. I doubt every word — the watch will hear of this.":"I doubt this order. Name a destination and someone I trust, or find another way.";
 			return {s,title:def.name,role:inspection==="obey"?"Order accepted":inspection==="report"?"Forgery reported":"Order refused",line,inspection};
 		}
 		const meal = `meal_${actorId}`;

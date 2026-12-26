@@ -1,4 +1,4 @@
-import {type Opening,firstDelivery,resolveBell} from "./first_bell.ts";
+import {type Opening,beginBell,firstDelivery,resolveBell} from "./first_bell.ts";
 import { transfer, economy } from "./ledger.ts";
 import { socialChoices, socialAction } from "./court.ts";
 import { ties, type Court, loyal } from "../shared/rf_court.ts";
@@ -53,9 +53,9 @@ export function startTrial(s: WorldSlotV2, exit = false) {
 	for (const key of Object.keys(s)) Reflect.deleteProperty(s, key);
 	Object.assign(s, fresh, {
 		rev: revision,
-		x: -42,
-		z: 40,
-		y: heightAt(-42, 40, "surface"),
+		x: -45,
+		z: 42,
+		y: heightAt(-45, 42, "surface"),
 		introSeen: true,
 	});
 	s.trial = {
@@ -66,7 +66,7 @@ export function startTrial(s: WorldSlotV2, exit = false) {
 		heat: 0,
 		shift: 0,
 		next: 0,
-		report: "Bram guards the bridge. Cedric waits west, Aldric east.",
+		report: "Cedric waits beside the wagons. Bram guards the bridge, Aldric east.",
 		rule: "unclaimed",
 	};
 	for (const [id, [x, z]] of Object.entries(posts))
@@ -151,14 +151,14 @@ export function updateTrial(s: WorldSlotV2) {
 }
 const names: Record<string, string> = {
 	watch: "Read the watch notice",
-	notice: "Append a field inspection to the notice",
+	notice: "Append a field inspection",
 	roll: "Read the toll ledger",
 	edit: "Enter my name as dispatch rider",
 	pass: "Borrow the guild seal for one trip",
-	witness: "Ask Cedric to stand surety",
+	witness: "Ask Cedric to vouch for you",
 	gate: "Demand passage",
-	grain: "Give grain carts priority",
-	silver: "Give silver wagons priority",
+	grain: "Send the grain wagon first",
+	silver: "Send the silver wagon first",
 	shadow: "Rule through Aldric",
 	crown: "Claim the bridge tolls",
 	endless: "Keep the valley in play",
@@ -187,6 +187,7 @@ export function audience(
 	};
 	const bram = id === "bram",
 		clerk = id === "aldric";
+	if (t.opening?.phase === "ready" && bram) beginBell(s);
 	const options = () =>
 		bram
 			? ["watch", has("watch") ? "notice" : "", "gate", "grain", "silver"]
@@ -303,10 +304,12 @@ export function audience(
 		line =
 			"Your name stands in the dispatch column. Bram reads it at the bell.";
 	} else if (action === "witness") {
+		beginBell(s);
 		add("witness");
 		actor.trust = Math.max(1, actor.trust);
-		line = "Tell Bram I stand surety. My wages ride on this.";
+		line = "I’ll put my name down for you. Tell Bram which wagon to send first.";
 	} else if (action === "pass") {
+		beginBell(s);
 		if (actor.suspicion && !has("witness")) fail();
 		else {
 			add("pass");
@@ -337,7 +340,7 @@ export function audience(
 			t.order = true;
 			t.heat = 0;
 			t.next = s.simTime + 12;
-			line = `Raise the bar. The next watch will honor your ${action} order.`;
+			line = `Raise the bar. Send the ${action} wagon through.`;
 		}
 	} else if (
 		action === "shadow" ||
@@ -370,8 +373,11 @@ export function audience(
 	const gained = taught[action === "edit" ? "rider" : action];
 	if (gained && t.tokens.includes(action === "edit" ? "rider" : action)) learn(s, gained[0], true, gained[1], id);
 	if(action==="greet"&&!q&&t.opening&&!t.order){
- if(bram && t.opening.phase==="clear")line="Which wagon goes first? Grain feeds the village. Silver pays Cedric."; else if(bram && t.opening.phase==="caught")line="Back again? Read the watch notice before you ask for passage."; else if(bram)line="Human. You have until the bell. Unless the notice assigns you a duty, Ash will take you.";
- else if(!clerk)line="I hid you in the grain cart. They’ll sell my horse if the silver doesn’t come. I can still vouch for you.";
+ if(bram && t.opening.phase==="clear")line="Which wagon goes first? Grain feeds the village. Silver pays Cedric.";
+ else if(bram && t.opening.phase==="caught")line="Back again? Read the watch notice before you ask for passage.";
+ else if(bram && (t.opening.phase==="scan"||t.opening.phase==="pursuit"))line="I follow the last duty written on the watch notice. Bring me cover or the bell is against you.";
+ else if(bram)line="Human. You have until the bell. Unless the notice assigns you a duty, Ash will take you.";
+ else if(!clerk)line=t.opening.phase==="ready"?"Keep your head down. Bram’s checking the bridge. The watch notice is on the board behind me — read it, or I can vouch for you.":"They’ll sell my horse if the silver doesn’t come. I can still vouch for you.";
  }
  if (action === "greet" && q) {
 		if (/earlier|remember|last time/.test(q) && actor.history.length)

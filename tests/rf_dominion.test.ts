@@ -28,9 +28,15 @@ function visit(s: WorldSlotV2, id: NpcId) {
 function holdBridge() {
 	const s = freshV2(3);
 	startTrial(s);
+	const visitBram = () => {
+		const a = s.actors.bram;
+		Object.assign(s, { floorId: a.floorId, x: a.x, z: a.z });
+	};
+	visitBram();
 	audience(s, "bram", "watch");
 	audience(s, "bram", "notice");
 	for (const cargo of ["grain", "silver"]) {
+		visitBram();
 		audience(s, "bram", cargo);
 		advanceSimulationV2(s, 13);
 	}

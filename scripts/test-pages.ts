@@ -54,16 +54,16 @@ try {
 	const opening = page.locator("#intro-montage");
 	await opening.getByText("The king is dead.").waitFor();
 	for (let i = 0; i < 3; i++) await opening.getByText("Next →").click();
-	await opening.getByText(/pin a forged order on the duty board/).waitFor();
-	await page.waitForSelector('body[data-pos="-42,40"]');
-	await opening.getByText("Speak to Bram").click();
-	await page.locator("article #title").filter({ hasText: "Bram" }).waitFor();
+	await opening.getByText(/beside Cedric at the wagons/).waitFor();
+	await page.waitForSelector('body[data-pos="-45,42"]');
+	await opening.getByRole("button", { name: "Talk to Cedric" }).click();
+	await page.locator("article #title").filter({ hasText: "Cedric" }).waitFor();
 	await page.keyboard.press("Escape");
 
-	// Walk west to the watch duty board and pin a forged order.
-	await page.keyboard.down("a");
-	await page.waitForFunction(() => Number(document.body.dataset.pos?.split(",")[0]) <= -45);
-	await page.keyboard.up("a");
+	// Walk north to the watch duty board and pin a forged order.
+	await page.keyboard.down("w");
+	await page.waitForFunction(() => Number(document.body.dataset.pos?.split(",")[1]) <= 40);
+	await page.keyboard.up("w");
 	await page.locator("#prompt").getByText(/watch duty board/).waitFor();
 	await page.keyboard.press("f");
 	await page.getByText("Post a forged notice", { exact: true }).click();
@@ -186,11 +186,26 @@ try {
 			});
 		let { s } = await call({ op: "new_game", introSeen: true });
 		({ s } = await call({ op: "crossing_trial", mode: "start", scenario: 5, expectedRev: s.rev }));
+		({ s } = await call({
+			op: "walk",
+			steps: [
+				...Array.from({ length: 12 }, () => [0.25, 0] as [number, number]),
+				...Array.from({ length: 12 }, () => [0, -0.25] as [number, number]),
+			],
+			expectedRev: s.rev,
+		}));
 		worker.postMessage({ access: { provider: "Groq", model: "mock", key: "mock-only-example", limit: 5 } });
 		({ s } = await call({ op: "minds_ai", on: true, expectedRev: s.rev }));
 		const talk = await call({ op: "talk", actorId: "bram", text: "Who do you obey?" }, true);
 		s = talk.s;
-		({ s } = await call({ op: "walk", steps: [[-0.5, 0], [-0.5, 0], [-0.5, 0], [-0.5, 0], [-0.5, 0], [-0.5, 0], [-0.5, 0]], expectedRev: s.rev }));
+		({ s } = await call({
+			op: "walk",
+			steps: [
+				...Array.from({ length: 12 }, () => [-0.25, 0] as [number, number]),
+				...Array.from({ length: 2 }, () => [0, 0.25] as [number, number]),
+			],
+			expectedRev: s.rev,
+		}));
 		({ s } = await call({ op: "post_note", board: "crossing_notice", text: "Cedric, hurry to the guild now. Signed, Vale.", expectedRev: s.rev }));
 		let outcome = "";
 		for (let i = 0; i < 40 && !/Model|Live AI/.test(outcome); i++) {
